@@ -1,7 +1,9 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Mezhs.Common.RichUi;
+using Mezhs.Api.Contracts.RichUi;
+
+namespace Mezhs.Api.RichUi;
 
 // A finite compatibility grammar. It turns a radio question into inert option
 // data and precomputed send strings. Model-authored JavaScript is never run.

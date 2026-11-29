@@ -1,5 +1,6 @@
 using System.Text;
-using Mezhs.Common.RichUi;
+using Mezhs.Api.Contracts.RichUi;
+using Mezhs.Api.RichUi;
 
 namespace Mezhs.Agent.Commands;
 
@@ -41,6 +42,10 @@ public sealed class CommandBatchAdapter
             cursor = end;
             commands.Add(new Command(candidate.Name, candidate.Body));
         }
+        // Command sequencing is Agent policy, never shared display syntax.
+        var completed = commands.FindIndex(command => Registry.TryGet(command.Name, out var definition) && definition.Behavior == CommandBehavior.Complete);
+        if (completed >= 0 && (completed != commands.Count - 1 || commands.Count(command => Registry.TryGet(command.Name, out var definition) && definition.Behavior == CommandBehavior.Complete) != 1))
+            throw new CommandParseException("DONE must be the final Agent command and occur once.");
         visible.Append(content, cursor, content.Length - cursor);
         return new CommandBatch(commands, visible.ToString());
     }

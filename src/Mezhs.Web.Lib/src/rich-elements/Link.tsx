@@ -1,3 +1,4 @@
+import { elementControl } from "./Registration";
 import type { RichProps } from "./Element";
 import { read } from "./Style";
 export const linkComponent = ({ children, ...props }: RichProps) => {
@@ -7,3 +8,5 @@ export const linkComponent = ({ children, ...props }: RichProps) => {
       ? <a href={url} rel="noopener noreferrer" target="_blank">{label}</a>
       : <span>{label}</span>;
   };
+
+export const richControl = elementControl("Link", linkComponent);

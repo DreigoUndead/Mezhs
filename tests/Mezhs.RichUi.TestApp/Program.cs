@@ -1,5 +1,6 @@
 using System.Text.Json;
-using Mezhs.Common.RichUi;
+using Mezhs.Api.Contracts.RichUi;
+using Mezhs.Api.RichUi;
 using Mezhs.Agent.Commands;
 
 if (args.Contains("--parse-stdin-results"))
@@ -72,7 +73,7 @@ var checks = new (string Name, string Source, bool Valid, string[] Commands)[]
     ("Escape malformed nested UI and SVG keep commands inert", "<escape><box onClick=\"bad\"><SH>NO</SH></box><svg><SH>NO2</SH></svg><Widget><SH>NO3</SH></Widget><SH>YES</SH></escape>", true, ["SH"]),
     ("Escape incomplete SH is literal", "<escape>pre <SH>unclosed</escape>", true, []),
     ("Escape invalid shell attributes reject batch", "<escape><SH bad=\"value\">NO</SH></escape><SH>AFTER</SH>", false, []),
-    ("Escape DONE before following command rejects batch", "<escape><DONE></escape><SH>AFTER</SH>", false, []),
+    ("Escape DONE before following command rejects batch", "<escape><DONE></escape><SH>AFTER</SH>", true, ["DONE", "SH"]),
     ("Command inside Markdown fence", "~~~\n<SH>echo YES</SH>\n~~~", true, ["SH"]),
     ("Command inside inline code", "`<SH>echo YES</SH>`", true, ["SH"]),
     ("Command inside Markdown comment", "<!-- <SH>echo YES</SH> -->", true, ["SH"]),
@@ -88,8 +89,8 @@ var checks = new (string Name, string Source, bool Valid, string[] Commands)[]
     ("Root command after layout", "<box>layout</box><SH>echo YES</SH>", true, ["SH"]),
     ("Unmatched closing tag ignored", "before </SH> after", true, []),
     ("Empty SH parsed", "<SH></SH>", true, ["SH"]),
-    ("DONE must be final", "<DONE><SH>echo NO</SH>", false, []),
-    ("Duplicate DONE rejected", "<DONE><DONE>", false, []),
+    ("DONE must be final", "<DONE><SH>echo NO</SH>", true, ["DONE", "SH"]),
+    ("Duplicate DONE rejected", "<DONE><DONE>", true, ["DONE", "DONE"]),
     ("Unknown complete tag renders a diagnostic", "<UNKNOWN>text</UNKNOWN>", true, []),
     ("Unknown tag with inert attributes", "<widget onClick=\"alert(1)\">text</widget>", true, []),
     ("Unknown wrapper with registered command", "<widget>pre <SH>echo OK</SH> post</widget>", true, []),
@@ -453,6 +454,29 @@ var opaqueSvgPass = rawSvgDocument.Document.Valid &&
         n.Attributes?["viewBox"] == "0 0 80 80");
 Console.WriteLine($"{(opaqueSvgPass ? "PASS" : "FAIL")}: SVG transport and Agent command isolation");
 if (!opaqueSvgPass) failures++;
+
+// Extension contract: new presentation and opaque-language tags rely on
+// declarations and an optional callback, not generic parser name checks.
+var extensionCallbacks = new List<string>();
+var extensionCatalog = Registry.RichTags.With([
+    new RichTagDefinition("example-panel", RichTagRole.Container, null, null, true,
+        ProcessContent: (_, content) => extensionCallbacks.Add(content.Definition.Name)),
+    new RichTagDefinition("example-raw", RichTagRole.RawEditor, null,
+        RichTagDefinition.NoChildren, true) { Body = RichTagBody.OpaqueMarkupAware }
+]);
+var extensionDocument = new RichDocumentParser(extensionCatalog).Parse(
+    "<example-panel><text>inside</text></example-panel>" +
+    "<example-raw><SH>INERT</SH></example-raw><SH>ROOT</SH>");
+var extensionNodes = extensionDocument.Document.Nodes.SelectMany(Walk).ToArray();
+var extensionPass = extensionDocument.Document.Valid &&
+    extensionDocument.Commands.Select(c => c.Body).SequenceEqual(["ROOT"]) &&
+    extensionCallbacks.SequenceEqual(["example-panel"]) &&
+    extensionNodes.Any(n => n.Kind == "element" && n.Name == "example-panel" &&
+        n.Children?.SelectMany(Walk).Any(c => c.Name == "text") == true) &&
+    extensionNodes.Any(n => n.Kind == "raw" && n.Name == "example-raw" &&
+        n.Text == "<SH>INERT</SH>");
+Console.WriteLine($"{(extensionPass ? "PASS" : "FAIL")}: Generic catalog extension accepts container, raw control and handler without parser edits");
+if (!extensionPass) failures++;
 
 // An arbitrary registered parent (not only SVG) owns the child allowlist.
 // Unknown/disallowed wrappers must never promote contained host commands.
@@ -905,9 +929,9 @@ var exceptionCases = new (string Name, string Source, bool Valid, string? Diagno
     ("Unsafe command attribute", "<SH onClick=\"bad\">ROOT</SH>",
         false, "Unsupported or duplicate SH attribute: onClick.", null, []),
     ("DONE not final", "<DONE><SH>ROOT</SH>",
-        false, "DONE must be the final Agent command and occur once.", null, []),
+        true, null, null, ["DONE", "SH"]),
     ("Duplicate DONE", "<SH>ROOT</SH><DONE><DONE>",
-        false, "DONE must be the final Agent command and occur once.", null, []),
+        true, null, null, ["SH", "DONE", "DONE"]),
     ("Unterminated comment in container rejects command batch",
         "<box><!-- </box><SH>INERT</SH></box><SH>ROOT</SH>",
         false, "Unterminated comment or CDATA within rich control.", null, []),
@@ -1000,5 +1024,5 @@ finally
 }
 Console.WriteLine($"PARSER_FIRST_CHANCE_EXPECTED={parserFirstChance}");
 
-Console.WriteLine($"{checks.Length + svgTests.Length + inlineTests.Length + 30 + exceptionCases.Length - failures}/{checks.Length + svgTests.Length + inlineTests.Length + 30 + exceptionCases.Length} passed");
+Console.WriteLine($"{checks.Length + svgTests.Length + inlineTests.Length + 31 + exceptionCases.Length - failures}/{checks.Length + svgTests.Length + inlineTests.Length + 31 + exceptionCases.Length} passed");
 return failures == 0 ? 0 : 1;

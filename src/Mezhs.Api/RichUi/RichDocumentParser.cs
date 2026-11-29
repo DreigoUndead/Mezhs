@@ -5,7 +5,9 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-namespace Mezhs.Common.RichUi;
+using Mezhs.Api.Contracts.RichUi;
+
+namespace Mezhs.Api.RichUi;
 
 /// <summary>
 /// Single authority for bounded rich document syntax and source spans. Parsing
@@ -23,10 +25,6 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
     private const int MaxTagLength = 4_096;
     private const int MaxAttributes = 16;
     private string _source = "";
-    // These names must not bypass active-content validation as unknown markup.
-    // Markdown code literals may still show them as non-executable examples.
-    private static readonly IReadOnlySet<string> UnsafeRawTags =
-        new HashSet<string>(["script", "style", "iframe", "object", "embed", "foreignObject", "image", "use", "animate", "animateMotion", "animateTransform", "set", "feImage"], StringComparer.OrdinalIgnoreCase);
     private bool[] _radioLiteral = [];
     private List<RichCommandCandidate> _commands = [];
     private int _count;
@@ -55,10 +53,6 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
             // elements; they must not contain blocks or nested interactive
             // controls, even when Markdown lowering introduces those nodes.
             nodes = NormalizeContentModel(nodes);
-            var done = _commands.FindIndex(c => c.Name == "DONE");
-            if (done >= 0 && (done != _commands.Count - 1 ||
-                _commands.Count(c => c.Name == "DONE") != 1))
-                return Failed(source, "DONE must be the final Agent command and occur once.");
             return new RichParseResult(
                 new RichDocument(RichDocument.CurrentVersion, true, nodes, []),
                 _commands.ToArray());
@@ -176,9 +170,9 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
     // not grant any tag authority: unknown, excluded and opaque wrappers still
     // form boundaries before semantic discovery decides what to render.
     // Parent links are private to parsing; no such links or handlers reach JSON.
-    private sealed class LocatedTag(Tag opening, LocatedTag? parent)
+    private sealed class LocatedTag(RichTagToken opening, LocatedTag? parent)
     {
-        public Tag Opening { get; } = opening;
+        public RichTagToken Opening { get; } = opening;
         public LocatedTag? Parent { get; set; } = parent;
         public List<LocatedTag> SubTags { get; } = [];
         public RichTagContent? Content { get; set; }
@@ -200,27 +194,20 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
         {
             var at = _source.IndexOf('<', cursor);
             if (at < 0 || at >= end) break;
-            // Only inside an already open MEŽS wrapper, comment and CDATA
-            // contents are opaque to structural matching. Otherwise a forged
-            // </parent> inside them could promote a nested host command.
-            // Preserve the existing root-level Markdown-comment command rule.
+            // The structural finder owns context: sections are opaque inside
+            // rich ancestors, but root Markdown-comment eligibility is preserved.
             if ((insideRichAncestor || open.Count > 0) &&
-                (_source.AsSpan(at).StartsWith("<!--", StringComparison.Ordinal) ||
-                 _source.AsSpan(at).StartsWith("<![CDATA[", StringComparison.Ordinal)))
+                RichTagSyntaxReader.TrySkipOpaqueSection(_source, at, end, out var afterSection))
             {
-                var comment = _source.AsSpan(at).StartsWith("<!--", StringComparison.Ordinal);
-                var terminator = comment ? "-->" : "]]>";
-                var stop = _source.IndexOf(terminator, at + (comment ? 4 : 9),
-                    StringComparison.Ordinal);
-                if (stop < 0 || stop + terminator.Length > end)
+                if (afterSection < 0)
                 {
                     _failure = new ParseFailure("Unterminated comment or CDATA within rich control.");
                     break;
                 }
-                cursor = stop + terminator.Length;
+                cursor = afterSection;
                 continue;
             }
-            if (!TryTag(at, end, out var tag))
+            if (!RichTagSyntaxReader.TryReadTag(_source, at, end, MaxTagLength, out var tag))
             {
                 cursor = at + 1;
                 continue;
@@ -247,7 +234,7 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
             }
             _catalog.TryGetStructural(tag.Name, out var definition);
             var located = new LocatedTag(tag, open.Count > 0 ? open.Peek() : null);
-            if (tag.SelfClosing || definition?.Role == RichTagRole.Marker)
+            if (tag.SelfClosing || definition?.Syntax == RichTagSyntax.BareMarker)
             {
                 located.Complete = true;
                 candidates.Add(located);
@@ -256,13 +243,14 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
             // Command and raw-editor bodies are opaque. A displayed delimiter
             // inside their contents must never close an ancestor. Leaf controls
             // with closing syntax are located for the existing diagnostic path.
-            if (definition?.Role is RichTagRole.Command or RichTagRole.RawEditor or RichTagRole.Leaf)
+            if (definition?.Body is RichTagBody.OpaqueFirstClose or RichTagBody.OpaqueMarkupAware ||
+                definition?.Syntax == RichTagSyntax.SelfClosing)
             {
                 // Raw editor bodies may contain markup. Their closer must not
                 // be forged inside a quoted attribute, comment or nested tag
                 // with the same name. Command bodies retain their existing
                 // byte-exact first-closer semantics.
-                var close = definition.Role == RichTagRole.RawEditor
+                var close = definition.Body == RichTagBody.OpaqueMarkupAware
                     ? FindOpaqueClosing(tag.Name, tag.End, end)
                     : _source.IndexOf("</" + tag.Name + ">", tag.End, StringComparison.Ordinal);
                 if (close >= 0 && close < end)
@@ -273,7 +261,7 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
                     candidates.Add(located);
                     cursor = located.End;
                 }
-                else if (definition.Role == RichTagRole.Leaf)
+                else if (definition.Syntax == RichTagSyntax.SelfClosing)
                 {
                     located.Complete = true; // Unsupported non-self-closing leaf
                     candidates.Add(located);
@@ -320,29 +308,17 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
         {
             var at = _source.IndexOf('<', cursor);
             if (at < 0 || at >= end) break;
-            if (_source.AsSpan(at).StartsWith("<!--", StringComparison.Ordinal))
+            if (RichTagSyntaxReader.TrySkipOpaqueSection(_source, at, end, out var afterSection))
             {
-                var stop = _source.IndexOf("-->", at + 4, StringComparison.Ordinal);
-                if (stop < 0 || stop + 3 > end)
+                if (afterSection < 0)
                 {
                     _failure = new ParseFailure("Unterminated comment or CDATA within raw editor.");
                     return -1;
                 }
-                cursor = stop + 3;
+                cursor = afterSection;
                 continue;
             }
-            if (_source.AsSpan(at).StartsWith("<![CDATA[", StringComparison.Ordinal))
-            {
-                var stop = _source.IndexOf("]]>", at + 9, StringComparison.Ordinal);
-                if (stop < 0 || stop + 3 > end)
-                {
-                    _failure = new ParseFailure("Unterminated comment or CDATA within raw editor.");
-                    return -1;
-                }
-                cursor = stop + 3;
-                continue;
-            }
-            if (!TryTag(at, end, out var found))
+            if (!RichTagSyntaxReader.TryReadTag(_source, at, end, MaxTagLength, out var found))
             {
                 cursor = at + 1;
                 continue;
@@ -446,7 +422,7 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
             }
             var from = tag.Start;
             var inlineElement = definition.Inline;
-            if (definition.Role == RichTagRole.Leaf && !tag.SelfClosing)
+            if (definition.Syntax == RichTagSyntax.SelfClosing && !tag.SelfClosing)
             {
                 if (parentDefinition?.SupportedChildren is { Count: > 0 })
                 {
@@ -585,10 +561,10 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
 
     // Handler callbacks collect only candidates. Admission and actual host
     // execution remain exclusively the Agent Interpreter/Registry's work.
-    internal void RejectTag(string reason, bool limit = false) =>
+    public void RejectTag(string reason, bool limit = false) =>
         _failure = new ParseFailure(reason, Limit: limit);
 
-    internal void AddCommandCandidate(string name, string? body, RichSourceSpan span)
+    public void AddCommandCandidate(string name, string? body, RichSourceSpan span)
     {
         if (_commands.Count >= MaxNodes)
         {
@@ -721,48 +697,6 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
         return (backslashes & 1) == 1;
     }
 
-    private sealed record Tag(string Name, bool Closing, bool SelfClosing, int Start, int End,
-        string RawAttributes);
-
-    private bool TryTag(int from, int end, out Tag tag)
-    {
-        tag = null!;
-        var i = from + 1;
-        var closing = i < end && _source[i] == '/';
-        if (closing) i++;
-        var startName = i;
-        if (i >= end || !char.IsLetter(_source[i])) return false;
-        while (i < end && (char.IsLetterOrDigit(_source[i]) || _source[i] is '-' or '_')) i++;
-        var name = _source[startName..i];
-        if (i >= end || (_source[i] != '>' && _source[i] != '/' && !char.IsWhiteSpace(_source[i])))
-            return false;
-        var attrStart = i;
-        var quote = '\0';
-        var braces = 0;
-        for (; i < end && i - from < MaxTagLength; i++)
-        {
-            var c = _source[i];
-            if (quote != '\0')
-            {
-                if (c == '\\' && i + 1 < end) { i++; continue; }
-                if (c == quote) quote = '\0';
-                continue;
-            }
-            if (c is '\'' or '"' or '`') { quote = c; continue; }
-            if (c == '{') { braces++; continue; }
-            if (c == '}' && braces > 0) { braces--; continue; }
-            if (c != '>' || braces != 0) continue;
-            var attributes = _source[attrStart..i];
-            var selfClosing = attributes.TrimEnd().EndsWith('/');
-            if (selfClosing) attributes = attributes.TrimEnd()[..^1];
-            if (closing && (selfClosing || !string.IsNullOrWhiteSpace(attributes)))
-                return false; // Malformed closing markup is inert text.
-            tag = new Tag(name, closing, selfClosing, from, i + 1, attributes);
-            return true;
-        }
-        return false; // Incomplete tag syntax remains ordinary text.
-    }
-
     // Unknown *presentation* attributes stay inert data: React components read only
     // their own namespaced values, never spread these directly onto the DOM.
     // Event/HTML/DOM injection properties remain invalid even in that namespace.
@@ -771,7 +705,7 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
         name is "style" or "class" or "className" or "dangerouslySetInnerHTML" or
             "innerHTML" or "ref" or "srcDoc" or "suppressHydrationWarning";
 
-    private static bool TryParseAttributes(Tag tag, RichTagDefinition definition,
+    private static bool TryParseAttributes(RichTagToken tag, RichTagDefinition definition,
         out IReadOnlyDictionary<string, string> attributes, out string reason)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -869,7 +803,7 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
         return true;
     }
 
-    // Find the outer brace with correct quote/escape handling. TryTag already
+    // Find the outer brace with correct quote/escape handling. The syntax reader already
     // tokenizes nested braces; attribute parsing must consume the same span.
     private static int FindExpressionEnd(ReadOnlySpan<char> source)
     {

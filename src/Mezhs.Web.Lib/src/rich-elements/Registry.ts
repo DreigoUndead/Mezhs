@@ -1,58 +1,13 @@
-import { createElement } from "react";
-import { Cite } from "./Cite";
-import { RichCodeBlock } from "./CodeBlock";
-import { RichWritingBlock } from "./WritingBlock";
-import { renderSvgBlock } from "./Svg";
-import { rowComponent } from "./Row";
-import { colComponent } from "./Col";
-import { boxComponent } from "./Box";
-import { gridComponent } from "./Grid";
-import { gridItemComponent } from "./GridItem";
-import { textComponent } from "./Text";
-import { titleComponent } from "./Title";
-import { captionComponent } from "./Caption";
-import { dividerComponent } from "./Divider";
-import { badgeComponent } from "./Badge";
-import { iconComponent } from "./Icon";
-import { linkComponent } from "./Link";
-import { chartComponent } from "./Chart";
+import { trustedControls } from "./Registry.generated";
+import type { TrustedRichControl } from "./Registration";
 
-// Only server-validated symbolic names select these statically imported
-// host-owned components; model content is never an import path or component.
-// Only symbolic server-validated tag names map to host-owned presentation.
-export const presentation = {
-  row: rowComponent,
-  col: colComponent,
-  box: boxComponent,
-  grid: gridComponent,
-"grid-item": gridItemComponent,
-  text: textComponent,
-  title: titleComponent,
-  caption: captionComponent,
-  divider: dividerComponent,
-  badge: badgeComponent,
-  icon: iconComponent,
-  Link: linkComponent,
-  Chart: chartComponent,
-  Cite,
-};
-
-// Raw editor markup is inert data; React only invokes these trusted factories.
-export const rawBlocks = {
-  svg: renderSvgBlock,
-  CodeBlock: (source: string, attrs: Record<string, string>) =>
-    createElement(RichCodeBlock, {
-      source,
-      language: /^[\w+#.-]{1,32}$/.test(attrs.language || "") ? attrs.language : "text",
-      editable: attrs.editable === "true",
-    }),
-  WritingBlock: (source: string, attrs: Record<string, string>) =>
-    createElement(RichWritingBlock, {
-      source,
-      variant: attrs.variant || "standard",
-      subject: attrs.subject || "",
-      recipient: attrs.recipient || "",
-      cc: attrs.cc || "",
-      bcc: attrs.bcc || "",
-    }),
-};
+// Generated imports remain static. The server supplies symbolic names only.
+const controls = new Map<string, TrustedRichControl>();
+for (const control of trustedControls) {
+  if (controls.has(control.name)) throw new Error("Duplicate trusted Rich UI control: " + control.name);
+  controls.set(control.name, control);
+}
+export function getTrustedControl(name: string, kind: string): TrustedRichControl | undefined {
+  const control = controls.get(name);
+  return control?.kind === kind ? control : undefined;
+}

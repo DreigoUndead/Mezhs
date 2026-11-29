@@ -42,7 +42,8 @@ using Mezhs.Agent.Policy;
 using Mezhs.Agent.Services;
 using Mezhs.Api.Contracts;
 using Mezhs.Executor;
-using Mezhs.Common.RichUi;
+using Mezhs.Api.RichUi;
+using Mezhs.Api.Contracts.RichUi;
 using Microsoft.Data.Sqlite;
 
 var core = MezhsConfigLoader.Load(args[1]);
@@ -316,6 +317,30 @@ var inlineReply = parser.Parse("before <SH>echo INLINE</SH> after");
 Assert(inlineReply.Commands.SequenceEqual([new Command("SH", "echo INLINE")]) &&
        inlineReply.VisibleContent == "before  after",
     "Inline SH syntax or exact display subtraction failed.");
+// DONE sequencing belongs to Agent, not the canonical display syntax.
+string AgentTag(string name, bool closing = false) =>
+    $"{(char)60}{(closing ? "/" : "")}{name}{(char)62}";
+var agentShell = AgentTag("SH") + "echo CHECK" + AgentTag("SH", true);
+var agentDone = AgentTag("DONE");
+foreach (var invalidSequence in new[]
+{
+    agentDone + agentShell,
+    agentDone + agentDone,
+    agentShell + agentDone + agentShell,
+})
+{
+    var rejected = false;
+    try { _ = parser.Parse(invalidSequence); }
+    catch (CommandParseException) { rejected = true; }
+    Assert(rejected, "Agent adapter accepted a duplicate or non-final DONE marker.");
+}
+var validSequence = parser.Parse("prefix " + agentShell + agentDone + " suffix");
+Assert(validSequence.Commands.Count == 2 &&
+       validSequence.Commands[0] == new Command("SH", "echo CHECK") &&
+       validSequence.Commands[1] == new Command("DONE", null) &&
+       validSequence.VisibleContent == "prefix  suffix",
+    "Agent adapter reordered commands or lost surrounding prose.");
+
 const string standaloneSource = "before\n<SH>\necho one\necho two\n</SH>\n<DONE>\nafter";
 var standaloneDocument = new RichDocumentParser().Parse(standaloneSource);
 Assert(standaloneDocument.Document.Valid,

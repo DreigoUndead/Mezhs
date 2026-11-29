@@ -1,4 +1,6 @@
-namespace Mezhs.Common.RichUi;
+using Mezhs.Api.Contracts.RichUi;
+
+namespace Mezhs.Api.RichUi;
 
 // Parsing-only validated tag data. A handler can collect host candidates,
 // but this object (including its parent) is never part of RichDocument JSON.
@@ -13,7 +15,9 @@ public sealed record RichTagContent(
     bool SelfClosing,
     int Depth);
 
-public enum RichTagRole { Container, Leaf, OpaqueLiteral, RawEditor, Command, Marker }
+public enum RichTagRole { Container, Leaf, OpaqueLiteral, RawEditor }
+public enum RichTagSyntax { Paired, SelfClosing, BareMarker }
+public enum RichTagBody { Structured, OpaqueFirstClose, OpaqueMarkupAware }
 // SupportedChildren controls a parent's direct registered UI children:
 // null = normal children, empty = no children, explicit names = only those names.
 // RequiredAncestors independently limits where a uniquely named tag may occur:
@@ -33,6 +37,8 @@ public sealed record RichTagDefinition(
     public IReadOnlySet<string>? RequiredAncestors { get; init; }
     public bool Inline { get; init; }
     public bool Interactive { get; init; }
+    public RichTagSyntax Syntax { get; init; } = RichTagSyntax.Paired;
+    public RichTagBody Body { get; init; } = RichTagBody.Structured;
 }
 
 // A parser instance uses one immutable catalog. An Agent host can extend the
@@ -100,7 +106,9 @@ public static class RichTagRegistry
             attributes is null ? null : new HashSet<string>(attributes, StringComparer.Ordinal),
             SupportedChildren: role == RichTagRole.Container ? null : RichTagDefinition.NoChildren,
             AllowAsChild: true)
-        { Inline = inline, Interactive = interactive };
+        { Inline = inline, Interactive = interactive,
+            Syntax = role == RichTagRole.Leaf ? RichTagSyntax.SelfClosing : RichTagSyntax.Paired,
+            Body = role == RichTagRole.RawEditor ? RichTagBody.OpaqueMarkupAware : RichTagBody.Structured };
 
     public static readonly RichTagCatalog Ui = new(
         new[]

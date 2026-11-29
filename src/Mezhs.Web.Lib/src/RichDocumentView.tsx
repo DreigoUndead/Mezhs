@@ -1,6 +1,6 @@
 import { createElement, Fragment } from "react";
-import type { ReactNode, ComponentType } from "react";
-import { presentation, rawBlocks } from "./rich-elements/Registry";
+import type { ReactNode } from "react";
+import { getTrustedControl } from "./rich-elements/Registry";
 import { CanonicalQuestion } from "./rich-elements/Question";
 import "./markdown.css";
 
@@ -37,7 +37,12 @@ function renderNode(node: RichNode, depth: number): ReactNode {
   const attrs = node.attributes || {};
   const content = () => node.children?.map(child =>
     <Fragment key={child.id}>{renderNode(child, depth + 1)}</Fragment>);
-  if (node.kind === "literal" && node.name === "escape") return <span key={key} className="rich-escape">{node.text || ""}</span>;
+  // All trusted element, raw and literal controls share one dispatch path.
+  // No model-selected import, HTML injection, or browser-side tag parser.
+  if (node.name && (node.kind === "element" || node.kind === "raw" || node.kind === "literal")) {
+    const control = getTrustedControl(node.name, node.kind);
+    if (control) return <Fragment key={key}>{control.render(node.text || "", attrs, content())}</Fragment>;
+  }
   if (node.kind === "literal" || node.kind === "text") return node.text || "";
   if (node.kind === "unknown") return <span key={key} className="rich-unknown" role="note">
     <span className="rich-unknown-heading">Unsupported control: {node.name || "unknown"}</span>
@@ -46,22 +51,8 @@ function renderNode(node: RichNode, depth: number): ReactNode {
   </span>;
   if (node.kind === "question") return <CanonicalQuestion key={key} node={node}
     renderChild={child => renderNode(child, depth + 1)} />;
-  if (node.kind === "raw") {
-    const name = node.name || "";
-    const factory = Object.prototype.hasOwnProperty.call(rawBlocks, name)
-      ? rawBlocks[name as keyof typeof rawBlocks] : null;
-    return factory ? <Fragment key={key}>{factory(node.text || "", attrs)}</Fragment> : node.text || "";
-  }
-  if (node.kind === "element") {
-    const name = node.name || "";
-    const element = Object.prototype.hasOwnProperty.call(presentation, name)
-      ? presentation[name as keyof typeof presentation] : null;
-    if (!element) return null;
-    const props: Record<string, unknown> = {};
-    for (const [attr, value] of Object.entries(attrs))
-      props["data-mezhs-" + attr] = value;
-    return createElement(element as ComponentType<Record<string, unknown>>, { ...props, key }, content());
-  }
+  if (node.kind === "raw") return node.text || "";
+  if (node.kind === "element") return null;
   const children = content();
   switch (node.kind) {
     case "paragraph": return <p key={key}>{children}</p>;

@@ -1,5 +1,6 @@
 using Mezhs.Api.Contracts;
-using Mezhs.Common.RichUi;
+using Mezhs.Api.Contracts.RichUi;
+using Mezhs.Api.RichUi;
 using Mezhs.Integrations;
 using Mezhs.Models;
 

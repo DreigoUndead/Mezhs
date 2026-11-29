@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -82,7 +82,8 @@ try {
 
     @'
 using Mezhs.Agent.Commands;
-using Mezhs.Common.RichUi;
+using Mezhs.Api.RichUi;
+using Mezhs.Api.Contracts.RichUi;
 
 var parser = new CommandBatchAdapter();
 static void Check(bool ok, string message)
@@ -101,7 +102,7 @@ foreach (var command in Registry.All)
 {
     Check(Registry.RichTags.TryGet(command.Name, out var tag) &&
           tag.Role == (command.Form == CommandForm.Block
-              ? RichTagRole.Command : RichTagRole.Marker),
+              ? RichTagRole.OpaqueLiteral : RichTagRole.Leaf),
           "Canonical rich tags diverged from Agent command definitions.");
 }
 Check(Registry.RichTags.TryGet("box", out var boxTag) &&

@@ -1,4 +1,5 @@
-using Mezhs.Common.RichUi;
+using Mezhs.Api.Contracts.RichUi;
+using Mezhs.Api.RichUi;
 using System.Collections.Concurrent;
 using System.Threading.Channels;
 using Mezhs;

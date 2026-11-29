@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { rawControl } from "./Registration";
 import { useEffect, useState } from "react";
 
 export type CodeBlockData = {
@@ -35,3 +37,10 @@ export function RichCodeBlock({ source, language, editable }: CodeBlockData) {
     {copyStatus && <span role="status" className="rich-code-status">{copyStatus}</span>}
   </section>;
 }
+
+export const richControl = rawControl("CodeBlock", (source, attrs) =>
+  createElement(RichCodeBlock, {
+    source,
+    language: /^[\w+#.-]{1,32}$/.test(attrs.language || "") ? attrs.language : "text",
+    editable: attrs.editable === "true",
+  }));

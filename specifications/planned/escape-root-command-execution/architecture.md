@@ -4,6 +4,10 @@ Status: **design guideline / Development input**, not executable pseudocode.
 Parent plan: [plan.md](plan.md). Branch: `escape-root-command-execution`.
 Recorded: 2026-11-24; revised after 2026-11-27 owner architecture challenge. The active task plan is authoritative. Previous static-import/Common ownership descriptions below refer to superseded implementation until migrated and verified.
 
+## Implemented ownership (2026-11-29)
+
+Developer-verified implementation on the task branch (independent Code Review and Chromium Testing pending): wire-only RichDocument DTOs live in src/Mezhs.Api.Contracts/RichUi; the shared C# parser/catalog/handlers, Markdown lowering and bounded RichTagSyntaxReader live in src/Mezhs.Api/RichUi; Agent-only registration, command candidates, batch sequencing and execution authority live in src/Mezhs.Agent.Api. The curated frontend controls live in src/Mezhs.Web.Lib/src/rich-elements; the build-time generator at src/Mezhs.Web.Lib/scripts/generate-rich-registry.cjs produces a static Registry.generated.ts, so adding a trusted TSX registration requires no per-control renderer or import-map edit. Registered SH/ATTACH/DONE callbacks collect candidates but never execute effects during parsing. Earlier Common ownership and manual Registry descriptions below are historical context; see plan.md for current verification evidence.
+
 ## Intent and boundaries
 
 Replace the current partially duplicated tag-discovery mechanisms with **one implementation of root-level structural tag matching** reused for nested scopes. The owner-provided `Tag`/`TagContent` examples define responsibilities, not concrete C# signatures, exact fields or React filenames. Developer may adapt types/functions to fit the current Markdig, rich-UI, Agent and Web architecture. No parallel command parser, JS execution engine, DOM-sourced parsing or model-controlled dynamic React imports.

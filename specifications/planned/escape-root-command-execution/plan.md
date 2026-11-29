@@ -643,3 +643,18 @@ The earlier owner-acceptance blocker (missing generalized registered handler dis
 - Run parser, Node SSR, builds, Agent protocol/policy/architecture, Chromium and extension-path checks on the resulting implementation; then fresh independent Code Review and Testing. Do not merge/version/tag `main` without explicit owner approval.
 
 **Handoff:** Step 3 Development on the existing `escape-root-command-execution` branch; follow the branch-specific workflow and Batman review and keep the task plan synchronized with actual changes and verification. Do not infer successful Agent creation without a verified Agent API execution ID.
+
+
+### 2026-11-29 - Step 3 Development: unified registered-tag architecture
+
+**State: developer verification PASS; independent review pending.** Worktree: D:/Projects/Mezhs-escape-execution; task branch escape-root-command-execution; base d160598d. This record describes the verified working-tree implementation, not yet an independently reviewed commit.
+
+**Implementation:** RichDocument wire DTOs moved to Mezhs.Api.Contracts/RichUi; parser, tag catalog, Markdown and handler implementation moved to Mezhs.Api/RichUi. RichTagSyntaxReader supplies bounded shared tokens to one structural matcher. Ordinary registered callbacks collect Agent-only SH/ATTACH/DONE command candidates with source spans; Agent adapter validates unique final DONE, and Interpreter/policy alone authorize and execute effects. The generic parser has no command-name special case or second command scanner. Opaque wrappers preserve inert embedded commands.
+
+**Frontend extension:** Trusted TSX rich controls export a registration. A build-time generator discovers curated controls and produces a static eager Registry.generated.ts with 18 entries; RichDocumentView dispatches element/raw/literal controls without hardcoded per-name rendering. Both frontend production builds regenerate the registry. No model-controlled imports or JSX execution.
+
+**Extension exercise:** New parser fixture registers a container, opaque editor and optional handler with no generic-parser edits; its embedded SH stays inert while a separate root SH survives. New Node test registers a temporary trusted TSX control, verifies generated discovery, then restores original files. Policy test additionally checks valid command ordering and duplicate/non-final DONE rejection.
+
+**Observed verification:** C# parser 163/163 PASS, zero first-chance parser exceptions (11873); Release solution build 0 warnings/0 errors, React SSR 48/48 PASS, registry extension 1/1 PASS, registry check 18 controls (11880); policy decoder PASS, Agent architecture PASS, shared Agent Web UI 19/19 PASS (11885); isolated Agent/Executor protocol 16 checks PASS, including no side effects for rejected batches (11572); ClientApp TypeScript/Vite 1613 modules PASS (11891); Agent Web TypeScript/Vite 1614 modules PASS (11893). No independent Chromium test of this new architecture has yet been run.
+
+**Required handoff:** Commit and push task-branch changes, verify exact SHA, create fresh independent high-risk Step 4 Code Review, and subsequently independent Step 5 Testing. Previous Step 4/5 passes apply to the prior implementation only. No merge to main, VERSION/CHANGELOG change, release or deployment without owner approval.

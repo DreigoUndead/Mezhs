@@ -1,4 +1,4 @@
-namespace Mezhs.Common.RichUi;
+namespace Mezhs.Api.Contracts.RichUi;
 
 // Source positions are zero-based UTF-16 offsets into the original message.
 // End is exclusive; nothing in this contract is a frontend event handler.
@@ -24,7 +24,3 @@ public sealed record RichDocument(
 {
     public const int CurrentVersion = 1;
 }
-
-// Host-side only. Never serialize command candidates as executable frontend controls.
-public sealed record RichCommandCandidate(string Name, string? Body, RichSourceSpan SourceSpan);
-public sealed record RichParseResult(RichDocument Document, IReadOnlyList<RichCommandCandidate> Commands);

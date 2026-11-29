@@ -5,7 +5,9 @@ using Markdig.Parsers;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
 
-namespace Mezhs.Common.RichUi;
+using Mezhs.Api.Contracts.RichUi;
+
+namespace Mezhs.Api.RichUi;
 
 // Convert actual Markdig syntax nodes to a bounded, inert display contract.
 // React must not reparse Markdown source to discover actionable elements.

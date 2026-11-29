@@ -1,3 +1,4 @@
+import { rawControl } from "./Registration";
 import { createElement } from "react";
 import type { ReactNode } from "react";
 
@@ -219,3 +220,5 @@ export function renderSvgBlock(raw: string, rootAttributes: Record<string, strin
     createElement("span", { className: "rich-unknown", role: "note" },
       "Unsupported control: svg — invalid or unsafe SVG markup");
 }
+
+export const richControl = rawControl("svg", renderSvgBlock);
