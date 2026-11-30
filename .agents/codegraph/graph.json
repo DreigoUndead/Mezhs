@@ -969,14 +969,6 @@
       "from": 46,
       "to": {
         "type": "external",
-        "name": "System.Net"
-      },
-      "raw": "System.Net"
-    },
-    {
-      "from": 46,
-      "to": {
-        "type": "external",
         "name": "System.Net.Http"
       },
       "raw": "System.Net.Http"
