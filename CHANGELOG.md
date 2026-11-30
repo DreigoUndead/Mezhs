@@ -2,6 +2,25 @@
 
 This changelog records project releases. One approved implementation merge creates one release version. Earlier work is recorded in Git history.
 
+## [0.11.2] - 2026-11-30
+
+### Fixed
+- Recognize nested ChatGPT CDN runtime assets during browser account request preparation.
+
+### Changed
+- Share stored-message projection between chat history and individual message endpoints.
+- Preserve full browser transport errors and wrap multiline error details in the UI.
+- Add a helper for copying matching mutable properties.
+
+### Verification and approval
+- The owner approved pushing the runtime fix and all pending changes to main.
+- Signed-in Electron verification confirmed that the repaired filter accepted all 71 observed assets in each of three fresh renderers.
+- The Common and ChatStore test applications passed.
+
+### Known limitations
+- Signed-in verification covered asset discovery. End-to-end conversation submission remains unverified.
+- Full browser transport errors can include sensitive upstream details.
+
 ## [0.11.1] - 2026-11-30
 
 ### Added
