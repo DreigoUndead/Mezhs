@@ -14,9 +14,9 @@ Three fresh signed-in Electron renderers each reported 71 nested CDN JavaScript 
 
 ## Acceptance criteria
 
-- [ ] The discovery filter accepts normal nested ChatGPT JavaScript asset paths and preserves existing flat discovery.
-- [ ] The nested rule rejects off-origin URLs, traversal, encoded path separators, empty path components, and non-JavaScript resources.
-- [ ] A mocked nested runtime can complete the existing preparation flow. With only rejected candidates, the flow remains closed and issues no request.
+- [x] The discovery filter accepts normal nested ChatGPT JavaScript asset paths and preserves existing flat discovery.
+- [x] The nested rule rejects off-origin URLs, traversal, encoded path separators, empty path components, and non-JavaScript resources.
+- [x] A mocked nested runtime can complete the existing preparation flow. With only rejected candidates, the flow remains closed and issues no request.
 
 ## How
 
@@ -40,3 +40,7 @@ Run the ChatGPT native requirements and account transport tests plus related Ele
 ### 2026-11-30 — Repair and development verification
 
 Independent Plan Review passed. The added nested candidate rule pins the same HTTPS origin and asset prefix and accepts ordinary path components. The original flat branch remains. A nested runtime fixture reproduced the original error before the correction and completed native preparation after it. The negative fixture verified no import or preparation call for rejected candidates. All 134 related Node tests passed, the ChatGPT integration built with zero warnings and errors, and git diff --check passed. The signed-in probe established the cause. The repaired build has not yet been used for a live conversation send.
+
+### 2026-11-30 — Independent review and live filter verification
+
+Independent Code Review passed at a25e4487. Independent Testing reran all 134 related Node tests, built the integration, and verified the embedded browser module byte for byte. Across three new signed-in Electron renderers, the old filter accepted zero assets. The repaired filter accepted all 51 nested CDN scripts at initial load and all 71 after two seconds in every renderer. Verification exercised the repaired URL filter on the live page. End-to-end conversation submission and deployment are pending.
