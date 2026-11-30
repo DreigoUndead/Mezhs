@@ -94,6 +94,46 @@ test("native requirements runtime discovery supports current ChatGPT asset names
   ]);
 });
 
+test("native requirements discover versioned ChatGPT CDN runtime assets", async () => {
+  const manifest = "https://chatgpt.com/cdn/assets/build-42/manifest-current.js";
+  const runtime = "https://chatgpt.com/cdn/assets/build-42/chunks/runtime.01.js?cache=1";
+  const { window, imports, calls } = testBrowser({
+    requirements: { token: "issued" },
+    returnedHeaders: { "OpenAI-Sentinel-Chat-Requirements-Token": "issued" },
+    resourceNames: [runtime],
+    scriptNames: [manifest],
+    providerResourceName: runtime
+  });
+
+  const headers = await getNativeHeaders(window, {}, "access-secret");
+
+  assert.equal(headers["OpenAI-Sentinel-Chat-Requirements-Token"], "issued");
+  assert.deepEqual(imports, [manifest, runtime]);
+  assert.equal(calls.length, 1);
+});
+
+test("nested native runtime discovery rejects paths outside the asset allowlist", async () => {
+  const { window, imports, calls } = testBrowser({
+    resourceNames: [
+      "https://untrusted.example/cdn/assets/build/runtime.js",
+      "https://chatgpt.com@untrusted.example/cdn/assets/build/runtime.js",
+      "https://chatgpt.com/other/build/runtime.js",
+      "https://chatgpt.com/cdn/assets/build/../runtime.js",
+      "https://chatgpt.com/cdn/assets/../build/runtime.js",
+      "https://chatgpt.com/cdn/assets/%2e%2e/build/runtime.js",
+      "https://chatgpt.com/cdn/assets/build%2Fstable/runtime.js",
+      "https://chatgpt.com/cdn/assets/build/runtime%5Cother.js",
+      "https://chatgpt.com/cdn/assets/build//runtime.js",
+      "https://chatgpt.com/cdn/assets/build/theme.css"
+    ]
+  });
+
+  await assert.rejects(getNativeHeaders(window, {}, "access-secret"),
+    /not observed in this document/);
+  assert.deepEqual(imports, []);
+  assert.equal(calls.length, 0);
+});
+
 test("script tags supply ChatGPT asset candidates when Resource Timing is empty", async () => {
   const runtimeAsset = "https://chatgpt.com/cdn/assets/4813494d-currentbuild.js";
   const { window, imports, calls } = testBrowser({
