@@ -2,6 +2,27 @@
 
 This changelog records project releases. One approved implementation merge creates one release version. Earlier work is recorded in Git history.
 
+## [0.11.0] - 2026-11-30
+
+### Added
+- Introduce integration architecture V2 with typed provider contracts, shared account/browser session ownership, typed HTTP and incremental SSE/NDJSON transport, and integration contract tests.
+- Move ChatGPT Account conversation processing, models, projects and file transfer into typed C# while retaining browser-native preparation hooks and signed transfer safeguards.
+- Support per-turn best-effort Stop and explicit integration-returned model mismatch reporting.
+
+### Changed
+- Preserve distinct model IDs and effort options, local conversation recovery, admission Waiting semantics, provider boundaries, and the existing guest-provider paths.
+- Isolate cancellation of concurrent consumers of a cached ChatGPT model catalog; retain model-cache invalidation on account switch and explicit refresh.
+
+### Verification and approval
+- Owner explicitly directed merging ChatGPT Account protocol minimization into integration-architecture-v2 and then into main on 2026-11-30, accepting the disclosed verification exceptions.
+- Before main integration, the reconciled integration candidate passed 210/210 serial Node tests across 23 files, ChatGPT Account and Grok account flow checks, typed ChatGPT protocol, three integration contracts groups, architecture and Agent/provider lifetime checks, and a Release solution build (0 errors; one existing WhatsApp CS0114 warning).
+- The integrated main release candidate passed 211/211 serial Node tests across 23 files, a production TypeScript/Vite build, ChatGPT Account and Grok account flows, typed ChatGPT protocol, conversation restoration, three integration contracts groups, architecture and Agent/provider lifetime checks, and a Release solution build (0 errors; one existing WhatsApp CS0114 warning). These were performed before the release metadata-only finalization, not against the final main commit SHA.
+
+### Known limitations
+- Independent authenticated live-provider Step 4 testing remains BLOCKED; intermittent first-turn native preparation and a previously observed served-model mismatch remain unresolved or unproven.
+- Genuine remote provider-stop confirmation, complete guest and file-artifact live acceptance, and an independent final revision Code Review/Testing PASS were not established.
+- One existing unrelated WhatsApp CS0114 warning and intermittent Chromium group-delete focus-restoration observation remain; exact-SHA hosted CI has not yet been established.
+
 ## [0.10.1] - 2026-11-27
 
 ### Fixed
