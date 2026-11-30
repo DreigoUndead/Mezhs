@@ -187,7 +187,8 @@ test("closing the login window ends the current attempt instead of reopening it"
     {
       managementAuthorizationDismissed: false,
       management: { window: { show() { shown++; }, focus() {} } },
-      browserModule: { name: "Fake", isAuthorized: async () => authorized },
+      browserModule: { name: "Fake", isAuthorized: async () => authorized,
+        authorizedAccountMarker: () => "opaque-marker" },
       authenticatedSession: {
         flushStorageData: async () => {},
         cookies: { flushStore: async () => {} }
@@ -196,6 +197,7 @@ test("closing the login window ends the current attempt instead of reopening it"
   );
   const started = await auth.authorizeRequest(true, true);
   assert.equal(started.authorized, false);
+  assert.equal(started.accountMarker, undefined);
   assert.equal(started.dismissed, false);
   assert.equal(shown, 1);
 
@@ -209,7 +211,9 @@ test("closing the login window ends the current attempt instead of reopening it"
   assert.equal(retried.dismissed, false);
   assert.equal(shown, 2);
   authorized = true;
-  assert.equal((await auth.authorizeRequest(true, false)).authorized, true);
+  const success = await auth.authorizeRequest(true, false);
+  assert.equal(success.authorized, true);
+  assert.equal(success.accountMarker, "opaque-marker");
 });
 
 test("stop preserves the active chat context until its scoped attempt completes", async () => {
@@ -333,4 +337,20 @@ test("a scoped Stop cannot match a peer request or the wrong chat ID", async () 
   assert.equal(h.findActiveProviderTurn("chat-A", "missing"), null);
   h.cancelProviderOperation(a);
   assert.equal(h.findActiveProviderTurn("chat-A", "msg-A"), null);
+});
+
+test("typed HTTP streams retain message identity for exact scoped Stop", async () => {
+  const h = harness();
+  const id = h.queueProviderOperation({ contextId: "typed-chat", operation: "typedHttp",
+    arguments: { turnMessageId: "persisted-user-id", path: "/backend-api/f/conversation",
+      stream: true } });
+  await flush();
+  assert.equal(h.operations.length, 1);
+  assert.equal(h.findActiveProviderTurn("typed-chat", "persisted-user-id"),
+    h.providerOperations.get(id));
+  assert.equal(h.findActiveProviderTurn("another-chat", "persisted-user-id"), null);
+  assert.equal(h.findActiveProviderTurn("typed-chat", "other-id"), null);
+  assert.equal((await h.stopProviderOperation(h.providerOperations.get(id))).outcome, "attempted");
+  assert.equal(h.operations[0].signal.aborted, true);
+  assert.equal(h.cancelProviderOperation(id), true);
 });

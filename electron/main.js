@@ -7,6 +7,8 @@ const {
   configureSessionBrowserIdentity
 } = require("./browser-identity");
 const { invokeDiagnostic } = require("./diagnostics");
+const { executeBrowserHttp } = require("./browser-http");
+const { executeBinaryTransfer } = require("./browser-transfer");
 
 let browserModule = null;
 let authenticatedSession = null;
@@ -17,6 +19,65 @@ let shuttingDown = false;
 const guest = process.env.MEZHS_GUEST === "1";
 const contexts = new Map(); // local ChatId -> Promise<context>
 const providerOperations = new Map();
+// The stream is separate from best-effort progress, with bounded backpressure.
+// The acknowledgement cursor makes retried status polls lossless.
+const MAX_OPERATION_EVENTS = 128;
+// A 2 MiB framed event can expand up to ~12 MiB after JSON.stringify
+// escapes control characters. Retain a finite 16 MiB serialized budget,
+// ordered acknowledgement and bounded producer backpressure.
+const MAX_OPERATION_EVENT_BYTES = 16 * 1024 * 1024;
+const MAX_OPERATION_EVENT_BYTES_SINGLE = 16 * 1024 * 1024;
+// Fixed classifications only: never transport a provider frame or arbitrary exception text.
+const STREAM_FAILURE_REASONS = new Set([
+  "invalid_utf8", "frame_oversized", "line_oversized", "sse_event_oversized",
+  "missing_reader", "queue_invalid_event", "queue_event_oversized", "queue_cancelled"
+]);
+
+function streamFailureProgress(error) {
+  if (error?.code !== "stream_delivery_failed") return null;
+  const reason = STREAM_FAILURE_REASONS.has(error?.reason)
+    ? error.reason : "unknown";
+  return {
+    state: "retrieving",
+    detail: "Browser HTTP stream failed (" + reason + ").",
+    analysis: null
+  };
+}
+
+async function queueOperationEvent(state, value) {
+  const encoded = JSON.stringify(value);
+  if (typeof encoded !== "string")
+    throw Object.assign(new Error("Browser HTTP stream produced an invalid event."),
+      { code: "stream_delivery_failed", reason: "queue_invalid_event" });
+  const bytes = Buffer.byteLength(encoded, "utf8");
+  if (bytes > MAX_OPERATION_EVENT_BYTES_SINGLE)
+    throw Object.assign(new Error("Browser HTTP serialized stream event exceeded the 16 MiB limit."),
+      { code: "stream_delivery_failed", reason: "queue_event_oversized" });
+  while (!state.cancelled &&
+         (state.events.length >= MAX_OPERATION_EVENTS ||
+          state.eventBytes + bytes > MAX_OPERATION_EVENT_BYTES)) {
+    await new Promise(resolve => state.eventWaiters.push(resolve));
+  }
+  if (state.cancelled || state.abortController.signal.aborted)
+    throw Object.assign(new Error("Browser HTTP stream operation was cancelled."),
+      { code: "stream_delivery_failed", reason: "queue_cancelled" });
+  state.eventSequence++;
+  state.events.push({ sequence: state.eventSequence, value, bytes });
+  state.eventBytes += bytes;
+}
+
+function acknowledgeOperationEvents(state, after) {
+  if (!Number.isSafeInteger(after) || after < 0 || after > state.eventSequence)
+    throw new Error("Invalid browser operation stream acknowledgement.");
+  while (state.events.length && state.events[0].sequence <= after)
+    state.eventBytes -= state.events.shift().bytes;
+  if (state.events.length < MAX_OPERATION_EVENTS &&
+      state.eventBytes < MAX_OPERATION_EVENT_BYTES) {
+    for (const wake of state.eventWaiters.splice(0)) wake();
+  }
+  return state.events.slice(0, 64).map(({ sequence, value }) => ({ sequence, value }));
+}
+
 const parentProcessId = Number(process.env.MEZHS_PARENT_PROCESS_ID || 0);
 const browserPreload = path.join(__dirname, "browser-preload.js");
 
@@ -237,7 +298,7 @@ async function initialize({ profileDirectory, showBrowser, modulePath, requireAu
     const window = await createWindow(authenticatedSession, keepVisible, true);
     management = { window, session: authenticatedSession, busy: 0, closed: false };
     if (requireAuthorization) {
-      while (!(await checkAuthorization(keepVisible))) {
+      while (!(await checkAuthorization(keepVisible)).authorized) {
         if (!keepVisible) {
           const error = new Error(`${browserModule.name} authorization is required.`);
           error.code = "authorization_required";
@@ -261,21 +322,30 @@ async function checkAuthorization(interactive) {
     management.window.show();
     management.window.focus();
   }
-  return authorized;
+  return {
+    authorized,
+    accountMarker: authorized ? browserModule.authorizedAccountMarker?.(management.window) : undefined
+  };
 }
 
 async function authorizeRequest(interactive, first) {
   if (interactive && first) managementAuthorizationDismissed = false;
   if (interactive && managementAuthorizationDismissed)
     return { authorized: false, dismissed: true };
-  const authorized = await checkAuthorization(interactive);
-  return { authorized, dismissed: interactive && managementAuthorizationDismissed };
+  const authorization = await checkAuthorization(interactive);
+  return { ...authorization, dismissed: interactive && managementAuthorizationDismissed };
 }
 
-function invokeProvider(context, { operation, arguments: args }, reportProgress, signal) {
+function invokeProvider(context, { operation, arguments: args }, reportProgress, signal, reportEvent) {
   if (!browserModule || !context || context.closed)
     throw new Error("Electron browser is not initialized.");
   const { window, session: browserSession } = context;
+  if (operation === "binaryTransfer")
+    return executeBinaryTransfer({ session: browserSession, args: args ?? {},
+      reportProgress, signal }, browserModule.transfer);
+  if (operation === "typedHttp")
+    return executeBrowserHttp({ window, session: browserSession, args: args ?? {},
+      reportProgress, reportEvent, signal }, browserModule.http);
   if (String(operation || "").startsWith("$diagnostics/"))
     return invokeDiagnostic(String(operation).slice("$diagnostics/".length), args ?? {},
       { window, browserModule, sleep });
@@ -292,6 +362,7 @@ function invokeProvider(context, { operation, arguments: args }, reportProgress,
     args: args ?? {},
     sleep,
     reportProgress,
+    reportEvent,
     signal
   });
 }
@@ -326,8 +397,12 @@ function queueProviderOperation(request) {
   const state = {
     status: "queued", result: undefined, error: null, code: null, progress: null,
     cancelled: false, contextId, ephemeral, pending: null,
-    messageId: typeof request.arguments?.messageId === "string" ? request.arguments.messageId : null,
+    messageId: typeof request.arguments?.messageId === "string"
+      ? request.arguments.messageId
+      : typeof request.arguments?.turnMessageId === "string"
+        ? request.arguments.turnMessageId : null,
     dispatched: false, stopPromise: null,
+    events: [], eventBytes: 0, eventSequence: 0, eventWaiters: [],
     abortController: new AbortController()
   };
   providerOperations.set(operationId, state);
@@ -350,7 +425,7 @@ function queueProviderOperation(request) {
             detail: progress.detail == null ? null : String(progress.detail),
             analysis: progress.analysis == null ? null : String(progress.analysis)
           };
-        }, state.abortController.signal);
+        }, state.abortController.signal, value => queueOperationEvent(state, value));
         if (!state.cancelled) state.status = "completed";
       } finally {
         context.busy--;
@@ -360,8 +435,16 @@ function queueProviderOperation(request) {
       }
     } catch (error) {
       if (!state.cancelled) {
-        state.error = String(error?.stack ?? error);
-        state.code = typeof error?.code === "string" ? error.code : null;
+        // Typed browser HTTP and signed transfers can carry private challenge
+        // material and signed URLs. Do not return arbitrary exception stacks.
+        const safeCode = typeof error?.code === "string" &&
+          /^[a-z0-9_-]{1,80}$/i.test(error.code) ? error.code : null;
+        state.error = request.operation === "typedHttp" || request.operation === "binaryTransfer"
+          ? "Browser transport operation failed (details redacted)."
+          : String(error?.stack ?? error);
+        state.code = safeCode;
+        if (safeCode === "stream_delivery_failed")
+          state.progress = streamFailureProgress(error);
         state.status = "failed";
       }
     } finally {
@@ -420,6 +503,7 @@ function cancelProviderOperation(operationId) {
   if (!state) return false;
   state.cancelled = true;
   state.abortController.abort();
+  for (const wake of state.eventWaiters.splice(0)) wake();
   providerOperations.delete(operationId);
   if (state.pending) {
     // Only the cancelled operation's browser context is destroyed. Never stop the shared host.
@@ -446,11 +530,15 @@ async function start() {
           writeJson(response, 404, { error: "Provider operation was not found." });
           return;
         }
-        if (state.status === "completed" || state.status === "failed")
-          response.once("finish", () => providerOperations.delete(operationId));
+        const rawAfter = requestUrl.searchParams.get("after");
+        const after = rawAfter === null ? 0 : Number(rawAfter);
+        const events = acknowledgeOperationEvents(state, after);
+        // A socket finish does not prove the C# caller received the final result.
+        // Keep terminal results available for retry until existing TTL cleanup.
         writeJson(response, 200, {
           status: state.status, result: state.result, error: state.error,
-          code: state.code, progress: state.progress
+          code: state.code, progress: state.progress, events,
+          lastSequence: state.eventSequence
         });
       } else if (request.method === "POST" && /^\/invoke\/[^/]+\/stop$/.test(requestUrl.pathname)) {
         const operationId = decodeURIComponent(requestUrl.pathname.slice(8, -5));

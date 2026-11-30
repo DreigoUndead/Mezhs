@@ -10,7 +10,11 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan OperationPollInterval = TimeSpan.FromSeconds(2);
     private readonly string _electronDirectory = Path.GetFullPath(electronDirectory);
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(10) };
+    // The loopback /authorize call itself awaits upstream provider authentication
+    // probes and Chromium storage flushing. Keep a finite deadline, but allow
+    // more than ten seconds for that external work. Stop/cancel still use their
+    // own shorter cancellation tokens.
+    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
     private readonly TaskCompletionSource<Uri> _ready = new(
         TaskCreationOptions.RunContinuationsAsynchronously);
     private Process? _process;
@@ -83,13 +87,23 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
         CancellationToken cancellationToken = default) =>
         InvokeCoreAsync<TResult>(operation, arguments, reportProgress, cancellationToken, null, false);
 
+    public Task<TResult> InvokeWithEventsAsync<TResult>(
+        string operation,
+        object? arguments,
+        Action<JsonElement> reportEvent,
+        Action<BrowserOperationProgress>? reportProgress = null,
+        CancellationToken cancellationToken = default) =>
+        InvokeCoreAsync<TResult>(operation, arguments, reportProgress,
+            cancellationToken, null, false, reportEvent);
+
     private async Task<TResult> InvokeCoreAsync<TResult>(
         string operation,
         object? arguments,
         Action<BrowserOperationProgress>? reportProgress,
         CancellationToken cancellationToken,
         string? contextId,
-        bool ephemeral)
+        bool ephemeral,
+        Action<JsonElement>? reportEvent = null)
     {
         EnsureRunning();
         string? operationId = null;
@@ -115,11 +129,12 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
 
         operationId = started.OperationId;
         BrowserOperationProgress? lastProgress = null;
+        long acknowledgedEvent = 0;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
             using var statusResponse = await _http.GetAsync(
-                $"invoke/{Uri.EscapeDataString(started.OperationId)}",
+                $"invoke/{Uri.EscapeDataString(started.OperationId)}?after={acknowledgedEvent}",
                 cancellationToken);
             if (!statusResponse.IsSuccessStatusCode)
                 throw new InvalidOperationException(
@@ -131,11 +146,30 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
                 ?? throw new InvalidOperationException(
                     $"Electron provider operation '{operation}' returned no status.");
 
+            foreach (var evt in state.Events ?? [])
+            {
+                if (evt.Sequence != acknowledgedEvent + 1)
+                    throw new InvalidOperationException(
+                        "Browser stream event sequence was not contiguous.");
+                if (reportEvent is null)
+                    throw new InvalidOperationException(
+                        "Browser delivered protocol events without an event consumer.");
+                reportEvent(evt.Value);
+                acknowledgedEvent = evt.Sequence;
+            }
+            if (state.LastSequence < acknowledgedEvent)
+                throw new InvalidOperationException("Browser stream event cursor regressed.");
+
             if (state.Progress is { } progress && progress != lastProgress)
             {
                 lastProgress = progress;
                 reportProgress?.Invoke(progress);
             }
+
+            // A terminal status can precede the end of a bounded event batch.
+            if (state.Status is "completed" or "failed" &&
+                state.LastSequence > acknowledgedEvent)
+                continue;
 
             switch (state.Status)
             {
@@ -161,6 +195,12 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
                         StringComparison.OrdinalIgnoreCase)
                         ? new BrowserAuthorizationRequiredException(
                             state.Error ?? "Browser authorization is required.")
+                        : string.Equals(state.Code, "request_not_submitted", StringComparison.Ordinal)
+                        ? new BrowserRequestNotSubmittedException(
+                            "Browser HTTP request was not submitted; native preparation failed.")
+                        : string.Equals(state.Code, "stream_delivery_failed", StringComparison.Ordinal)
+                        ? new BrowserStreamProtocolException(
+                            "Browser HTTP protocol event framing or delivery failed.")
                         : new InvalidOperationException(
                             $"Electron provider operation failed: {state.Error ?? "Unknown provider error."}");
 
@@ -185,6 +225,12 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
                 catch (Exception) { /* A failed provider stop must not block local cancel. */ }
                 await CancelOperationBestEffortAsync(operationId);
             }
+            throw;
+        }
+        catch
+        {
+            if (operationId is not null)
+                await CancelOperationBestEffortAsync(operationId);
             throw;
         }
     }
@@ -242,7 +288,7 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
         response.EnsureSuccessStatusCode();
     }
 
-    public async Task EnsureAuthorizedAsync(bool interactive, CancellationToken cancellationToken = default)
+    public async Task<string?> EnsureAuthorizedAsync(bool interactive, CancellationToken cancellationToken = default)
     {
         EnsureRunning();
         var first = true;
@@ -254,7 +300,7 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
             if (!response.IsSuccessStatusCode)
                 throw new InvalidOperationException(await response.Content.ReadAsStringAsync(cancellationToken));
             var state = await response.Content.ReadFromJsonAsync<AuthorizationState>(JsonOptions, cancellationToken);
-            if (state?.Authorized == true) return;
+            if (state?.Authorized == true) return state.AccountMarker;
             if (state?.Dismissed == true)
                 throw new BrowserAuthorizationRequiredException("Browser login was closed before authorization completed.");
             if (!interactive)
@@ -263,7 +309,7 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
         }
     }
 
-    private sealed record AuthorizationState(bool Authorized, bool Dismissed = false);
+    private sealed record AuthorizationState(bool Authorized, bool Dismissed = false, string? AccountMarker = null);
 
     private sealed class ContextView(ElectronBrowserTransport owner, string chatId, bool ephemeral)
         : IChatBrowserTransport
@@ -277,6 +323,11 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
         public Task<TResult> InvokeWithProgressAsync<TResult>(string operation, object? arguments,
             Action<BrowserOperationProgress>? reportProgress, CancellationToken cancellationToken = default) =>
             owner.InvokeCoreAsync<TResult>(operation, arguments, reportProgress, cancellationToken, chatId, ephemeral);
+        public Task<TResult> InvokeWithEventsAsync<TResult>(string operation, object? arguments,
+            Action<JsonElement> reportEvent, Action<BrowserOperationProgress>? reportProgress = null,
+            CancellationToken cancellationToken = default) =>
+            owner.InvokeCoreAsync<TResult>(operation, arguments, reportProgress,
+                cancellationToken, chatId, ephemeral, reportEvent);
         public Task ShowAsync(CancellationToken cancellationToken = default) => owner.ShowAsync(cancellationToken);
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
@@ -396,7 +447,10 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
         JsonElement? Result,
         string? Error,
         string? Code,
-        BrowserOperationProgress? Progress);
+        BrowserOperationProgress? Progress,
+        IReadOnlyList<ProviderOperationEvent>? Events = null,
+        long LastSequence = 0);
+    private sealed record ProviderOperationEvent(long Sequence, JsonElement Value);
 
     private static async Task IgnoreFailureAsync(Task task)
     {

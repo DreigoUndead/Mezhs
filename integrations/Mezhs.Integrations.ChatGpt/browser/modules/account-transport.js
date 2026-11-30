@@ -1,17 +1,11 @@
+const { randomUUID } = require('node:crypto');
 const ORIGIN = "https://chatgpt.com";
-const accountIds = new WeakMap();
+const profiles = new WeakMap();
 const API = Object.freeze({
   session: "/api/auth/session",
-  projects: "/backend-api/gizmos/snorlax/sidebar",
-  models: "/backend-api/models?history_and_training_disabled=false",
-  modelPreference: "/backend-api/settings/user_last_used_model_config",
   conversation: "/backend-api/f/conversation",
   conversationPrepare: "/backend-api/f/conversation/prepare",
-  conversationInit: "/backend-api/conversation/init",
-  conversationById: id => `/backend-api/conversation/${encodeURIComponent(id)}`,
-  files: "/backend-api/files",
-  processFileUpload: "/backend-api/files/process_upload_stream",
-  fileDownload: id => `/backend-api/files/${encodeURIComponent(id)}/download`
+  conversationInit: "/backend-api/conversation/init"
 });
 
 async function webApiHeaders(session, endpoint, clientSessionId, extra = {}) {
@@ -30,22 +24,19 @@ async function webApiHeaders(session, endpoint, clientSessionId, extra = {}) {
   return headers;
 }
 
-function clientContext() {
-  return {
-    app_name: "chatgpt.com",
-    has_web_push_capabilities: false,
-    web_push_notification_permission: "default"
-  };
-}
 
 async function nativeChatRequirementsHeaders(window, session, token) {
-  const accountId = accountIds.get(session) || null;
+  const accountId = accountIdFor(session, token) || null;
   const script = `
     (async () => {
       const providerCacheKey = Symbol.for("mezhs.chatgpt.nativeRequirementsProvider");
       const resources = performance.getEntriesByType("resource");
-      const runtimeUrls = resources
-        .map(entry => String(entry.name || ""))
+      // A renderer may retain loaded script tags after Resource Timing entries
+      // are cleared or truncated. Discover only same-origin ChatGPT asset URLs.
+      const runtimeUrls = [...new Set([
+        ...resources.map(entry => String(entry.name || "")),
+        ...Array.from(document.scripts || [], script => String(script.src || ""))
+      ])]
         .filter(url => /^https:\\/\\/chatgpt\\.com\\/cdn\\/assets\\/[^/?#]+\\.js(?:[?#].*)?$/i.test(url));
 
       // Resource Timing can be cleared or truncated without unloading the page.
@@ -88,14 +79,53 @@ async function nativeChatRequirementsHeaders(window, session, token) {
         }
       }
       if (typeof provider !== "function" || provider.length !== 1) {
-        throw new Error(runtimeUrls.length
+        // Fixed categories only: no asset URLs, page content, or credentials.
+        // Inspect the failing conversation renderer, not the management window.
+        const assetGroup = urls => {
+          if (!urls.length) return "none";
+          const paths = urls.map(value => {
+            try {
+              const url = new URL(value, "https://chatgpt.com/");
+              return url.origin === "https://chatgpt.com" ? url.pathname : "";
+            } catch { return ""; }
+          });
+          return paths.some(path => path.startsWith("/cdn/assets/")) ? "cdn_assets" :
+            paths.some(path => path.startsWith("/unauth-mweb/")) ? "unauth_mweb" :
+            paths.some(path => path.startsWith("/_next/")) ? "next" : "other";
+        };
+        const page = globalThis.location?.origin !== "https://chatgpt.com" ? "other" :
+          globalThis.location?.pathname === "/" ? "root" :
+          (globalThis.location?.pathname || "").startsWith("/auth") ||
+          (globalThis.location?.pathname || "").startsWith("/login") ? "login" : "other";
+        const ready = ["loading", "interactive", "complete"].includes(document.readyState)
+          ? document.readyState : "unknown";
+        const scripts = assetGroup(Array.from(document.scripts || [],
+          script => String(script.src || "")).filter(Boolean));
+        const resourceGroup = assetGroup(resources.map(entry => String(entry.name || "")).filter(Boolean));
+        // Three bounded bits classify JS paths without reporting script URLs:
+        // 1=ChatGPT CDN assets, 2=other ChatGPT paths, 4=cross-origin.
+        let jsMask = 0;
+        for (const raw of [
+          ...resources.map(entry => String(entry.name || "")),
+          ...Array.from(document.scripts || [], element => String(element.src || ""))
+        ]) {
+          let source;
+          try { source = new URL(raw, "https://chatgpt.com/"); } catch { continue; }
+          if (!source.pathname.toLowerCase().endsWith(".js")) continue;
+          jsMask |= source.origin !== "https://chatgpt.com" ? 4
+            : source.pathname.startsWith("/cdn/assets/") ? 1 : 2;
+        }
+        const diagnostic = " [page=" + page + ",ready=" + ready +
+          ",scripts=" + scripts + ",resources=" + resourceGroup + ",jsMask=" + jsMask + "]";
+        throw new Error((runtimeUrls.length
           ? "ChatGPT native requirements provider export is unavailable " +
             "(runtimeCandidates=" + runtimeUrls.length + ")."
           : "ChatGPT native requirements provider was not observed in this document " +
-            "(resourceEntries=" + resources.length + ", cachedProvider=false).");
+            "(resourceEntries=" + resources.length + ", cachedProvider=false).") + diagnostic);
       }
 
-      const prepared = await provider(async requirementsKey => {
+      let authorizationRejected = false;
+      const prepare = async requirementsKey => {
         const response = await fetch("/backend-api/sentinel/chat-requirements/prepare", {
           method: "POST",
           credentials: "include",
@@ -107,12 +137,45 @@ async function nativeChatRequirementsHeaders(window, session, token) {
             "Content-Type": "application/json",
             "OAI-Language": "en-US"
           },
-          body: JSON.stringify({ p: requirementsKey })
+          body: JSON.stringify({ p: requirementsKey }),
+          redirect: "error"
         });
-        if (!response.ok)
+        if (!response.ok) {
+          if (response.status === 401) authorizationRejected = true;
+          try { await response.body?.cancel?.(); } catch {}
           throw new Error("ChatGPT requirements prepare failed with HTTP " + response.status);
-        return response.json();
-      });
+        }
+        // Native page-side Sentinel response does not pass through the shared
+        // transport reader. Apply a bounded incremental read before parsing.
+        const reader = response.body?.getReader?.();
+        if (!reader)
+          throw new Error("ChatGPT requirements prepare requires an incremental body.");
+        const decoder = new TextDecoder("utf-8", { fatal: true });
+        let json = "";
+        let bytes = 0;
+        let completed = false;
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) { completed = true; break; }
+            bytes += value.byteLength;
+            if (bytes > 1024 * 1024)
+              throw new Error("ChatGPT requirements prepare response exceeded 1 MiB.");
+            json += decoder.decode(value, { stream: true });
+          }
+          json += decoder.decode();
+          return JSON.parse(json);
+        } finally {
+          if (!completed) {
+            try { await reader.cancel(); } catch {}
+          }
+          reader.releaseLock();
+        }
+      };
+      let prepared;
+      try { prepared = await provider(prepare); }
+      catch (error) { if (!authorizationRejected) throw error; }
+      if (authorizationRejected) return { authorizationRejected: true };
       return {
         forceLogin: prepared?.chatRequirements?.force_login === true,
         headers: prepared?.headers || null
@@ -120,6 +183,10 @@ async function nativeChatRequirementsHeaders(window, session, token) {
     })()
   `;
   const result = await window.webContents.executeJavaScript(script, true);
+  if (result?.authorizationRejected === true) {
+    forgetRejectedSession(session, token);
+    throw authorizationRequired();
+  }
   if (result?.forceLogin)
     throw new Error("ChatGPT native chat requirements require login.");
 
@@ -144,33 +211,123 @@ async function nativeChatRequirementsHeaders(window, session, token) {
   return headers;
 }
 
+// Browser-native authenticated JSON is outside the shared typed HTTP reader.
+// Bound it explicitly so a successful auth/prepare response cannot buffer
+// arbitrary bytes before the one-time conversation POST.
+const MAX_NATIVE_JSON_BYTES = 1024 * 1024;
+async function readBoundedNativeJson(response, maxBytes = MAX_NATIVE_JSON_BYTES) {
+  const reader = response.body?.getReader?.();
+  if (!reader)
+    throw new Error("ChatGPT native JSON response requires an incremental body.");
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let body = "";
+  let size = 0;
+  let completed = false;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) { completed = true; break; }
+      size += value.byteLength;
+      if (size > maxBytes)
+        throw new Error("ChatGPT JSON response exceeded " + maxBytes + " bytes.");
+      body += decoder.decode(value, { stream: true });
+    }
+    body += decoder.decode();
+    return body ? JSON.parse(body) : null;
+  } finally {
+    if (!completed) {
+      try { await reader.cancel(); }
+      catch { /* Preserve the original JSON or size error. */ }
+    }
+    reader.releaseLock();
+  }
+}
+
 async function accessToken(session) {
+  let profile = profiles.get(session);
+  if (!profile) {
+    profile = { auth: null, account: null };
+    profiles.set(session, profile);
+    session.cookies?.on?.("changed", (_event, cookie, cause, removed) => {
+      // A session lookup can renew its own cookie before returning credentials.
+      if (removed ? cause === "overwrite" : !profile.auth?.token) return;
+      if (cookie.domain?.replace(/^\./, "") === "chatgpt.com" &&
+          /(?:^|[.-])session-token(?:\.\d+)?$/i.test(cookie.name))
+        profile.auth = null;
+    });
+  }
+  if (profile.auth?.expiresAt > Date.now()) return profile.auth.result;
+
+  const state = { expiresAt: Infinity };
+  profile.auth = state;
+  state.result = fetchSession(session).then(auth => {
+    if (profile.auth !== state) return null;
+    const expiresAt = Date.parse(auth?.expires);
+    state.expiresAt = Number.isFinite(expiresAt) ? expiresAt : Infinity;
+    state.token = state.expiresAt > Date.now() ? auth?.accessToken : null;
+    state.accountId = auth?.accountId;
+    if (state.token) {
+      if (!auth.identity || profile.account?.identity !== auth.identity)
+        profile.account = { identity: auth.identity, marker: randomUUID() };
+      state.accountMarker = profile.account.marker;
+    }
+    return state.token ?? null;
+  });
+  try {
+    return await state.result;
+  } finally {
+    if (!state.token && profile.auth === state) profile.auth = null;
+  }
+}
+
+async function fetchSession(session) {
   const response = await session.fetch(ORIGIN + API.session, {
     credentials: "include",
     cache: "no-store"
   });
   if (!response.ok) {
-    accountIds.delete(session);
-    return null;
+    // Release the unread error body before reporting the failure.
+    try { await response.body?.cancel?.(); }
+    catch { /* Status remains authoritative; do not expose private auth data. */ }
+    if (response.status === 401 || response.status === 403) return null;
+    const error = new Error("ChatGPT session lookup failed with HTTP " + response.status);
+    throw Object.assign(error, { status: response.status });
   }
 
-  const auth = await response.json();
-  const accountId = String(
-    auth?.account?.id ||
-    auth?.accountId ||
-    auth?.account_id ||
-    auth?.user?.id ||
-    ""
-  ).trim();
-  if (accountId) accountIds.set(session, accountId);
-  else accountIds.delete(session);
-  return auth?.accessToken || null;
+  const auth = await readBoundedNativeJson(response);
+  if (!auth?.accessToken) return null;
+  const identity = String(auth.account?.id || auth.accountId || auth.account_id || "").trim();
+  const accountId = identity || String(auth.user?.id || "").trim();
+  return { accessToken: auth.accessToken, accountId, identity, expires: auth.expires };
 }
 
-async function requireToken(session) {
+async function requireToken(session, expectedAccountMarker) {
   const token = await accessToken(session);
-  if (!token) throw new Error("ChatGPT authorization is required.");
+  const auth = profiles.get(session)?.auth;
+  if (!token || (expectedAccountMarker &&
+      (auth?.token !== token || auth.accountMarker !== expectedAccountMarker)))
+    throw authorizationRequired();
   return token;
+}
+
+function authorizationRequired() {
+  return Object.assign(new Error("ChatGPT authorization is required."), {
+    status: 401, code: "authorization_required"
+  });
+}
+
+function forgetRejectedSession(session, token) {
+  const profile = profiles.get(session);
+  if (profile?.auth && profile.auth.token === token) profile.auth = null;
+}
+
+function accountIdFor(session, token) {
+  const state = profiles.get(session)?.auth;
+  return state && state.token === token ? state.accountId : null;
+}
+
+function authorizedAccountMarker(session) {
+  return profiles.get(session)?.auth?.accountMarker;
 }
 
 const INTEGRITY_STATE_COOKIE = "__Secure-oai-is";
@@ -178,8 +335,24 @@ const INTEGRITY_STATE_PATTERN =
   /^ois1\.[A-Za-z0-9_-]+\.([A-Za-z0-9_-]{16})\.[A-Za-z0-9_-]+$/;
 const INTEGRITY_STATE_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 
+// Error bodies are untrusted and can be arbitrarily large. Only a small,
+// explicitly validated provider code is needed for recovery decisions.
+const MAX_ERROR_BODY_BYTES = 64 * 1024;
+async function safeProviderErrorCode(response) {
+  try {
+    const parsed = await readBoundedNativeJson(response, MAX_ERROR_BODY_BYTES);
+    const code = parsed?.detail?.code ?? parsed?.code;
+    return typeof code === "string" && /^[a-z0-9_-]{1,80}$/i.test(code)
+      ? code : null;
+  } catch {
+    // Invalid, oversized or malformed error bodies preserve HTTP status without
+    // exposing data. The bounded reader cancels incomplete response bodies.
+    return null;
+  }
+}
+
 async function apiFetch(session, token, endpoint, options = {}) {
-  const accountId = accountIds.get(session);
+  const accountId = accountIdFor(session, token);
   const headers = {
     Authorization: `Bearer ${token}`,
     ...(accountId ? { "ChatGPT-Account-Id": accountId } : {}),
@@ -192,21 +365,16 @@ async function apiFetch(session, token, endpoint, options = {}) {
     ...options,
     headers,
     credentials: "include",
-    cache: "no-store"
+    cache: "no-store",
+    // Never forward Bearer/account/integrity headers to a redirect target.
+    redirect: "error"
   });
+  if (response.status === 401) forgetRejectedSession(session, token);
   await applyIntegrityStateUpdate(session, response.headers);
 
   if (response.ok) return response;
 
-  let providerCode = null;
-  try {
-    const error = await response.json();
-    const code = error?.detail?.code ?? error?.code;
-    if (typeof code === "string" && /^[a-z0-9_-]{1,80}$/i.test(code))
-      providerCode = code;
-  } catch {
-    // Non-JSON errors still retain HTTP status without retaining private response bodies.
-  }
+  const providerCode = await safeProviderErrorCode(response);
   throw Object.assign(
     new Error(`ChatGPT ${endpoint} failed with HTTP ${response.status}`),
     {
@@ -261,16 +429,78 @@ function parseRetryAfterMs(value) {
   return Number.isNaN(date) ? null : Math.max(0, date - Date.now());
 }
 
-function isConversationUnavailable(error, conversationId) {
-  return error?.status === 404 &&
-    error?.endpoint === API.conversationById(conversationId) &&
-    error?.providerCode === "conversation_inaccessible";
-}
 
 async function apiJson(session, token, endpoint, options = {}) {
   const response = await apiFetch(session, token, endpoint, options);
-  const text = await response.text();
-  return text ? JSON.parse(text) : null;
+  return readBoundedNativeJson(response);
 }
 
-module.exports = { ORIGIN, API, accessToken, requireToken, webApiHeaders, clientContext, nativeChatRequirementsHeaders, apiFetch, apiJson, isConversationUnavailable, parseRetryAfterMs };
+
+// Browser-native requirements are created for this one POST only. The logical
+// prepare payload is built by C#; credentials and Sentinel remain in Electron.
+async function nativeAccountTurnHeaders({ window, session, args, endpoint, signal, reportProgress }) {
+  if (endpoint !== API.conversation || !args || typeof args !== "object" ||
+      !args.prepare || typeof args.clientSessionId !== "string" ||
+      !/^[0-9a-f-]{36}$/i.test(args.clientSessionId))
+    throw new Error("Invalid ChatGPT native turn preparation.");
+  signal?.throwIfAborted();
+  const token = await requireToken(session);
+  const traceId = randomUUID();
+  const prepareHeaders = await webApiHeaders(session, API.conversationPrepare,
+    args.clientSessionId, {
+      "Accept": "*/*",
+      "Content-Type": "application/json",
+      "x-oai-turn-trace-id": traceId
+    });
+  reportProgress?.({ state: "preparing", detail: "Preparing ChatGPT conduit token." });
+  const prepared = await apiJson(session, token, API.conversationPrepare, {
+    method: "POST", headers: prepareHeaders,
+    body: JSON.stringify(args.prepare), signal
+  });
+  const conduit = String(prepared?.conduit_token || "").trim();
+  if (!conduit || conduit.length > 8192 || /[\r\n]/.test(conduit))
+    throw new Error("ChatGPT conversation prepare did not return a valid conduit token.");
+
+  signal?.throwIfAborted();
+  reportProgress?.({ state: "preparing", detail: "Preparing ChatGPT native requirements." });
+  let requirements;
+  try {
+    requirements = await nativeChatRequirementsHeaders(window, session, token);
+  } catch (error) {
+    if (signal?.aborted || error?.name === "AbortError") throw error;
+    if (error?.code === "authorization_required") throw error;
+    // Only constant categories cross the progress boundary. Never forward browser
+    // exceptions, signed destinations, Sentinel values, headers or challenge data.
+    const message = typeof error?.message === "string" ? error.message : "";
+    const category = message.includes("native requirements provider was not observed in this document")
+      ? "runtime_not_observed"
+      : message.includes("native requirements provider export is unavailable")
+        ? "provider_export_unavailable"
+        : message.includes("requirements prepare failed with HTTP")
+          ? "requirements_prepare_http_failure"
+          : message.includes("native chat requirements require login")
+            ? "login_required"
+            : "other";
+    // The browser exception is private. Forward only enumerated states.
+    const diagnostic = /\[page=(root|login|other),ready=(loading|interactive|complete|unknown),scripts=(cdn_assets|unauth_mweb|next|other|none),resources=(cdn_assets|unauth_mweb|next|other|none),jsMask=([0-7])\]/.exec(message);
+    // Electron retains only the latest progress snapshot. Preserve safe per-renderer
+    // categories in the terminal detail rather than in an immediately overwritten update.
+    const safeRuntime = diagnostic && (category === 'runtime_not_observed' ||
+        category === 'provider_export_unavailable')
+      ? ' [page=' + diagnostic[1] + ',ready=' + diagnostic[2] +
+        ',scripts=' + diagnostic[3] + ',resources=' + diagnostic[4] + ',jsMask=' + diagnostic[5] + ']' : '';
+    reportProgress?.({ state: 'preparing',
+      detail: 'ChatGPT native requirements failed (' + category + ')' + safeRuntime + '.' });
+    throw error;
+  }
+  const headers = await webApiHeaders(session, endpoint, args.clientSessionId, {
+    ...requirements,
+    "x-conduit-token": conduit,
+    "x-oai-turn-trace-id": traceId
+  });
+  signal?.throwIfAborted();
+  return headers;
+}
+
+module.exports = { ORIGIN, API, accessToken, requireToken, webApiHeaders, nativeChatRequirementsHeaders,
+  apiFetch, nativeAccountTurnHeaders, authorizedAccountMarker, forgetRejectedSession };

@@ -33,7 +33,7 @@ SQLite is the source of truth for queued root Agent executions and admission cap
 
 One Electron main process belongs to each browser connection. An account connection shares its authenticated Chromium session but routes each ChatId to its own BrowserWindow/renderer. A guest connection reuses its Electron main process while each model turn uses a fresh, ephemeral Chromium session and window, without carrying guest cookies or local storage to later turns. Operation IDs route local status, progress and results. Cancelling an operation retires only its affected context (best effort), never the shared Electron process or peer ChatIds. A locally cancelled turn can have an unknown remote outcome; there is no implicit replay or guarantee that the provider stopped computation.
 
-`BrowserAccountSession` uses a short shared-host state lock and a separate per-account login gate; only one interactive login starts for concurrently waiting chats, and existing sends can cancel while login waits. Closing the login window ends that attempt without replaying a provider request. It does not serialize full model turns. It preserves `transport.idleMinutes` warm-host shutdown and tracks currently active sends. An Agent root execution temporarily retains its selected connection's browser context through model → shell/wait → model cycles without consuming a model-send permit during shell work; terminal execution releases that connection's retention best effort. Overlapping Agent finalization preserves a context retained by another execution. Ordinary account-chat windows are retired after each local send; the shared Electron host remains subject to its configured idle shutdown.
+`BrowserAccountSession` uses a short shared-host state lock and a separate per-account login gate; only one interactive login starts for concurrently waiting chats, and existing sends can cancel while login waits. Closing the login window ends that attempt without replaying a provider request. It does not serialize full model turns. It preserves `transport.idleMinutes` warm-host shutdown and tracks currently active sends. An Agent root execution temporarily retains its selected connection's browser context through model → shell/wait → model cycles without consuming a model-send permit during shell work; terminal execution releases that connection's retention best effort. Overlapping Agent finalization preserves a context retained by another execution. Successful ordinary account-chat windows remain warm for subsequent turns, with up to eight idle contexts per account connection. Each expires independently after transport.idleMinutes, and the least recently used idle context is retired when the cache fills. Active and Agent-retained contexts are excluded from eviction. Failed or cancelled contexts retire after their final active use; the final Agent owner releases its context. Setting idleMinutes to zero disables ordinary context caching and continues to disable host idle shutdown. Guest contexts remain ephemeral. The shared Electron host remains subject to its configured idle shutdown.
 
 Model selection and effort are passed with each ChatGPT turn. The existing provider-specific account-level `setModelPreference` mutation has **not** been removed: concurrent different-model/effort behavior still requires live-provider verification. Do not add a global model lock or claim independent served-model selection until that verification is available.
 
@@ -74,15 +74,21 @@ lightweight `ApiIntegrationBase` through ordinary `HttpClient`, and by
 `BrowserHttpExecutor` through the existing `IChatBrowserTransport`. The
 browser operation `typedHttp` executes same-origin `/backend-api/` calls
 inside the Electron-owned authenticated session, without duplicating
-cookies, authorization or session ownership. Streaming HTTP content is
-buffered within a 16 MiB bound and produces retrieval progress; provider
-interpretation happens in C# after response completion, not through a new
-public incremental-text stream contract.
+cookies, authorization or session ownership.
+Streaming HTTP response bodies are incrementally framed as bounded SSE/NDJSON
+events inside Electron and delivered in order to C# while the request is active.
+An acknowledged, bounded event queue provides backpressure separately from
+best-effort progress snapshots; invalid frames and delivery failures fail
+explicitly. Headers-only GET probes avoid buffering large conversation bodies.
+Shared signed binary transfer enforces destination/header validation, credential
+separation, redirect rejection and bounded upload/download streaming.
 
-ChatGPT Account model retrieval uses the typed HTTP GET and C# catalog
-normalization, retaining model/effort identifiers. ChatGPT prompt sending
-continues to use the existing provider-specific JavaScript protocol, which
-owns the native Sentinel/conduit preparation and reply recovery. The
-generic transport does not claim to replace those requirements or make
-prompt mutations safely replayable after an ambiguous outcome. The separate
-provider DOM/protocol refactor remains outside this task.
+ChatGPT Account models and projects use typed HTTP and C# normalization.
+Its prompt preparation, submission mapping, stream interpretation, reply
+ancestry, citation handling, file processing and final conversation recovery
+are implemented in C#. The provider-specific JavaScript that remains owns
+authenticated browser fetch, request-local native Sentinel/conduit preparation
+and required browser-page security hooks. Uncertain prompt submissions are
+never automatically replayed. The existing provider-level model preference
+PATCH remains in place; concurrent distinct-model behavior awaits isolated
+live-provider verification.

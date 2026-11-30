@@ -1,22 +1,60 @@
-const { ORIGIN, API, accessToken, requireToken, apiFetch, apiJson } = require('./account-transport.js');
-const { sendAccountMessage } = require('./account-messages.js');
+const { ORIGIN, API, accessToken, requireToken, apiFetch, webApiHeaders, nativeAccountTurnHeaders,
+  authorizedAccountMarker, forgetRejectedSession } = require('./account-transport.js');
 const { sendPrompt, stopGeneration } = require('./guest.js');
 
 module.exports = {
   name: "ChatGPT",
   homeUrl: ORIGIN + "/",
+  // The Electron-owned HTTP executor handles validation, framing and delivery;
+  // provider code supplies only the origin and authenticated fetch semantics.
+  transfer: {
+    origin: ORIGIN,
+    // Only ChatGPT's known signed storage destinations may be accessed.
+    signedHostSuffixes: [
+      "blob.core.windows.net", "blob.core.usgovcloudapi.net",
+      "blob.core.chinacloudapi.cn", "oaiusercontent.com",
+      "openai.com", "chatgpt.com"
+    ],
+    uploadHeaderPrefix: "x-ms-",
+    uploadHeaderDefaults: {
+      "x-ms-blob-type": "BlockBlob",
+      "x-ms-version": "2020-04-08"
+    },
+    async sameOriginDownload(session, url, signal) {
+      const token = await requireToken(session);
+      const response = await session.fetch(url, {
+        method: "GET", credentials: "include", redirect: "error",
+        headers: { Authorization: "Bearer " + token },
+        signal
+      });
+      if (response.status === 401) forgetRejectedSession(session, token);
+      return response;
+    }
+  },
+  http: {
+    origin: ORIGIN,
+    pathPrefix: "/backend-api/",
+    async fetch({ session, endpoint, options, args }) {
+      return apiFetch(session, await requireToken(session, args?.accountMarker), endpoint, options);
+    },
+    nativeHooks: {
+      chatgptTurn: nativeAccountTurnHeaders,
+      async chatgptWeb({ session, args, endpoint, signal }) {
+        if (endpoint !== API.conversationInit ||
+            typeof args?.clientSessionId !== "string")
+          throw new Error("Invalid ChatGPT native HTTP preparation.");
+        signal?.throwIfAborted();
+        return webApiHeaders(session, endpoint, args.clientSessionId);
+      }
+    }
+  },
 
   async isAuthorized(window) {
-    const session = window.webContents.session;
-    const token = await accessToken(session).catch(() => null);
-    if (!token) return false;
-    try {
-      await apiFetch(session, token, API.models);
-      return true;
-    } catch (error) {
-      if (error?.status === 401) return false;
-      throw error;
-    }
+    return Boolean(await accessToken(window.webContents.session));
+  },
+
+  authorizedAccountMarker(window) {
+    return authorizedAccountMarker(window.webContents.session);
   },
 
   operations: {
@@ -30,109 +68,6 @@ module.exports = {
       return { outcome: "attempted" };
     },
 
-
-    // Reusable transport mechanism; provider-specific preparation, credentials and
-    // interpretation remain outside this operation. Never retry an uncertain mutation.
-    async typedHttp({ session, args, signal, reportProgress }) {
-      const method = String(args?.method || "").toUpperCase();
-      const endpoint = args?.path;
-      const body = args?.body;
-      const accept = args?.accept;
-      if (!["GET", "POST", "PATCH"].includes(method) ||
-          typeof endpoint !== "string" ||
-          !endpoint.startsWith("/backend-api/") ||
-          endpoint.startsWith("//") ||
-          endpoint.includes("\\") || endpoint.includes("#") ||
-          /[\r\n]/.test(endpoint))
-        throw new Error("Typed HTTP method or endpoint is not allowed.");
-
-      // Resolve before authentication to prevent origin escape and dot-segment bypass.
-      const url = new URL(endpoint, ORIGIN);
-      if (url.origin !== ORIGIN ||
-          !url.pathname.startsWith("/backend-api/") ||
-          url.pathname + url.search !== endpoint ||
-          (method === "GET" && body != null) ||
-          (method !== "GET" && typeof body !== "string") ||
-          (body != null && Buffer.byteLength(body, "utf8") > 8 * 1024 * 1024) ||
-          (accept != null && (typeof accept !== "string" ||
-            !["application/json", "text/event-stream", "application/x-ndjson", "*/*"].includes(accept))))
-        throw new Error("Typed HTTP endpoint, headers or request body is not allowed.");
-
-      reportProgress?.({ state: "preparing", detail: "Preparing authenticated typed HTTP request." });
-      const token = await requireToken(session);
-      const headers = {
-        ...(body == null ? {} : { "Content-Type": "application/json" }),
-        ...(accept == null ? {} : { "Accept": accept })
-      };
-      // apiFetch continues to own cookies, bearer token and integrity observations.
-      // ChatGPT turn-specific Sentinel/conduit preparation remains provider-specific.
-      const response = await apiFetch(session, token, endpoint, {
-        method, headers, ...(body == null ? {} : { body }), signal
-      });
-      reportProgress?.({ state: "retrieving", detail: "Receiving typed HTTP response." });
-
-      const chunks = [];
-      const decoder = new TextDecoder();
-      let size = 0;
-      if (response.body?.getReader) {
-        const reader = response.body.getReader();
-        try {
-          while (true) {
-            const { value, done } = await reader.read();
-            if (done) break;
-            size += value.byteLength;
-            if (size > 16 * 1024 * 1024)
-              throw new Error("Typed HTTP response exceeded the 16 MiB limit.");
-            chunks.push(decoder.decode(value, { stream: true }));
-            reportProgress?.({ state: "retrieving", detail: "Received " + size + " bytes." });
-          }
-        } finally {
-          reader.releaseLock();
-        }
-        chunks.push(decoder.decode());
-      } else {
-        const text = await response.text();
-        size = Buffer.byteLength(text, "utf8");
-        if (size > 16 * 1024 * 1024)
-          throw new Error("Typed HTTP response exceeded the 16 MiB limit.");
-        chunks.push(text);
-      }
-
-      return {
-        statusCode: response.status,
-        contentType: response.headers.get("content-type"),
-        body: chunks.join("")
-      };
-    },
-
-    async getProjects({ session }) {
-      const token = await requireToken(session);
-      const projects = [];
-      let cursor = null;
-      do {
-        const url = new URL(API.projects, ORIGIN);
-        url.searchParams.set("conversations_per_gizmo", "0");
-        if (cursor) url.searchParams.set("cursor", cursor);
-        const page = await apiJson(session, token, url.pathname + url.search);
-        for (const item of page?.items || []) {
-          const project = item?.gizmo?.gizmo || item?.gizmo;
-          const id = String(project?.id || "");
-          const name = String(project?.display?.name || "").trim();
-          if (id.startsWith("g-p-") && name) projects.push({ id, name });
-        }
-        cursor = typeof page?.cursor === "string" && page.cursor ? page.cursor : null;
-      } while (cursor);
-      return projects;
-    },
-
-
-    newChat(context) {
-      return sendAccountMessage(context, true);
-    },
-
-    send(context) {
-      return sendAccountMessage(context, false);
-    },
 
     sendPrompt
   },
