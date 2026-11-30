@@ -8,7 +8,9 @@ namespace Mezhs.Integrations.Browser;
 /// </summary>
 public sealed class BrowserAccountSession : IAsyncDisposable
 {
+    private const int MaxIdleContexts = 8;
     private readonly IBrowserIntegrationHost _host;
+    private readonly TimeProvider _timeProvider;
     private readonly Func<bool, bool, BrowserTransportOptions> _options;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly SemaphoreSlim _loginGate = new(1, 1);
@@ -17,14 +19,23 @@ public sealed class BrowserAccountSession : IAsyncDisposable
     private Task? _idleTask;
     private int _activeUses;
     private readonly Dictionary<string, int> _retainedChats = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> _activeChats = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, IdleContext> _idleContexts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _discardChats = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _pendingOwnerReleases = new(StringComparer.OrdinalIgnoreCase);
+    private long _idleSequence;
     private bool _disposed;
+
+    private sealed record IdleContext(long Sequence, CancellationTokenSource Cancellation);
 
     internal BrowserAccountSession(
         IBrowserIntegrationHost host,
-        Func<bool, bool, BrowserTransportOptions> options)
+        Func<bool, bool, BrowserTransportOptions> options,
+        TimeProvider? timeProvider = null)
     {
         _host = host;
         _options = options;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public Task<TResult> UseAsync<TResult>(
@@ -32,18 +43,23 @@ public sealed class BrowserAccountSession : IAsyncDisposable
         CancellationToken cancellationToken = default,
         Action<string>? reportStage = null,
         string? chatId = null) =>
-        UseCoreAsync(action, authorize: true, interactive: true, ephemeral: false,
+        UseCoreAsync((transport, _, token) => action(transport, token), authorize: true, interactive: true, ephemeral: false,
             chatId, cancellationToken, reportStage);
 
     public Task<TResult> UseGuestAsync<TResult>(
         Func<IChatBrowserTransport, CancellationToken, Task<TResult>> action,
         string chatId,
         CancellationToken cancellationToken = default) =>
-        UseCoreAsync(action, authorize: false, interactive: false, ephemeral: true,
+        UseCoreAsync((transport, _, token) => action(transport, token), authorize: false, interactive: false, ephemeral: true,
             chatId, cancellationToken);
 
-    public async Task<TResult> UseAuthorizedAsync<TResult>(
+    public Task<TResult> UseAuthorizedAsync<TResult>(
         Func<IChatBrowserTransport, CancellationToken, Task<TResult>> action,
+        CancellationToken cancellationToken = default) =>
+        UseAuthorizedAsync((transport, _, token) => action(transport, token), cancellationToken);
+
+    public async Task<TResult> UseAuthorizedAsync<TResult>(
+        Func<IChatBrowserTransport, string?, CancellationToken, Task<TResult>> action,
         CancellationToken cancellationToken = default)
     {
         try
@@ -59,19 +75,32 @@ public sealed class BrowserAccountSession : IAsyncDisposable
 
     public async Task LoginAsync(CancellationToken cancellationToken = default) =>
         await UseCoreAsync(
-            static (_, _) => Task.FromResult(0),
+            static (_, _, _) => Task.FromResult(0),
             authorize: true, interactive: true, ephemeral: false,
             chatId: null, cancellationToken);
 
     public async Task OpenBrowserAsync(CancellationToken cancellationToken = default) =>
         await UseCoreAsync(
-            static async (transport, token) =>
+            static async (transport, _, token) =>
             {
                 await transport.ShowAsync(token);
                 return 0;
             },
             authorize: false, interactive: false, ephemeral: false,
             chatId: null, cancellationToken);
+
+    // Reuse the current host only. No authorization UI, transport initialization or
+    // context creation is permitted merely to stop an in-flight provider turn.
+    public async Task<BrowserStopOutcome> StopAsync(string chatId, string messageId,
+        CancellationToken cancellationToken = default)
+    {
+        IChatBrowserTransport? transport;
+        await _gate.WaitAsync(cancellationToken);
+        try { transport = _disposed ? null : _transport; }
+        finally { _gate.Release(); }
+        return transport is null ? BrowserStopOutcome.NotActive
+            : await transport.StopTurnAsync(chatId, messageId, cancellationToken);
+    }
 
     public async Task RetainConversationAsync(string chatId)
     {
@@ -80,6 +109,8 @@ public sealed class BrowserAccountSession : IAsyncDisposable
         {
             ThrowIfDisposed();
             _retainedChats[chatId] = _retainedChats.GetValueOrDefault(chatId) + 1;
+            _pendingOwnerReleases.Remove(chatId); // A successor owner cancels only deferred owner-release, not failures.
+            CancelIdleContext(chatId);
             CancelIdle(); // Keep the same authenticated context through Agent shell/wait cycles.
         }
         finally { _gate.Release(); }
@@ -99,7 +130,9 @@ public sealed class BrowserAccountSession : IAsyncDisposable
             _retainedChats.Remove(chatId);
             try
             {
-                if (_transport is not null)
+                if (_activeChats.ContainsKey(chatId))
+                    _pendingOwnerReleases.Add(chatId);
+                else if (_transport is not null)
                     await ReleaseContextBestEffortAsync(_transport, chatId);
             }
             finally
@@ -111,7 +144,7 @@ public sealed class BrowserAccountSession : IAsyncDisposable
     }
 
     private async Task<TResult> UseCoreAsync<TResult>(
-        Func<IChatBrowserTransport, CancellationToken, Task<TResult>> action,
+        Func<IChatBrowserTransport, string?, CancellationToken, Task<TResult>> action,
         bool authorize,
         bool interactive,
         bool ephemeral,
@@ -120,15 +153,21 @@ public sealed class BrowserAccountSession : IAsyncDisposable
         Action<string>? reportStage = null)
     {
         IChatBrowserTransport transport;
-        reportStage?.Invoke("Checking browser session.");
+        reportStage?.Invoke("Waiting for browser transport.");
         await _gate.WaitAsync(cancellationToken);
         try
         {
             ThrowIfDisposed();
             CancelIdle();
+            if (_transport is null) reportStage?.Invoke("Starting browser host.");
             await EnsureTransportAsync(cancellationToken);
             transport = _transport!;
             _activeUses++; // Keep the shared host alive, including during interactive login.
+            if (!ephemeral && chatId is not null)
+            {
+                CancelIdleContext(chatId);
+                _activeChats[chatId] = _activeChats.GetValueOrDefault(chatId) + 1;
+            }
         }
         finally
         {
@@ -136,36 +175,52 @@ public sealed class BrowserAccountSession : IAsyncDisposable
             _gate.Release();
         }
 
-        var cancelled = false;
-        var contextReady = false;
+        var succeeded = false;
         try
         {
             // Do not hold the shared transport lock while the user signs in.
-            if (authorize)
-                await EnsureAuthorizedForUseAsync(transport, interactive, cancellationToken);
+            var accountMarker = authorize
+                ? await EnsureAuthorizedForUseAsync(transport, interactive, cancellationToken, reportStage)
+                : null;
             cancellationToken.ThrowIfCancellationRequested();
             var contextTransport = chatId is null ? transport : transport.ForContext(chatId, ephemeral);
-            contextReady = true;
             reportStage?.Invoke("Browser session ready; preparing request.");
-            return await action(contextTransport, cancellationToken);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            cancelled = true;
-            throw;
+            var result = await action(contextTransport, accountMarker, cancellationToken);
+            succeeded = true;
+            return result;
         }
         finally
         {
             await _gate.WaitAsync();
             try
             {
-                // Ordinary account turns do not keep Chromium windows indefinitely.
-                // A cancelled send must discard even an Agent-retained context before
-                // a later explicit same-chat send can enter MessageService.
-                if (contextReady && !ephemeral && chatId is not null &&
-                    (cancelled || !_retainedChats.ContainsKey(chatId)) &&
-                    _transport is not null)
-                    await ReleaseContextBestEffortAsync(_transport, chatId);
+                // MessageService owns same-chat send ordering; track active use here only
+                // to prevent lifetime transitions from retiring an in-use context.
+                if (!ephemeral && chatId is not null)
+                {
+                    if (!succeeded || cancellationToken.IsCancellationRequested)
+                        _discardChats.Add(chatId);
+                    var remaining = _activeChats[chatId] - 1;
+                    if (remaining != 0) _activeChats[chatId] = remaining;
+                    else
+                    {
+                        _activeChats.Remove(chatId);
+                        var discard = _discardChats.Remove(chatId);
+                        var ownerReleased = _pendingOwnerReleases.Remove(chatId);
+                        if (!_disposed && ReferenceEquals(_transport, transport))
+                        {
+                            if (discard || ownerReleased)
+                                await ReleaseContextBestEffortAsync(transport, chatId);
+                            else if (!_retainedChats.ContainsKey(chatId))
+                            {
+                                if (_host.BrowserIdleMinutes > 0)
+                                    await KeepIdleContextAsync(transport, chatId);
+                                else
+                                    await ReleaseContextBestEffortAsync(transport, chatId);
+                            }
+                        }
+                    }
+                }
                 _activeUses--;
                 if (!_disposed && _activeUses == 0) ScheduleIdle();
             }
@@ -173,17 +228,22 @@ public sealed class BrowserAccountSession : IAsyncDisposable
         }
     }
 
-    private async Task EnsureAuthorizedForUseAsync(
-        IChatBrowserTransport transport, bool interactive, CancellationToken cancellationToken)
+    private async Task<string?> EnsureAuthorizedForUseAsync(
+        IChatBrowserTransport transport, bool interactive, CancellationToken cancellationToken,
+        Action<string>? reportStage)
     {
         // Only the first request opens the login UI. Requests already waiting for
         // that attempt recheck cookies, then proceed or report authorization required.
         var first = await _loginGate.WaitAsync(0, cancellationToken);
         if (!first)
+        {
+            reportStage?.Invoke("Waiting for browser account authorization.");
             await _loginGate.WaitAsync(cancellationToken);
+        }
         try
         {
-            await transport.EnsureAuthorizedAsync(interactive && first, cancellationToken);
+            reportStage?.Invoke("Checking browser account authorization.");
+            return await transport.EnsureAuthorizedAsync(interactive && first, cancellationToken);
         }
         finally { _loginGate.Release(); }
     }
@@ -218,6 +278,58 @@ public sealed class BrowserAccountSession : IAsyncDisposable
         }
     }
 
+    // All cache mutations occur under _gate, including expiry and LRU eviction.
+    private async Task KeepIdleContextAsync(IChatBrowserTransport transport, string chatId)
+    {
+        CancelIdleContext(chatId);
+        if (_idleContexts.Count >= MaxIdleContexts)
+        {
+            var oldest = _idleContexts.MinBy(pair => pair.Value.Sequence).Key;
+            CancelIdleContext(oldest);
+            await ReleaseContextBestEffortAsync(transport, oldest);
+        }
+        var idle = new IdleContext(++_idleSequence, new CancellationTokenSource());
+        _idleContexts.Add(chatId, idle);
+        _ = ExpireContextAsync(transport, chatId, idle);
+    }
+
+    private async Task ExpireContextAsync(IChatBrowserTransport transport, string chatId, IdleContext idle)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromMinutes(_host.BrowserIdleMinutes), _timeProvider, idle.Cancellation.Token);
+            await _gate.WaitAsync(idle.Cancellation.Token);
+            try
+            {
+                if (!_disposed && ReferenceEquals(_transport, transport) &&
+                    _idleContexts.TryGetValue(chatId, out var current) && ReferenceEquals(current, idle))
+                {
+                    _idleContexts.Remove(chatId);
+                    await ReleaseContextBestEffortAsync(transport, chatId);
+                }
+            }
+            finally { _gate.Release(); }
+        }
+        catch (OperationCanceledException) when (idle.Cancellation.IsCancellationRequested) { }
+        finally
+        {
+            await _gate.WaitAsync();
+            try { idle.Cancellation.Dispose(); }
+            finally { _gate.Release(); }
+        }
+    }
+
+    private void CancelIdleContext(string chatId)
+    {
+        if (_idleContexts.Remove(chatId, out var idle)) idle.Cancellation.Cancel();
+    }
+
+    private void CancelAllIdleContexts()
+    {
+        foreach (var idle in _idleContexts.Values) idle.Cancellation.Cancel();
+        _idleContexts.Clear();
+    }
+
     private void ScheduleIdle()
     {
         CancelIdle();
@@ -232,13 +344,14 @@ public sealed class BrowserAccountSession : IAsyncDisposable
     {
         try
         {
-            await Task.Delay(TimeSpan.FromMinutes(_host.BrowserIdleMinutes), cancellation.Token);
+            await Task.Delay(TimeSpan.FromMinutes(_host.BrowserIdleMinutes), _timeProvider, cancellation.Token);
             await _gate.WaitAsync(cancellation.Token);
             try
             {
                 if (ReferenceEquals(_idleCancellation, cancellation) &&
                     _activeUses == 0 && _retainedChats.Count == 0)
                 {
+                    CancelAllIdleContexts();
                     var transport = _transport;
                     _transport = null;
                     if (transport is not null) await transport.DisposeAsync();
@@ -249,12 +362,17 @@ public sealed class BrowserAccountSession : IAsyncDisposable
         catch (OperationCanceledException) { }
         finally
         {
-            if (ReferenceEquals(_idleCancellation, cancellation))
+            await _gate.WaitAsync();
+            try
             {
-                _idleCancellation = null;
-                _idleTask = null;
+                if (ReferenceEquals(_idleCancellation, cancellation))
+                {
+                    _idleCancellation = null;
+                    _idleTask = null;
+                }
+                cancellation.Dispose();
             }
-            cancellation.Dispose();
+            finally { _gate.Release(); }
         }
     }
 
@@ -262,8 +380,7 @@ public sealed class BrowserAccountSession : IAsyncDisposable
     {
         var cancellation = _idleCancellation;
         _idleCancellation = null;
-        try { cancellation?.Cancel(); }
-        catch (ObjectDisposedException) { }
+        cancellation?.Cancel();
     }
 
     private void ThrowIfDisposed()
@@ -273,14 +390,15 @@ public sealed class BrowserAccountSession : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (_disposed) return;
-        _disposed = true;
-        var idleTask = _idleTask;
-        CancelIdle();
-        if (idleTask is not null) await idleTask;
+        Task? idleTask;
         await _gate.WaitAsync();
         try
         {
+            if (_disposed) return;
+            _disposed = true;
+            idleTask = _idleTask;
+            CancelIdle();
+            CancelAllIdleContexts();
             var transport = _transport;
             _transport = null;
             if (transport is not null) await transport.DisposeAsync();
@@ -290,5 +408,6 @@ public sealed class BrowserAccountSession : IAsyncDisposable
             _gate.Release();
             // Leave semaphore valid for any already-returning in-flight calls during shutdown.
         }
+        if (idleTask is not null) await idleTask;
     }
 }

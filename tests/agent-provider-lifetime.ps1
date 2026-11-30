@@ -6,15 +6,19 @@ function Read-Source([string] $relativePath) {
     return [System.IO.File]::ReadAllText((Join-Path $root $relativePath))
 }
 
-$chatGpt = Read-Source 'integrations\Mezhs.Integrations.ChatGpt\browser\modules\account-messages.js'
-if ($chatGpt.Contains('canUseNativeSend') -or
-    $chatGpt.Contains('sendNativeAccountMessage') -or
+$chatGpt = Read-Source 'integrations\Mezhs.Integrations.ChatGpt\ChatGptAccountProtocol.cs'
+$integration = Read-Source 'integrations\Mezhs.Integrations.ChatGpt\ChatGptIntegration.cs'
+$entry = Read-Source 'integrations\Mezhs.Integrations.ChatGpt\browser\modules\entry.js'
+if ($chatGpt.Contains('sendNativeAccountMessage') -or
     $chatGpt.Contains('observeNativeConversationRequest') -or
-    $chatGpt.Contains('waitForNativeConversationId')) {
-    throw 'ChatGPT account sending must not depend on the browser UI/debugger path.'
+    $chatGpt.Contains('waitForNativeConversationId') -or
+    $entry.Contains('sendAccountMessage') -or $entry.Contains('newChat(context)') -or
+    $entry.Contains('send(context)')) {
+    throw 'ChatGPT Account must not retain a parallel JavaScript send protocol.'
 }
-if (-not $chatGpt.Contains('return sendApiAccountMessage(context, isNew, token, selection);')) {
-    throw 'ChatGPT account sending must use the semantic API path.'
+if (-not $chatGpt.Contains('http.CallStreamAsync(') -or
+    -not $integration.Contains('ChatGptAccountProtocol.SendAsync(')) {
+    throw 'ChatGPT Account sending must use the C# typed semantic streaming API.'
 }
 
 $policyModels = Read-Source 'src\Mezhs.Agent.Api\Policy\PolicyModels.cs'
@@ -36,8 +40,15 @@ if (-not $messageService.Contains('Channel<QueuedMessage>')) {
 if (-not $messageService.Contains('running.Add(ProcessAsync(queued.Message, queued.CancellationToken));')) {
     throw 'MessageService must preserve queued cancellation into processing.'
 }
-if ($messageService -notmatch '(?s)SendMessageAsync\(\s*new IntegrationSendContext\(.*?\),\s*cancellationToken\);') {
-    throw 'MessageService must pass the operation cancellation token into the integration.'
+# The outer Agent token remains the cancellation owner. A separate provider
+# token is deliberately cancelled only after a bounded scoped Stop attempt.
+if (-not $messageService.Contains('PromptWithStopOnCancellationAsync(') -or
+    -not $messageService.Contains('integration.PromptAsync(chat, request, providerCancellation.Token)') -or
+    -not $messageService.Contains('await integration.StopAsync(chat.Id, request.MessageId, timeout.Token)') -or
+    -not $messageService.Contains('providerCancellation.Cancel();') -or
+    $messageService.IndexOf('await integration.StopAsync(chat.Id, request.MessageId, timeout.Token)') -gt
+      $messageService.IndexOf('providerCancellation.Cancel();')) {
+    throw 'MessageService must preserve Agent cancellation and attempt scoped Stop before provider cancellation.'
 }
 if (-not $messageService.Contains('message.Status = MessageStatus.Cancelled;')) {
     throw 'Cancelled provider work must be persisted as Cancelled.'
@@ -52,7 +63,7 @@ if (-not $browserSession.Contains('ForContext(chatId, ephemeral)')) {
 }
 if (-not $browserSession.Contains('_retainedChats.GetValueOrDefault(chatId) + 1') -or
     -not $browserSession.Contains('ReleaseContextBestEffortAsync(_transport, chatId)')) {
-    throw 'Agent retention must be counted and ordinary/cancelled contexts must be retired locally.'
+    throw 'Agent retention must be counted and context retirement must remain scoped to the conversation.'
 }
 $registry = Read-Source 'src\Mezhs.Api\Services\IntegrationRegistry.cs'
 if (-not $registry.Contains('Get(connectionId) is IConversationContextOwner owner') -or

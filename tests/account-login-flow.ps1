@@ -36,6 +36,7 @@ try
 {
     await TestSessionOwnershipAsync(Path.Combine(root, "ownership"));
     await TestContextLifetimeAsync(Path.Combine(root, "lifetimes"));
+    await TestWarmContextsAsync(Path.Combine(root, "warm-contexts"));
     await TestConcurrentLoginDoesNotBlockCancellationAsync(Path.Combine(root, "login-cancel"));
     await TestAnonymousDiagnosticsAsync(Path.Combine(root, "guests"));
     Console.WriteLine("PASS: T2 browser session ownership and diagnostics regressions");
@@ -43,7 +44,8 @@ try
     await TestAutomaticLoginAsync(Path.Combine(root, "automatic"));
     await TestExpiredOperationLoginAsync(Path.Combine(root, "expired-operation"));
     await TestExplicitLoginAsync(Path.Combine(root, "explicit"));
-    await TestModelDeduplicationAsync(Path.Combine(root, "models"));
+    await TestModelIdentityPreservationAsync(Path.Combine(root, "models"));
+    await TestProjectDiscoveryAsync(Path.Combine(root, "projects"));
     await TestStaleConversationRecoveryAsync(Path.Combine(root, "stale"));
     Console.WriteLine("PASS: ChatGPT account login, model discovery, served-model propagation, and stale conversation recovery are correct.");
 }
@@ -52,11 +54,12 @@ finally
     try { Directory.Delete(root, recursive: true); } catch { }
 }
 
-static IntegrationConnection Connection(int? maxParallel = null) => new(
+static IntegrationConnection Connection(int? maxParallel = null, string? workspace = null) => new(
     "account",
     "Account",
     "chatgpt-web-account",
-    new Dictionary<string, string?>(),
+    workspace is null ? new Dictionary<string, string?>()
+        : new Dictionary<string, string?> { ["workspace"] = workspace },
     maxParallel is null ? null : new IntegrationLimits { MaxParallel = maxParallel.Value });
 
 static async Task TestExpiredOperationLoginAsync(string root)
@@ -65,7 +68,7 @@ static async Task TestExpiredOperationLoginAsync(string root)
     await using var integration = new ChatGptAccountIntegration(Connection(), host);
     try
     {
-        await integration.SendMessageAsync(SimpleContext());
+        await Send(integration);
         throw new InvalidOperationException("An expired authorization was replayed or incorrectly accepted.");
     }
     catch (BrowserAuthorizationRequiredException) { }
@@ -73,7 +76,7 @@ static async Task TestExpiredOperationLoginAsync(string root)
     Assert(host.Initializations.Count == 1, "A mid-turn auth failure replaced the shared host.");
 
     // A later explicit user attempt may reauthorize and submit a new turn.
-    var result = await integration.SendMessageAsync(SimpleContext());
+    var result = await Send(integration);
     Assert(result.Text == "ok", "Explicit retry after reauthorization failed.");
     Assert(host.Initializations.Count == 1 && host.PromptCount == 1,
         "Explicit retry should reuse the one host and submit exactly one turn.");
@@ -83,12 +86,7 @@ static async Task TestAutomaticLoginAsync(string root)
 {
     var host = new FakeHost(root, authorized: false);
     await using var integration = new ChatGptAccountIntegration(Connection(), host);
-    var now = DateTimeOffset.UtcNow;
-    var result = await integration.SendMessageAsync(new IntegrationSendContext(
-        new IntegrationChatContext("chat", "account"),
-        new IntegrationMessageContext("message", "user", "hello", false, now, "requested-test"),
-        Array.Empty<IntegrationMessageContext>(),
-        Array.Empty<IntegrationInputFile>()));
+    var result = await Send(integration, model: "requested-test");
 
     Assert(result.Text == "ok", "message did not continue after login");
     Assert(result.Model == "served-test", "integration copied the requested model instead of the provider-served model");
@@ -102,13 +100,13 @@ static async Task TestExplicitLoginAsync(string root)
 {
     var host = new FakeHost(root, authorized: false);
     await using var integration = new ChatGptAccountIntegration(Connection(), host);
-    await integration.Login!.LoginAsync();
+    await integration.LoginAsync();
     Assert(host.Authorized, "Explicit login did not authorize the shared account session.");
     Assert(host.Initializations.Count == 1, "Explicit login created more than one host.");
     Assert(host.ActiveTransports == 1, "Explicit login discarded the warm shared host.");
 }
 
-static async Task TestModelDeduplicationAsync(string root)
+static async Task TestModelIdentityPreservationAsync(string root)
 {
     var host = new FakeHost(root, authorized: true)
     {
@@ -120,11 +118,59 @@ static async Task TestModelDeduplicationAsync(string root)
         ]
     };
     await using var integration = new ChatGptAccountIntegration(Connection(), host);
-    var models = await integration.Models!.GetModelsAsync();
+    var releaseCatalog = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    host.CatalogDelay = releaseCatalog.Task;
+    using var firstCancellation = new CancellationTokenSource();
+    var first = integration.GetModelsAsync(firstCancellation.Token);
+    var second = integration.GetModelsAsync();
+    Assert(host.Invocations.Count == 1 && !first.IsCompleted && !second.IsCompleted,
+        "concurrent catalog loads must share an in-flight request");
+    firstCancellation.Cancel();
+    try { await first.WaitAsync(TimeSpan.FromSeconds(5)); throw new InvalidOperationException("First caller ignored cancellation."); }
+    catch (OperationCanceledException) { }
+    Assert(!second.IsCompleted, "Second caller was cancelled by first.");
+    releaseCatalog.SetResult();
+    var models = await second.WaitAsync(TimeSpan.FromSeconds(5));
 
-    Assert(models.Count == 2, $"expected duplicate display names to collapse, got {models.Count} models");
-    Assert(models[0].Id == "gpt-sol-primary", "provider order was not retained for duplicate model names");
-    Assert(models[1].Id == "gpt-thinking", "unique model was removed during deduplication");
+    await integration.GetModelsAsync();
+    Assert(host.Invocations.Count == 1, "reopening the model picker must reuse the catalog");
+    Assert(models.Count == 4, $"expected one Default plus three distinct native model IDs, got {models.Count} models");
+    Assert(models[0].Id == "default" && models[0].Name == "Default", "direct model discovery must expose exactly one Default.");
+    Assert(models[1].Id == "gpt-sol-primary", "provider order was not retained for duplicate model names");
+    Assert(models[2].Id == "gpt-sol-alias", "distinct model ID with the same display name was removed");
+    Assert(models[3].Id == "gpt-thinking", "provider model order was not retained");
+    host.AccountMarker = "other-account";
+    host.ModelResults = [new IntegrationModel("other", "Other Account")];
+    var switched = await integration.GetModelsAsync();
+    Assert(switched[1].Id == "other" && host.Invocations.Count == 2,
+        "an account switch must fetch a fresh catalog");
+
+    host.ModelResults = [new IntegrationModel("refreshed", "Refreshed")];
+    await integration.ProbeTypedHttpAsync();
+    var refreshed = await integration.GetModelsAsync();
+    Assert(refreshed[1].Id == "refreshed" && host.Invocations.Count == 3,
+        "an explicit refresh must replace the cached catalog");
+}
+
+static async Task TestProjectDiscoveryAsync(string root)
+{
+    var host = new FakeHost(root, authorized: true);
+    await using var integration = new ChatGptAccountIntegration(
+        Connection(workspace: "Two"), host);
+    var result = await Send(integration);
+    Assert(result.Text == "ok", "Project-bound send did not complete.");
+    var projectPages = host.Invocations
+        .Where(x => x.Operation == "typedHttp")
+        .Select(x => JsonDocument.Parse(x.Arguments).RootElement
+            .GetProperty("path").GetString())
+        .Where(x => x != null && x.StartsWith("/backend-api/gizmos/", StringComparison.Ordinal))
+        .ToArray();
+    Assert(projectPages.SequenceEqual([
+        "/backend-api/gizmos/snorlax/sidebar?conversations_per_gizmo=0",
+        "/backend-api/gizmos/snorlax/sidebar?conversations_per_gizmo=0&cursor=next"
+    ]), "Project discovery did not use typed HTTP pagination.");
+    Assert(host.TurnPayloads.Single().Contains("g-p-two", StringComparison.Ordinal),
+        "Project selection did not preserve the project ID from the second page.");
 }
 
 static async Task TestStaleConversationRecoveryAsync(string root)
@@ -132,34 +178,52 @@ static async Task TestStaleConversationRecoveryAsync(string root)
     var host = new FakeHost(root, authorized: true) { UnavailableContinuationOnce = true };
     await using var integration = new ChatGptAccountIntegration(Connection(), host);
     var now = DateTimeOffset.UtcNow;
-    var result = await integration.SendMessageAsync(new IntegrationSendContext(
-        new IntegrationChatContext(
-            "chat",
-            "account",
-            RemoteConversationId: "stale-conversation",
-            RemoteParentMessageId: "old-parent"),
-        new IntegrationMessageContext("current", "user", "new question", false, now),
-        new[]
+    var history = new ChatMessage[]
+    {
+        new("old-user", "account", "user", "old question", true, now.AddMinutes(-2)),
+        new("old-assistant", "account", "assistant", "old answer", true, now.AddMinutes(-1))
+    };
+    var chat = new ChatContext(
+        "chat", "account", "stale-conversation",
+        (_, _, _, token) =>
         {
-            new IntegrationMessageContext("old-user", "user", "old question", true, now.AddMinutes(-2)),
-            new IntegrationMessageContext("old-assistant", "assistant", "old answer", true, now.AddMinutes(-1))
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult<IReadOnlyList<ChatMessage>>(history);
         },
-        Array.Empty<IntegrationInputFile>()));
+        remoteParentMessageId: "old-parent", restoreConversation: true);
+    var result = await integration.PromptAsync(
+        chat, new PromptRequest(integration.CreateMessageId(), "new question", null, []));
 
     Assert(result.Text == "ok", "stale conversation retry did not complete");
-    Assert(host.PromptCount == 2, $"expected unavailable continuation + one new-chat retry, got {host.PromptCount} prompt calls");
-    Assert(host.Invocations.Count(item => item.Operation == "send") == 1, "stale conversation continuation was retried more than once");
-    var fallback = host.Invocations.Single(item => item.Operation == "newChat").Arguments;
+    Assert(host.PromptCount == 1, $"inaccessible continuation must not POST before one restored new-chat attempt; got {host.PromptCount} calls");
+    Assert(host.Invocations.Count(item => item.Operation == "typedHttp" &&
+        JsonDocument.Parse(item.Arguments).RootElement.GetProperty("path").GetString() ==
+        "/backend-api/conversation/stale-conversation") == 1,
+        "inaccessible continuation was preflight-checked more than once");
+    var fallback = host.TurnPayloads.Single();
     Assert(fallback.Contains("old question", StringComparison.Ordinal), "fallback prompt lost prior user history");
     Assert(fallback.Contains("old answer", StringComparison.Ordinal), "fallback prompt lost prior assistant history");
     Assert(fallback.Contains("new question", StringComparison.Ordinal), "fallback prompt lost current message");
 }
 
-static IntegrationSendContext SimpleContext(string chatId = "chat") => new(
-    new IntegrationChatContext(chatId, "account"),
-    new IntegrationMessageContext("message", "user", "hello", false, DateTimeOffset.UtcNow),
-    Array.Empty<IntegrationMessageContext>(),
-    Array.Empty<IntegrationInputFile>());
+// Test fixture invokes the production typed PromptAsync contract, not a compatibility module.
+static Task<PromptResult> Send(
+    IntegrationBase integration,
+    string chatId = "chat",
+    CancellationToken cancellationToken = default,
+    Action<IntegrationActivity>? reportActivity = null,
+    string? model = null) =>
+    integration.PromptAsync(
+        new ChatContext(
+            chatId, integration.Connection.Id, null,
+            (_, _, _, token) =>
+            {
+                token.ThrowIfCancellationRequested();
+                return Task.FromResult<IReadOnlyList<ChatMessage>>([]);
+            },
+            reportActivity: reportActivity),
+        new PromptRequest(integration.CreateMessageId(), "hello", model, []),
+        cancellationToken);
 
 static async Task TestSessionOwnershipAsync(string root)
 {
@@ -167,33 +231,31 @@ static async Task TestSessionOwnershipAsync(string root)
     var integration = new ChatGptAccountIntegration(Connection(), host);
     try
     {
-        var diagnostics = integration.Diagnostics;
-        Assert(diagnostics is not null, "ChatGPT Account diagnostics unavailable");
-        Assert(ReferenceEquals(diagnostics, integration.Diagnostics), "diagnostics instance was not reused");
-        Assert(host.ActiveTransports == 0, "reading diagnostics unexpectedly opened a browser");
+        Assert(host.ActiveTransports == 0, "constructing the integration unexpectedly opened a browser");
         var method = typeof(BrowserIntegrationBase).GetMethod("CreateAccountSession",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         var first = (BrowserAccountSession)method.Invoke(integration, null)!;
         var second = (BrowserAccountSession)method.Invoke(integration, null)!;
         Assert(ReferenceEquals(first, second), "CreateAccountSession returned different sessions");
 
-        var snapshot = await diagnostics!.InvokeAsync("snapshot", JsonSerializer.SerializeToElement(new { }));
+        var snapshot = await integration.DiagnoseAsync("snapshot", JsonSerializer.SerializeToElement(new { }));
         Assert(snapshot.GetProperty("snapshot").GetBoolean(), "snapshot diagnostics did not execute");
         Assert(host.ActiveTransports == 1 && host.Initializations.Count == 1,
             "diagnostics did not initialize exactly one authorized browser transport");
 
-        await integration.Login!.OpenBrowserAsync();
+        await integration.OpenBrowserAsync();
         Assert(host.ShowCount == 1 && host.Initializations.Count == 1,
             "opening existing browser unexpectedly created another transport");
         var stages = new List<IntegrationActivity>();
-        var send = await integration.SendMessageAsync(SimpleContext() with { ReportActivity = stages.Add });
+        var send = await Send(integration, reportActivity: stages.Add);
         Assert(send.Text == "ok", "normal sending failed after diagnostics and browser show");
-        Assert(stages.Select(stage => stage.Detail).SequenceEqual(
-            ["Checking browser session.", "Browser session ready; preparing request."]),
+        Assert(stages.Take(3).Select(stage => stage.Detail).SequenceEqual(
+            ["Waiting for browser transport.", "Checking browser account authorization.", "Browser session ready; preparing request."]),
             "authenticated request did not report the expected session preparation stages");
-        await integration.Models!.GetModelsAsync();
-        Assert(host.Invocations.Select(x => x.Operation).SequenceEqual(
-            ["$diagnostics/snapshot", "newChat", "getModels"]),
+        await integration.GetModelsAsync();
+        Assert(host.Invocations[0].Operation == "$diagnostics/snapshot" &&
+            host.Invocations.Skip(1).All(x => x.Operation == "typedHttp") &&
+            host.PromptCount == 1,
             "diagnostics, sending, and model discovery did not use the expected transport");
         Assert(host.ActiveTransports == 1 && host.Initializations.Count == 1,
             "login, sending, or model discovery created a second transport");
@@ -213,8 +275,8 @@ static async Task TestContextLifetimeAsync(string root)
     var owner = (IConversationContextOwner)integration;
 
     // Ordinary chats retire their own windows even when host idle shutdown is disabled.
-    await integration.SendMessageAsync(SimpleContext("ordinary-a"));
-    await integration.SendMessageAsync(SimpleContext("ordinary-b"));
+    await Send(integration, "ordinary-a");
+    await Send(integration, "ordinary-b");
     Assert(host.ReleasedContexts.SequenceEqual(["ordinary-a", "ordinary-b"]),
         "Ordinary account chats must release each context without stopping the shared host.");
     Assert(host.ActiveTransports == 1 && host.Initializations.Count == 1,
@@ -223,7 +285,7 @@ static async Task TestContextLifetimeAsync(string root)
     // Two overlapping Agent owners must keep one context until both release it.
     await owner.RetainConversationAsync("agent-chat");
     await owner.RetainConversationAsync("agent-chat");
-    await integration.SendMessageAsync(SimpleContext("agent-chat"));
+    await Send(integration, "agent-chat");
     Assert(!host.ReleasedContexts.Contains("agent-chat"),
         "An Agent model turn released a context needed for shell follow-up.");
     await owner.ReleaseConversationAsync("agent-chat");
@@ -237,7 +299,7 @@ static async Task TestContextLifetimeAsync(string root)
     await owner.RetainConversationAsync("cancelled-agent");
     host.HangNextPrompt = true;
     using var cancellation = new CancellationTokenSource();
-    var send = integration.SendMessageAsync(SimpleContext("cancelled-agent"), cancellation.Token);
+    var send = Send(integration, "cancelled-agent", cancellation.Token);
     await host.PromptStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
     cancellation.Cancel();
     try
@@ -251,6 +313,130 @@ static async Task TestContextLifetimeAsync(string root)
     await owner.ReleaseConversationAsync("cancelled-agent");
 }
 
+static async Task TestWarmContextsAsync(string root)
+{
+    var host = new FakeHost(root, authorized: true) { BrowserIdleMinutes = 2 };
+    var clock = new ManualLifetimeClock();
+    var constructor = typeof(BrowserAccountSession).GetConstructors(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Single();
+    Func<bool, bool, BrowserTransportOptions> options = (show, auth) => new(root, "unused", show, auth);
+    await using var session = (BrowserAccountSession)constructor.Invoke([host, options, clock]);
+    Task<int> SendChat(string id) => session.UseAsync(static (_, _) => Task.FromResult(1), chatId: id);
+    bool Released(string id) => host.ReleasedContexts.Contains(id);
+    static TaskCompletionSource<bool> Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+    static async Task Eventually(Func<bool> condition, string message)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        try { while (!condition()) await Task.Delay(10, timeout.Token); }
+        catch (OperationCanceledException) { throw new Exception(message); }
+    }
+
+    await SendChat("a");
+    await SendChat("b");
+    Assert(host.ReleasedContexts.IsEmpty, "Successful ordinary turns released their warm contexts.");
+    clock.Advance(TimeSpan.FromMinutes(1));
+    await SendChat("a");
+    var started = Signal();
+    var finish = Signal();
+    var peer = session.UseAsync(async (_, token) => { started.SetResult(true); return await finish.Task.WaitAsync(token); }, chatId: "peer");
+    await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    clock.Advance(TimeSpan.FromMinutes(1));
+    await Eventually(() => Released("b"), "Idle peer B was not independently expired.");
+    Assert(!Released("a") && !Released("peer"), "Stale timer released a renewed or active conversation.");
+    clock.Advance(TimeSpan.FromMinutes(1));
+    await Eventually(() => Released("a"), "Renewed A did not expire at its new deadline.");
+    Assert(!Released("peer") && host.ActiveTransports == 1, "Idle retirement disrupted an active peer.");
+    finish.SetResult(true);
+    await peer;
+
+    for (var i = 0; i < 8; i++) await SendChat($"cache-{i}");
+    Assert(Released("peer"), "The ninth idle window did not evict the oldest idle window.");
+    await SendChat("cache-0");
+    await SendChat("cache-8");
+    Assert(Released("cache-1") && !Released("cache-0"), "Cache eviction did not respect renewed activity.");
+    await session.RetainConversationAsync("cache-0");
+    await session.RetainConversationAsync("cache-0");
+    clock.Advance(TimeSpan.FromMinutes(2));
+    await Eventually(() => Enumerable.Range(2, 7).All(i => Released($"cache-{i}")), "Idle cache expiry was incomplete.");
+    Assert(!Released("cache-0"), "Idle expiry retired an Agent-retained context.");
+    await session.ReleaseConversationAsync("cache-0");
+    Assert(!Released("cache-0"), "First owner release retired a multiply retained context.");
+    await session.ReleaseConversationAsync("cache-0");
+    Assert(host.ReleasedContexts.Count(id => id == "cache-0") == 1, "Final owner release did not retire the context exactly once.");
+
+    await SendChat("failure");
+    try { await session.UseAsync<int>(static (_, _) => throw new InvalidOperationException("expected failure"), chatId: "failure"); throw new Exception("Failure was swallowed."); }
+    catch (InvalidOperationException ex) when (ex.Message == "expected failure") { }
+    Assert(Released("failure"), "Failed ordinary action retained its context.");
+
+    await session.RetainConversationAsync("active-agent");
+    var activeStarted = Signal();
+    var activeFinish = Signal();
+    var active = session.UseAsync(async (_, token) => { activeStarted.SetResult(true); return await activeFinish.Task.WaitAsync(token); }, chatId: "active-agent");
+    await activeStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    await session.ReleaseConversationAsync("active-agent");
+    Assert(!Released("active-agent"), "Final Agent release retired a still-active context.");
+    activeFinish.SetResult(true);
+    await active;
+    Assert(Released("active-agent"), "Deferred Agent release was lost.");
+
+    await session.RetainConversationAsync("handoff");
+    var entered = Signal();
+    var finishHandoff = Signal();
+    var handoff = session.UseAsync(async (_, token) => { entered.SetResult(true); return await finishHandoff.Task.WaitAsync(token); }, chatId: "handoff");
+    await entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    await session.ReleaseConversationAsync("handoff");
+    await session.RetainConversationAsync("handoff");
+    finishHandoff.SetResult(true);
+    await handoff;
+    Assert(!Released("handoff"), "Successor owner context discarded by preceding owner.");
+    await session.ReleaseConversationAsync("handoff");
+    Assert(host.ReleasedContexts.Count(id => id == "handoff") == 1, "Successor final release was not unique.");
+    // A successor owner cannot suppress the discard required by a failed active send.
+    await session.RetainConversationAsync("handoff-failure");
+    var failureEntered = Signal();
+    var finishFailure = Signal();
+    var failedHandoff = session.UseAsync<int>(async (_, token) => { failureEntered.SetResult(true); await finishFailure.Task.WaitAsync(token); throw new InvalidOperationException("expected handoff failure"); }, chatId: "handoff-failure");
+    await failureEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    await session.ReleaseConversationAsync("handoff-failure");
+    await session.RetainConversationAsync("handoff-failure");
+    finishFailure.SetResult(true);
+    try { await failedHandoff; throw new Exception("Failure was swallowed."); }
+    catch (InvalidOperationException ex) when (ex.Message == "expected handoff failure") { }
+    Assert(Released("handoff-failure"), "A new owner suppressed the required failed-send context discard.");
+    await session.ReleaseConversationAsync("handoff-failure");
+    // A successor retain cannot override mandatory cancellation cleanup.
+    await session.RetainConversationAsync("handoff-cancel");
+    var cancellationEntered = Signal();
+    using var handoffCancelToken = new CancellationTokenSource();
+    var cancellationHandoff = session.UseAsync<int>(async (_, token) => { cancellationEntered.SetResult(true); await Task.Delay(Timeout.InfiniteTimeSpan, token); return 0; }, handoffCancelToken.Token, chatId: "handoff-cancel");
+    await cancellationEntered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    await session.ReleaseConversationAsync("handoff-cancel");
+    await session.RetainConversationAsync("handoff-cancel");
+    handoffCancelToken.Cancel();
+    try { await cancellationHandoff; throw new Exception("Cancellation was swallowed."); }
+    catch (OperationCanceledException) { }
+    Assert(Released("handoff-cancel"), "A successor retained a cancelled browser context.");
+    await session.ReleaseConversationAsync("handoff-cancel");
+    await SendChat("cancel");
+    var cancelStarted = Signal();
+    using var cancellation = new CancellationTokenSource();
+    var cancelled = session.UseAsync<int>(async (_, token) => { cancelStarted.SetResult(true); await Task.Delay(Timeout.InfiniteTimeSpan, token); return 0; }, cancellation.Token, chatId: "cancel");
+    await cancelStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    cancellation.Cancel();
+    try { await cancelled; throw new Exception("Cancellation was swallowed."); } catch (OperationCanceledException) { }
+    Assert(Released("cancel"), "Cancelled warm context was not retired.");
+
+    await SendChat("host-idle");
+    clock.Advance(TimeSpan.FromMinutes(2));
+    await Eventually(() => host.ActiveTransports == 0, "Idle host did not shut down.");
+    await SendChat("replacement");
+    Assert(host.Initializations.Count == 2 && host.ActiveTransports == 1, "Idle host did not reinitialize correctly.");
+    await session.DisposeAsync();
+    clock.Advance(TimeSpan.FromMinutes(10));
+    Assert(host.ActiveTransports == 0 && !Released("replacement"), "Disposed host was touched by an obsolete idle timer.");
+    Console.WriteLine("PASS: bounded warm context cache, independent expiry, renewed activity, retained owners, failure/cancellation, and host disposal");
+}
+
 static async Task TestConcurrentLoginDoesNotBlockCancellationAsync(string root)
 {
     var host = new FakeHost(root, authorized: true);
@@ -260,14 +446,14 @@ static async Task TestConcurrentLoginDoesNotBlockCancellationAsync(string root)
     // wait for that same attempt rather than opening another login dialog.
     host.HangNextPrompt = true;
     using var cancelA = new CancellationTokenSource();
-    var sendA = integration.SendMessageAsync(SimpleContext("active-a"), cancelA.Token);
+    var sendA = Send(integration, "active-a", cancelA.Token);
     await host.PromptStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
     host.Authorized = false;
     host.HangAuthorization = true;
-    var sendB = integration.SendMessageAsync(SimpleContext("login-b"));
+    var sendB = Send(integration, "login-b");
     await host.AuthorizationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-    var sendC = integration.SendMessageAsync(SimpleContext("login-c"));
+    var sendC = Send(integration, "login-c");
 
     cancelA.Cancel();
     try
@@ -309,24 +495,23 @@ static async Task TestAnonymousDiagnosticsAsync(string root)
     await using (var guest = new ChatGptWebIntegration(
         new IntegrationConnection("guest-chatgpt", "ChatGPT Guest", "chatgpt-web", settings), host))
     {
-        await ((IConversationContextOwner)guest).RetainConversationAsync("guest-chat");
+        Assert((object)guest is not IConversationContextOwner && host.ActiveTransports == 0,
+            "Guest integration must not acquire or retain account browser contexts.");
         Assert(host.ActiveTransports == 0,
-            "Retaining a guest turn must not create an authenticated browser session.");
-        Assert(guest.Diagnostics is null && host.ActiveTransports == 0,
             "ChatGPT guest diagnostics opened a persistent account session");
-        var result = await guest.SendMessageAsync(SimpleContext());
+        var result = await Send(guest);
         Assert(result.Text == "guest-ok", "ChatGPT anonymous sending changed");
-        Assert(guest.Diagnostics is null && host.ActiveTransports == 1,
+        Assert((object)guest is not IConversationContextOwner && host.ActiveTransports == 1,
             "ChatGPT guest should reuse its host between isolated ephemeral turns");
     }
     await using (var guest = new GeminiWebIntegration(
         new IntegrationConnection("guest-gemini", "Gemini Guest", "gemini-web", settings), host))
     {
-        Assert(guest.Diagnostics is null && host.ActiveTransports == 0,
+        Assert((object)guest is not IConversationContextOwner && host.ActiveTransports == 0,
             "Gemini guest diagnostics opened a persistent account session");
-        var result = await guest.SendMessageAsync(SimpleContext());
+        var result = await Send(guest);
         Assert(result.Text == "guest-ok", "Gemini anonymous sending changed");
-        Assert(guest.Diagnostics is null && host.ActiveTransports == 1,
+        Assert((object)guest is not IConversationContextOwner && host.ActiveTransports == 1,
             "Gemini guest should reuse its host between isolated ephemeral turns");
     }
     Assert(host.Initializations.Count == 2 && host.Initializations.All(x => x.Guest && !x.RequireAuthorization),
@@ -338,16 +523,76 @@ static void Assert(bool condition, string message)
     if (!condition) throw new InvalidOperationException(message);
 }
 
+sealed class ManualLifetimeClock : TimeProvider
+{
+    private readonly object _sync = new();
+    private readonly HashSet<ManualTimer> _timers = [];
+    private long _ticks;
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var timer = new ManualTimer(this, callback, state);
+        timer.Change(dueTime, period);
+        return timer;
+    }
+
+    public void Advance(TimeSpan duration)
+    {
+        ManualTimer[] due;
+        lock (_sync)
+        {
+            _ticks += duration.Ticks;
+            due = _timers.Where(timer => timer.Due <= _ticks).ToArray();
+            foreach (var timer in due) _timers.Remove(timer);
+        }
+        foreach (var timer in due) timer.Fire();
+    }
+
+    private sealed class ManualTimer(ManualLifetimeClock clock, TimerCallback callback, object? state) : ITimer
+    {
+        private bool _disposed;
+        public long Due { get; private set; }
+        public bool Change(TimeSpan dueTime, TimeSpan period)
+        {
+            if (period != Timeout.InfiniteTimeSpan) throw new NotSupportedException();
+            lock (clock._sync)
+            {
+                if (_disposed) return false;
+                clock._timers.Remove(this);
+                if (dueTime != Timeout.InfiniteTimeSpan)
+                {
+                    Due = clock._ticks + dueTime.Ticks;
+                    clock._timers.Add(this);
+                }
+                return true;
+            }
+        }
+        public void Fire() => callback(state);
+        public void Dispose()
+        {
+            lock (clock._sync)
+            {
+                _disposed = true;
+                clock._timers.Remove(this);
+            }
+        }
+        public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
+    }
+}
+
 sealed class FakeHost(string root, bool authorized) : IBrowserIntegrationHost
 {
-    public int BrowserIdleMinutes => 0;
+    public int BrowserIdleMinutes { get; set; }
     public List<BrowserTransportOptions> Initializations { get; } = [];
     public List<(string Operation, string Arguments)> Invocations { get; } = [];
+    public List<string> TurnPayloads { get; } = [];
     public IReadOnlyList<IntegrationModel> ModelResults { get; set; } = [];
+    public string? AccountMarker { get; set; } = "initial-account";
+    public Task? CatalogDelay { get; set; }
     public int PromptCount { get; set; }
     public int ActiveTransports { get; set; }
     public int ShowCount { get; set; }
-    public List<string> ReleasedContexts { get; } = [];
+    public System.Collections.Concurrent.ConcurrentQueue<string> ReleasedContexts { get; } = new();
     public bool HangNextPrompt { get; set; }
     public TaskCompletionSource<bool> PromptStarted { get; } =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -392,7 +637,7 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         return Task.CompletedTask;
     }
 
-    public async Task EnsureAuthorizedAsync(bool interactive, CancellationToken cancellationToken = default)
+    public async Task<string?> EnsureAuthorizedAsync(bool interactive, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!host.Authorized)
@@ -408,71 +653,124 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
             }
             host.Authorized = true;
         }
+        return host.AccountMarker;
     }
 
     public Task<TResult> InvokeAsync<TResult>(
-        string operation,
-        object? arguments = null,
+        string operation, object? arguments = null,
         CancellationToken cancellationToken = default)
     {
         host.Invocations.Add((operation, JsonSerializer.Serialize(arguments, JsonOptions)));
+        cancellationToken.ThrowIfCancellationRequested();
+        if (operation == "$diagnostics/snapshot")
+            return Result<TResult>(new { snapshot = true });
+        if (operation == "sendPrompt")
+            return Result<TResult>(new { ok = true, text = "guest-ok" });
+        if (operation != "typedHttp")
+            throw new InvalidOperationException($"Unexpected fake operation '{operation}'.");
 
-        if (host.AuthorizationFailureOnce && operation is "getProjects" or "newChat" or "send")
+        var request = (HttpTransportRequest)(arguments ?? throw new InvalidOperationException());
+        if (request.Path.StartsWith("/backend-api/gizmos/snorlax/sidebar?", StringComparison.Ordinal))
+        {
+            var projects = request.Path.Contains("cursor=next", StringComparison.Ordinal)
+                ? """{"items":[{"gizmo":{"id":"g-p-two","display":{"name":"Two"}}}],"cursor":null}"""
+                : """{"items":[{"gizmo":{"gizmo":{"id":"g-p-one","display":{"name":"One"}}}},{"gizmo":{"id":"not-a-project","display":{"name":"Ignore"}}}],"cursor":"next"}""";
+            return Result<TResult>(new HttpTransportResponse(200, projects, "application/json"));
+        }
+        if (request.Path.StartsWith("/backend-api/models", StringComparison.Ordinal))
+        {
+            var catalog = new { models = host.ModelResults.Select(model =>
+                new { slug = model.Id, title = model.Name }).ToArray() };
+            var response = new HttpTransportResponse(200,
+                JsonSerializer.Serialize(catalog, JsonOptions), "application/json");
+            return host.CatalogDelay is { } delay ? WaitForCatalogAsync(delay) : Result<TResult>(response);
+
+            async Task<TResult> WaitForCatalogAsync(Task pending)
+            {
+                await pending.WaitAsync(cancellationToken);
+                return await Result<TResult>(response);
+            }
+        }
+        if (request.Path.StartsWith("/backend-api/settings/user_last_used_model_config", StringComparison.Ordinal))
+            return Result<TResult>(new HttpTransportResponse(200, "", "application/json"));
+        if (request.Path == "/backend-api/conversation/init")
+            return Result<TResult>(new HttpTransportResponse(200,
+                """{"default_model_slug":"served-test"}""", "application/json"));
+        if (request.Path.StartsWith("/backend-api/conversation/", StringComparison.Ordinal))
+        {
+            if (host.UnavailableContinuationOnce &&
+                request.Path == "/backend-api/conversation/stale-conversation")
+            {
+                host.UnavailableContinuationOnce = false;
+                return Result<TResult>(new HttpTransportResponse(404, "",
+                    ProviderCode: "conversation_inaccessible"));
+            }
+            if (host.TurnPayloads.Count == 0)
+                return Result<TResult>(new HttpTransportResponse(200,
+                    """{"conversation_id":"test","mapping":{}}""", "application/json"));
+            using var payload = JsonDocument.Parse(host.TurnPayloads[^1]);
+            var messageId = payload.RootElement.GetProperty("messages")[0].GetProperty("id").GetString();
+            var projectId = payload.RootElement.TryGetProperty("conversation_mode", out var mode) &&
+                mode.TryGetProperty("gizmo_id", out var id) ? id.GetString() : null;
+            var response = new {
+                conversation_id = "test", gizmo_id = projectId,
+                current_node = "assistant",
+                mapping = new Dictionary<string, object> {
+                    ["assistant"] = new { parent = "user",
+                        message = new { id = "assistant",
+                            author = new { role = "assistant" },
+                            status = "finished_successfully",
+                            content = new { parts = new [] { "ok" } },
+                            metadata = new { model_slug = "served-test" } } },
+                    ["user"] = new { parent = (string?)null,
+                        message = new { id = messageId,
+                            author = new { role = "user" },
+                            status = "finished_successfully",
+                            content = new { parts = new [] { "hello" } },
+                            metadata = new { resolved_model_slug = "served-test" } } }
+                }
+            };
+            return Result<TResult>(new HttpTransportResponse(200,
+                JsonSerializer.Serialize(response, JsonOptions), "application/json"));
+        }
+        throw new InvalidOperationException($"Unexpected typed HTTP path '{request.Path}'.");
+    }
+
+    public async Task<TResult> InvokeWithEventsAsync<TResult>(
+        string operation, object? arguments, Action<JsonElement> reportEvent,
+        Action<BrowserOperationProgress>? reportProgress = null,
+        CancellationToken cancellationToken = default)
+    {
+        host.Invocations.Add((operation, JsonSerializer.Serialize(arguments, JsonOptions)));
+        if (operation != "typedHttp")
+            throw new InvalidOperationException("Expected a typed HTTP stream.");
+        var request = (HttpTransportRequest)(arguments ?? throw new InvalidOperationException());
+        if (!request.Stream || request.Path != "/backend-api/f/conversation" ||
+            request.NativeHook != "chatgptTurn")
+            throw new InvalidOperationException("Unexpected ChatGPT stream operation.");
+        if (host.AuthorizationFailureOnce)
         {
             host.AuthorizationFailureOnce = false;
             host.Authorized = false;
             throw new BrowserAuthorizationRequiredException("Authorization required.");
         }
-
-        if (operation == "$diagnostics/snapshot")
-            return Result<TResult>(new { snapshot = true });
-        if (operation == "sendPrompt")
-            return Result<TResult>(new { ok = true, text = "guest-ok" });
-
-        if (operation == "getModels")
-            return Result<TResult>(host.ModelResults);
-        if (operation == "getProjects")
-            return Result<TResult>(Array.Empty<object>());
-
-        if (operation is "newChat" or "send")
+        if (host.HangNextPrompt)
         {
-            if (host.HangNextPrompt)
-            {
-                host.HangNextPrompt = false;
-                host.PromptStarted.TrySetResult(true);
-                return WaitForCancellation<TResult>(cancellationToken);
-            }
-            host.PromptCount++;
-            if (operation == "send" && host.UnavailableContinuationOnce)
-            {
-                host.UnavailableContinuationOnce = false;
-                return Result<TResult>(new { conversationUnavailable = true });
-            }
-
-            return Result<TResult>(new
-            {
-                text = "ok",
-                conversationId = "test",
-                parentMessageId = "assistant",
-                chatUrl = "https://chatgpt.com/c/test",
-                projectId = (string?)null,
-                artifacts = Array.Empty<BrowserArtifact>(),
-                model = "served-test"
-            });
+            host.HangNextPrompt = false;
+            host.PromptStarted.TrySetResult(true);
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         }
-
-        throw new InvalidOperationException($"Unexpected fake browser operation '{operation}'.");
-    }
-
-    private static async Task<TResult> WaitForCancellation<TResult>(CancellationToken cancellationToken)
-    {
-        await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
-        throw new InvalidOperationException("Cancellation probe unexpectedly resumed.");
+        cancellationToken.ThrowIfCancellationRequested();
+        host.PromptCount++;
+        host.TurnPayloads.Add(request.Body ?? "");
+        reportEvent(JsonSerializer.SerializeToElement(
+            """{"conversation_id":"test"}"""));
+        return await Result<TResult>(new HttpTransportResponse(200, "", "text/event-stream"));
     }
 
     public Task ReleaseContextAsync(string chatId, CancellationToken cancellationToken = default)
     {
-        host.ReleasedContexts.Add(chatId);
+        host.ReleasedContexts.Enqueue(chatId);
         return Task.CompletedTask;
     }
 
@@ -490,14 +788,11 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
 
     public ValueTask DisposeAsync()
     {
-        if (!_disposed)
-        {
-            _disposed = true;
-            host.ActiveTransports--;
-        }
+        if (!_disposed) { _disposed = true; host.ActiveTransports--; }
         return ValueTask.CompletedTask;
     }
 }
+
 '@ | Set-Content -LiteralPath (Join-Path $temp 'Program.cs') -Encoding UTF8
 
     if ($OwnershipOnly) {

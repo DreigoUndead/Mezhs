@@ -17,10 +17,11 @@ public class ChatGptWebIntegration : BrowserIntegrationBase
     protected override string BrowserModuleResourceName => "Mezhs.Integrations.ChatGpt.BrowserModule";
     protected override string BrowserModuleEntryFileName => "entry.js";
 
-    protected override Task<IntegrationSendResult> SendCoreAsync(
-        IntegrationSendContext context,
+    protected override Task<PromptResult> SendCoreAsync(
+        ChatContext chat,
+        PromptRequest request,
         CancellationToken cancellationToken = default) =>
-        SendAnonymousAsync(context, cancellationToken);
+        SendAnonymousAsync(chat, request, cancellationToken);
 
     private static IntegrationConnection Validate(IntegrationConnection connection)
     {
@@ -33,68 +34,98 @@ public class ChatGptWebIntegration : BrowserIntegrationBase
 }
 
 [Integration("chatgpt-web-account")]
-public sealed class ChatGptAccountIntegration : ChatGptWebIntegration
+public sealed class ChatGptAccountIntegration : BrowserAccountIntegrationBase
 {
-    private readonly ILoginModule _login;
-    private readonly IModelModule _models;
+    private readonly object _modelCatalogGate = new();
+    private (string AccountMarker, Task<ChatGptModelCatalogProbe> Load)? _modelCatalog;
 
     public ChatGptAccountIntegration(
-        IntegrationConnection connection,
-        IIntegrationHost host) : base(connection, host)
+        IntegrationConnection connection, IIntegrationHost host) : base(connection, host) { }
+
+    protected override Assembly BrowserModuleAssembly => typeof(ChatGptAccountIntegration).Assembly;
+    protected override string BrowserModuleResourceName => "Mezhs.Integrations.ChatGpt.BrowserModule";
+    protected override string BrowserModuleEntryFileName => "entry.js";
+
+    public override bool AllowFiles => true;
+    public override string CreateMessageId() => Guid.NewGuid().ToString();
+
+    // Uses the existing authorized Electron session; no separate browser/token owner.
+    public Task<ChatGptModelCatalogProbe> ProbeTypedHttpAsync(
+        Action<BrowserOperationProgress>? reportProgress = null,
+        CancellationToken cancellationToken = default) =>
+        AccountSession.UseAuthorizedAsync(
+            (transport, accountMarker, token) =>
+                GetModelCatalogAsync(transport, accountMarker, refresh: true, reportProgress, token),
+            cancellationToken);
+
+    public override Task<IReadOnlyList<IntegrationModel>> GetModelsAsync(
+        CancellationToken cancellationToken = default) =>
+        AccountSession.UseAuthorizedAsync<IReadOnlyList<IntegrationModel>>(
+            async (transport, accountMarker, token) => (await GetModelCatalogAsync(
+                transport, accountMarker, refresh: false, reportProgress: null, token)).ToSelectableModels(),
+            cancellationToken);
+
+    private Task<ChatGptModelCatalogProbe> GetModelCatalogAsync(
+        IChatBrowserTransport transport, string? accountMarker, bool refresh,
+        Action<BrowserOperationProgress>? reportProgress, CancellationToken cancellationToken)
     {
-        var session = CreateAccountSession();
-        _login = new LoginModule(session);
-        _models = new ModelModule(session);
+        Task<ChatGptModelCatalogProbe> FetchAsync(CancellationToken fetchToken) => new BrowserHttpExecutor(transport).CallAsync(
+            ChatGptTypedHttpEndpoints.Models with
+            {
+                NativeArgs = accountMarker is null ? null : new { AccountMarker = accountMarker }
+            }, request: null, reportProgress, fetchToken);
+
+        if (accountMarker is null) return FetchAsync(cancellationToken);
+
+        lock (_modelCatalogGate)
+        {
+            if (_modelCatalog is not { } cached || cached.AccountMarker != accountMarker ||
+                cached.Load.IsFaulted || cached.Load.IsCanceled || (refresh && cached.Load.IsCompleted))
+                // A shared request must not be cancelled by one of its waiters.
+                _modelCatalog = (accountMarker, FetchAsync(CancellationToken.None));
+            return _modelCatalog.Value.Load.WaitAsync(cancellationToken);
+        }
     }
 
-    public override IntegrationCapabilities Capabilities => new(
-        FileInput: true,
-        ImageInput: true,
-        FileOutput: true,
-        ImageOutput: true);
-    public override ILoginModule Login => _login;
-    public override IModelModule Models => _models;
+    // Browser protocol chooses the model per operation, never in connection-global C# state.
+    protected override Task SetModelAsync(ChatContext chat, string model,
+        CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-    protected override Task<IntegrationSendResult> SendCoreAsync(
-        IntegrationSendContext context,
+    protected override Task<PromptResult> SendCoreAsync(
+        ChatContext chat, PromptRequest request,
         CancellationToken cancellationToken = default) =>
-        CreateAccountSession().UseAsync(async (transport, token) =>
+        AccountSession.UseAsync(async (transport, token) =>
         {
             var hasRemoteConversation =
-                !string.IsNullOrWhiteSpace(context.Chat.RemoteConversationId) &&
-                !string.IsNullOrWhiteSpace(context.Chat.RemoteParentMessageId);
+                !string.IsNullOrWhiteSpace(chat.ProviderId) &&
+                !string.IsNullOrWhiteSpace(chat.RemoteParentMessageId);
             var workspace = Connection.GetSetting("workspace");
-            var files = context.Files.Select(file => new ChatGptInputFile(
-                file.Path,
-                file.Name,
-                file.ContentType)).ToArray();
+            var files = request.Files.Select(file => new ChatGptInputFile(
+                file.Path, file.Name, file.ContentType)).ToArray();
 
             async Task<(ChatGptSendResponse Response, string? ProjectId)> SendAsync(bool newChat)
             {
                 if (newChat && !string.IsNullOrWhiteSpace(workspace))
-                    context.ReportActivity?.Invoke(new IntegrationActivity(
+                    chat.ReportActivity?.Invoke(new IntegrationActivity(
                         "preparing", "Resolving ChatGPT project."));
                 var projectId = newChat
                     ? await ResolveProjectIdAsync(transport, workspace, token)
                     : null;
-                var prompt = newChat && hasRemoteConversation
-                    ? (context with { RestoreConversation = true }).Prompt
-                    : context.Prompt;
-                var request = new ChatGptSendRequest(
+                var prompt = newChat && (chat.RestoreConversation || hasRemoteConversation)
+                    ? await BuildRestorePromptAsync(chat, request.Text, token)
+                    : request.Text;
+                var payload = new ChatGptSendRequest(
                     prompt,
-                    newChat ? null : context.Chat.RemoteConversationId,
-                    newChat ? null : context.Chat.RemoteParentMessageId,
+                    request.MessageId,
+                    newChat ? null : chat.ProviderId,
+                    newChat ? null : chat.RemoteParentMessageId,
                     projectId,
-                    context.Message.Model,
+                    request.Model,
                     files);
-                var response = await transport.InvokeWithProgressAsync<ChatGptSendResponse>(
-                    newChat ? "newChat" : "send",
-                    request,
-                    progress => context.ReportActivity?.Invoke(new IntegrationActivity(
-                        progress.State,
-                        progress.Detail,
-                        progress.Analysis)),
-                    token);
+                var response = await ChatGptAccountProtocol.SendAsync(
+                    transport, payload, newChat,
+                    progress => chat.ReportActivity?.Invoke(new IntegrationActivity(
+                        progress.State, progress.Detail, progress.Analysis)), token);
                 return (response, projectId);
             }
 
@@ -102,7 +133,7 @@ public sealed class ChatGptAccountIntegration : ChatGptWebIntegration
             if (hasRemoteConversation && sent.Response.ConversationUnavailable)
             {
                 Console.Error.WriteLine(
-                    $"ChatGPT conversation '{context.Chat.RemoteConversationId}' was unavailable before submission; restoring the new remote conversation from local history.");
+                    $"ChatGPT conversation '{chat.ProviderId}' was unavailable before submission; restoring the new remote conversation from local history.");
                 sent = await SendAsync(newChat: true);
             }
 
@@ -111,16 +142,21 @@ public sealed class ChatGptAccountIntegration : ChatGptWebIntegration
                 throw new InvalidOperationException(
                     $"ChatGPT created the chat outside project '{workspace}'.");
 
-            return new IntegrationSendResult(
+            if (string.IsNullOrWhiteSpace(sent.Response.ParentMessageId))
+                throw new InvalidOperationException(
+                    "ChatGPT did not return the final assistant message id.");
+
+            return new PromptResult(
                 sent.Response.Text,
-                sent.Response.ChatUrl,
-                sent.Response.ConversationId,
                 sent.Response.ParentMessageId,
+                sent.Response.Model ?? request.Model ?? "default",
+                sent.Response.ConversationId,
                 OutputFiles(sent.Response.Artifacts),
-                sent.Response.Model);
-        }, cancellationToken, stage =>
-            context.ReportActivity?.Invoke(new IntegrationActivity("preparing", stage)),
-            chatId: context.Chat.ChatId);
+                sent.Response.ParentMessageId,
+                sent.Response.ChatUrl);
+        }, cancellationToken,
+        stage => chat.ReportActivity?.Invoke(new IntegrationActivity("preparing", stage)),
+        chatId: chat.Id);
 
     private static async Task<string?> ResolveProjectIdAsync(
         IChatBrowserTransport transport,
@@ -130,9 +166,24 @@ public sealed class ChatGptAccountIntegration : ChatGptWebIntegration
         if (string.IsNullOrWhiteSpace(projectName))
             return null;
 
-        var projects = await transport.InvokeAsync<ChatGptProject[]>(
-            "getProjects",
-            cancellationToken: cancellationToken);
+        var executor = new BrowserHttpExecutor(transport);
+        var projects = new List<ChatGptProject>();
+        string? cursor = null;
+        do
+        {
+            var page = await executor.CallAsync(
+                ChatGptTypedHttpEndpoints.Projects(cursor), request: null,
+                cancellationToken: cancellationToken);
+            foreach (var item in page.Items ?? [])
+            {
+                var project = item.Gizmo?.Gizmo ?? item.Gizmo;
+                var id = project?.Id ?? "";
+                var name = project?.Display?.Name?.Trim() ?? "";
+                if (id.StartsWith("g-p-", StringComparison.Ordinal) && name.Length > 0)
+                    projects.Add(new ChatGptProject(id, name));
+            }
+            cursor = string.IsNullOrEmpty(page.Cursor) ? null : page.Cursor;
+        } while (cursor is not null);
         var matches = projects
             .Where(project => project.Name.Equals(
                 projectName.Trim(),
@@ -172,52 +223,4 @@ public sealed class ChatGptAccountIntegration : ChatGptWebIntegration
 
     private sealed record ChatGptProject(string Id, string Name);
 
-    private sealed record ChatGptInputFile(
-        string Path,
-        string Name,
-        string ContentType);
-
-    private sealed record ChatGptSendRequest(
-        string Prompt,
-        string? ConversationId,
-        string? ParentMessageId,
-        string? ProjectId,
-        string? Model,
-        IReadOnlyList<ChatGptInputFile> Files);
-
-    private sealed record ChatGptSendResponse(
-        string Text,
-        string ConversationId,
-        string ParentMessageId,
-        string? ProjectId,
-        string? ChatUrl,
-        IReadOnlyList<BrowserArtifact>? Artifacts,
-        string? Model = null,
-        bool ConversationUnavailable = false);
-
-    private sealed class LoginModule(BrowserAccountSession session) : ILoginModule
-    {
-        public Task LoginAsync(CancellationToken cancellationToken = default) =>
-            session.LoginAsync(cancellationToken);
-
-        public Task OpenBrowserAsync(CancellationToken cancellationToken = default) =>
-            session.OpenBrowserAsync(cancellationToken);
-    }
-
-    private sealed class ModelModule(BrowserAccountSession session) : IModelModule
-    {
-        public Task<IReadOnlyList<IntegrationModel>> GetModelsAsync(
-            CancellationToken cancellationToken = default) =>
-            session.UseAuthorizedAsync<IReadOnlyList<IntegrationModel>>(async (transport, token) =>
-            {
-                var discovered = await transport.InvokeAsync<IntegrationModel[]>(
-                    "getModels",
-                    cancellationToken: token);
-                return discovered
-                    .Where(model => !string.IsNullOrWhiteSpace(model.Id) &&
-                                    !string.IsNullOrWhiteSpace(model.Name))
-                    .DistinctBy(model => model.Name.Trim(), StringComparer.OrdinalIgnoreCase)
-                    .ToArray();
-            }, cancellationToken);
-    }
 }

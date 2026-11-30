@@ -1,64 +1,88 @@
-const { ORIGIN, API, accessToken, requireToken, apiFetch, apiJson } = require('./account-transport.js');
-const { nativePickerModels } = require('./account-models.js');
-const { sendAccountMessage } = require('./account-messages.js');
-const { sendPrompt } = require('./guest.js');
+const { ORIGIN, API, accessToken, requireToken, apiFetch, webApiHeaders, nativeAccountTurnHeaders,
+  authorizedAccountMarker, forgetRejectedSession } = require('./account-transport.js');
+const { sendPrompt, stopGeneration } = require('./guest.js');
 
 module.exports = {
   name: "ChatGPT",
   homeUrl: ORIGIN + "/",
-
-  async isAuthorized(window) {
-    const session = window.webContents.session;
-    const token = await accessToken(session).catch(() => null);
-    if (!token) return false;
-    try {
-      await apiFetch(session, token, API.models);
-      return true;
-    } catch (error) {
-      if (error?.status === 401) return false;
-      throw error;
+  // The Electron-owned HTTP executor handles validation, framing and delivery;
+  // provider code supplies only the origin and authenticated fetch semantics.
+  transfer: {
+    origin: ORIGIN,
+    // Only ChatGPT's known signed storage destinations may be accessed.
+    signedHostSuffixes: [
+      "blob.core.windows.net", "blob.core.usgovcloudapi.net",
+      "blob.core.chinacloudapi.cn", "oaiusercontent.com",
+      "openai.com", "chatgpt.com"
+    ],
+    uploadHeaderPrefix: "x-ms-",
+    uploadHeaderDefaults: {
+      "x-ms-blob-type": "BlockBlob",
+      "x-ms-version": "2020-04-08"
+    },
+    async sameOriginDownload(session, url, signal) {
+      const token = await requireToken(session);
+      const response = await session.fetch(url, {
+        method: "GET", credentials: "include", redirect: "error",
+        headers: { Authorization: "Bearer " + token },
+        signal
+      });
+      if (response.status === 401) forgetRejectedSession(session, token);
+      return response;
+    }
+  },
+  http: {
+    origin: ORIGIN,
+    pathPrefix: "/backend-api/",
+    async fetch({ session, endpoint, options, args }) {
+      return apiFetch(session, await requireToken(session, args?.accountMarker), endpoint, options);
+    },
+    nativeHooks: {
+      chatgptTurn: nativeAccountTurnHeaders,
+      async chatgptWeb({ session, args, endpoint, signal }) {
+        if (endpoint !== API.conversationInit ||
+            typeof args?.clientSessionId !== "string")
+          throw new Error("Invalid ChatGPT native HTTP preparation.");
+        signal?.throwIfAborted();
+        return webApiHeaders(session, endpoint, args.clientSessionId);
+      }
     }
   },
 
+  async isAuthorized(window) {
+    return Boolean(await accessToken(window.webContents.session));
+  },
+
+  authorizedAccountMarker(window) {
+    return authorizedAccountMarker(window.webContents.session);
+  },
+
   operations: {
-    async getProjects({ session }) {
-      const token = await requireToken(session);
-      const projects = [];
-      let cursor = null;
-      do {
-        const url = new URL(API.projects, ORIGIN);
-        url.searchParams.set("conversations_per_gizmo", "0");
-        if (cursor) url.searchParams.set("cursor", cursor);
-        const page = await apiJson(session, token, url.pathname + url.search);
-        for (const item of page?.items || []) {
-          const project = item?.gizmo?.gizmo || item?.gizmo;
-          const id = String(project?.id || "");
-          const name = String(project?.display?.name || "").trim();
-          if (id.startsWith("g-p-") && name) projects.push({ id, name });
-        }
-        cursor = typeof page?.cursor === "string" && page.cursor ? page.cursor : null;
-      } while (cursor);
-      return projects;
+    // Aborts the active signed POST/SSE transport. The server may continue
+    // computing; this is an attempted stop, never provider confirmation.
+    async stopGeneration(context) {
+      if (context.ephemeral === true)
+        return stopGeneration(context);
+      // Authenticated POST/SSE transport abort only; no provider confirmation.
+      context.abort();
+      return { outcome: "attempted" };
     },
 
-    async getModels({ session }) {
-      const token = await requireToken(session);
-      const response = await apiJson(session, token, API.models);
-      return nativePickerModels(response);
-    },
-
-    newChat(context) {
-      return sendAccountMessage(context, true);
-    },
-
-    send(context) {
-      return sendAccountMessage(context, false);
-    },
 
     sendPrompt
   },
 
   pageOperations: {
+    // Guest only: click the stop control in the same ephemeral context.
+    stopGeneration() {
+      const button = document.querySelector(
+        'button[data-testid="stop-button"], button[aria-label="Stop streaming"], button[aria-label="Stop generating"]'
+      );
+      if (!button || button.disabled) return { outcome: "unsupported" };
+      button.click();
+      return { outcome: "attempted" };
+    },
+
     async sendPrompt({ args, sleep }) {
       const fail = (errorCode, error, submissionAttempted = false) =>
         ({ ok: false, errorCode, error, submissionAttempted });
