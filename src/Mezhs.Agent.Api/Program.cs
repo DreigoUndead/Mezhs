@@ -15,8 +15,8 @@ using Mezhs.Configuration;
 using Mezhs.Executor;
 using Mezhs.Services;
 
-var configPath = ConfigPath.FindLocal(args, "agent.yaml", companionFileName: "instructions.yaml");
-var coreConfigPath = ConfigPath.FindLocal(args, "mezhs.yaml", "--mezhs-config");
+var configPath = ConfigPath.FindWithOverride(args, "agent.yaml");
+var coreConfigPath = ConfigPath.FindWithOverride(args, "mezhs.yaml", "--mezhs-config");
 var coreOptions = MezhsConfigLoader.Load(coreConfigPath);
 var options = AgentConfigLoader.Load(configPath, coreOptions.Connections.Select(connection => connection.Id).ToArray());
 var executorStorage = Path.Combine(
@@ -322,7 +322,7 @@ static AgentChatView ToView(
         record.Paused,
         !string.IsNullOrWhiteSpace(savedTitle)
             ? savedTitle
-            : string.IsNullOrWhiteSpace(firstTask) ? chat?.Title : firstTask,
+            : firstTask is null ? chat?.Title : ChatStore.GetTitleFromPrompt(firstTask),
         chat?.ConnectionId,
         record.CreatedAt,
         lastActivity,

@@ -685,3 +685,14 @@ The earlier owner-acceptance blocker (missing generalized registered handler dis
 **Limitations/risks:** The observed behavior does not establish the historical incident cause. npm reported 3 and 5 dependency advisories and an esbuild install-script warning; these were not remediated. The known unrelated WhatsApp CS0114 compiler warning remains. No untested owner profile or active database was used. The Chromium check used a temporary isolated profile; the Agent protocol script ran its isolated local instance. No release or merge authorization is inferred.
 
 **Outcome: PASS.** Required independent Step 5 tests completed without a confirmed implementation defect. Record-only change on the task branch; proceed to Step 6 Deploy approval review, not merge. Main, version, changelog, release tags and task archival remain untouched pending explicit owner approval.
+
+
+### 2026-11-30 - Integrate origin/main into task branch (owner requested)
+
+**Scope:** Owner directed merging origin/main into escape-root-command-execution, not merging this task into main. Fetched origin/main at bfaecfc0bd162c3c6833801e1da382aea5653a87; task branch began at 2d81c9f7a94f9ac3f8fff0ba9893152facfd97e6.
+
+**Conflict and correction:** The sole Git conflict was the generated .agents/codegraph/graph.json, resolved by running the existing portable Codegraph export against the combined tree. Main introduced a ChatStore test fixture constructing ChatService with its superseded two-argument signature; updated this one test call to pass RichTagRegistry.Ui, leaving production code unchanged.
+
+**Verified on merged working tree:** Codegraph generation and JSON validation PASS (327 files / 893 edges before the final regeneration); git diff --cached --check PASS. C# RichUi parser 163/163 PASS; Node rich UI rendering/registry PASS; Release solution and both frontend builds PASS (one existing WhatsApp CS0114 warning); Agent architecture PASS; policy decoder PASS; shared Agent Web UI 19/19 PASS; ChatStore test PASS after fixture correction; isolated Agent/Executor protocol 16 PASS; isolated Chromium chat/status tests 3/3 PASS. npm audit advisories (3 and 5) and esbuild install-script warning remain unaddressed.
+
+**Boundary:** This integration is only into the task branch. It is not owner approval to merge into main, archive the plan, increment VERSION, change CHANGELOG, tag or deploy a release.
