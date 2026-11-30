@@ -1095,3 +1095,11 @@ No production lifecycle change in this investigation. Step 4 remains FAIL; mater
 **Verification:** ChatGPT and Grok account-flow tests PASS; recursive Node tests 142/142 PASS; Release solution build PASS with zero warnings and errors; diff whitespace check PASS.
 
 **Disposition:** Owner-requested correction on the current task branch. Fresh independent review and the existing live Step 4 obligations remain; no merge to main or release is authorized.
+
+### 2026-11-30 - Owner-directed integration and release handoff
+
+**Owner directive:** On 2026-11-30 the owner explicitly instructed merging chatgpt-account-protocol-minimization into integration-architecture-v2 and then integration-architecture-v2 into main. This authorizes these two merge destinations and overrides the prior no-merge disposition, with verification limitations disclosed rather than converted to PASS.
+
+**Merged candidate checks (before archival):** isolated merge against integration-architecture-v2 at 52d1c88f resolved the account-login-flow test conflict by retaining model-identity, catalog-caching, cancellation, account-switch and refresh coverage. Account login, typed ChatGPT protocol, Grok account flow, 210/210 serial Node tests across 23 files, all three integration contracts groups, architecture, Agent/provider lifetime and Release solution build passed. Release build reported one existing unrelated WhatsApp CS0114 warning. These checks were on a staged merge candidate, not a final main release SHA.
+
+**Accepted verification gaps:** Required independent authenticated live Chromium/provider Step 4 testing remained BLOCKED; intermittent first-turn native runtime preparation and an observed served-model mismatch have not been demonstrated resolved. A fresh independent Code Review of the cancellation correction and reconciled final merge revision has not passed. No unverified scenario is represented as a Testing PASS. Release must retain those limitations and verify the final merged state.
