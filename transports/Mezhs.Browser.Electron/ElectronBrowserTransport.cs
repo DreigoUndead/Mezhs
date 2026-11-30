@@ -189,20 +189,13 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
                             $"Electron provider operation '{operation}' returned no result.");
 
                 case "failed":
-                    throw string.Equals(
-                        state.Code,
-                        "authorization_required",
-                        StringComparison.OrdinalIgnoreCase)
-                        ? new BrowserAuthorizationRequiredException(
-                            state.Error ?? "Browser authorization is required.")
-                        : string.Equals(state.Code, "request_not_submitted", StringComparison.Ordinal)
-                        ? new BrowserRequestNotSubmittedException(
-                            "Browser HTTP request was not submitted; native preparation failed.")
-                        : string.Equals(state.Code, "stream_delivery_failed", StringComparison.Ordinal)
-                        ? new BrowserStreamProtocolException(
-                            "Browser HTTP protocol event framing or delivery failed.")
-                        : new InvalidOperationException(
-                            $"Electron provider operation failed: {state.Error ?? "Unknown provider error."}");
+                    throw state.Code?.ToLowerInvariant() switch
+                    {
+                        "authorization_required" => new BrowserAuthorizationRequiredException(state.Error),
+                        "request_not_submitted" => new BrowserRequestNotSubmittedException(state.Error),
+                        "stream_delivery_failed" => new BrowserStreamProtocolException(state.Error),
+                        _ => new InvalidOperationException(state.Error)
+                    };
 
                 default:
                     throw new InvalidOperationException(

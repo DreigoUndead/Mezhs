@@ -1,10 +1,43 @@
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace Mezhs.Common;
 
 public static class Cast
 {
+    /// <summary>Shallow-copies matching public properties into an existing mutable target.</summary>
+    public static TOut CopyValues<TOut>(object source, TOut target, Func<PropertyInfo, bool>? filter = null)
+        where TOut : class
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(target);
+
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
+        var sourceType = source.GetType();
+        foreach (var destination in target.GetType().GetProperties(flags))
+        {
+            if (destination.SetMethod is not { IsPublic: true } setter ||
+                setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit)) ||
+                destination.GetIndexParameters().Length != 0)
+                continue;
+
+            var origin = sourceType.GetProperty(destination.Name, flags);
+            if (origin?.GetMethod is not { IsPublic: true } ||
+                origin.GetIndexParameters().Length != 0 || filter?.Invoke(origin) == false)
+                continue;
+
+            if (!destination.PropertyType.IsAssignableFrom(origin.PropertyType))
+                throw new ArgumentException(
+                    $"Cannot copy '{origin.Name}' from '{origin.PropertyType}' to '{destination.PropertyType}'.",
+                    nameof(source));
+
+            destination.SetValue(target, origin.GetValue(source));
+        }
+
+        return target;
+    }
+
     public static bool CanParse(Type type)
     {
         ArgumentNullException.ThrowIfNull(type);

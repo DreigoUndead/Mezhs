@@ -435,13 +435,9 @@ function queueProviderOperation(request) {
       }
     } catch (error) {
       if (!state.cancelled) {
-        // Typed browser HTTP and signed transfers can carry private challenge
-        // material and signed URLs. Do not return arbitrary exception stacks.
         const safeCode = typeof error?.code === "string" &&
           /^[a-z0-9_-]{1,80}$/i.test(error.code) ? error.code : null;
-        state.error = request.operation === "typedHttp" || request.operation === "binaryTransfer"
-          ? "Browser transport operation failed (details redacted)."
-          : String(error?.stack ?? error);
+        state.error = String(error?.stack ?? error);
         state.code = safeCode;
         if (safeCode === "stream_delivery_failed")
           state.progress = streamFailureProgress(error);

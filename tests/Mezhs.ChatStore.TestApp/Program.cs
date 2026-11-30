@@ -194,19 +194,45 @@ try
     Check(store.GetChats().All(item => item.CategoryId is null),
         "Category removal did not unassign all chats.");
     var made = store.CreateChat(null);
+    var fileStore = new FileStore(new MezhsOptions { Storage = new StorageOptions { Root = mainRoot } });
+    using var fileBody = new MemoryStream(new byte[] { 42 });
+    var file = await fileStore.CreateAsync("mock", "fixture.bin", "application/octet-stream",
+        fileBody, FileSource.User);
     store.SaveMessage(new StoredMessage
     {
         MessageId = "msg_first_title", ChatId = made.ChatId, ConnectionId = "mock",
-        Role = "user", Content = "First prompt\r\nNot in title", CreatedAt = now
+        Role = "user", Content = "First prompt\r\nNot in title", CreatedAt = now,
+        FileIds = [file.FileId], ReplyMessageId = "msg_title_reply", Model = "mock-fast",
+        Status = MessageStatus.Completed
     });
     store.SaveMessage(new StoredMessage
     {
         MessageId = "msg_second_title", ChatId = made.ChatId, ConnectionId = "mock",
         Role = "user", Content = "Later prompt", CreatedAt = now.AddMinutes(1)
     });
+    store.SaveMessage(new StoredMessage
+    {
+        MessageId = "msg_title_reply", ChatId = made.ChatId, ConnectionId = "mock",
+        Role = "assistant", Origin = " human ", Content = "**Reply**", CreatedAt = now.AddMinutes(2),
+        ParentMessageId = "msg_first_title", Status = MessageStatus.Completed
+    });
     Check(store.TryGetListState(made.ChatId)?.Title == "First prompt", "Chat list title did not use only the first prompt line.");
-    var chatService = new ChatService(store, null!, Mezhs.Api.RichUi.RichTagRegistry.Ui);
+    var tags = Mezhs.Api.RichUi.RichTagRegistry.Ui;
+    var chatService = new ChatService(store, null!, tags);
     Check(chatService.Get(made.ChatId).Title == "First prompt", "Core API title did not use only the first prompt line.");
+    using var messageService = new MessageService(store, fileStore, null!, tags);
+    var detail = JsonSerializer.Deserialize<ApiMessage>(Serialize(messageService.Get("msg_first_title")), json)!;
+    var history = JsonSerializer.Deserialize<ApiChatHistoryMessage[]>(Serialize(chatService.GetMessages(made.ChatId)), json)!;
+    var historyPrompt = history.Single(message => message.MessageId == detail.MessageId);
+    var historyReply = history.Single(message => message.MessageId == historyPrompt.ReplyMessageId);
+    Check(detail.Model == "mock-fast" && historyPrompt.Model == detail.Model &&
+          detail.Files.Single().FileId == file.FileId && historyPrompt.FileIds.SequenceEqual([file.FileId]),
+        "Message views diverged on fields or attachment shape.");
+    Check(detail.Document is null && historyPrompt.Document is null &&
+          detail.Reply is { Origin: "assistant", Document: not null } &&
+          historyReply.Origin == detail.Reply.Origin && historyReply.Document is not null &&
+          historyReply.ParentMessageId == detail.MessageId,
+        "Message views diverged on reply linkage, origin, or rich document.");
 
     // Local deletion is atomic even when the SQLite statement fails mid-batch.
     using (var connection = new SqliteDatabase(Path.Combine(mainRoot, "chats.sqlite")).Open())

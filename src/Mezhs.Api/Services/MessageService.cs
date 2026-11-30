@@ -1,4 +1,3 @@
-using Mezhs.Api.Contracts.RichUi;
 using Mezhs.Api.RichUi;
 using System.Collections.Concurrent;
 using System.Threading.Channels;
@@ -108,7 +107,7 @@ public sealed class MessageService(
             original.ConnectionId,
             original.Content,
             original.FileIds,
-            NormalizeStoredOrigin(original),
+            MessageProjection.NormalizeOrigin(original),
             original.Model,
             original.MessageId,
             CancellationToken.None));
@@ -356,7 +355,7 @@ public sealed class MessageService(
             if (store.GetChat(message.ChatId) is null)
                 return;
             message.Status = MessageStatus.Failed;
-            message.Error = ex.Message;
+            message.Error = ex.ToString();
             message.CompletedAt = DateTimeOffset.UtcNow;
             try { store.SaveMessage(message); }
             catch (ResourceNotFoundException) { }
@@ -545,47 +544,11 @@ public sealed class MessageService(
             store.GetMessage(message.ReplyMessageId) is { } storedReply)
             reply = ToApi(storedReply);
 
-        return new ApiMessage(
-            message.MessageId,
-            message.ChatId,
-            message.ConnectionId,
-            message.Role,
-            NormalizeStoredOrigin(message),
-            message.Content,
+        return MessageProjection.To<ApiMessage>(message, tags,
             files.GetMany(message.FileIds)
                 .Select(FileStore.ToApi)
                 .ToArray(),
-            message.Status,
-            message.CreatedAt,
-            message.StartedAt,
-            message.CompletedAt,
-            message.Error,
-            message.ReplayOfMessageId,
-            reply,
-            message.Model,
-            message.Activity,
-            message.ActivityDetail,
-            message.Analysis,
-            message.ActivityAt,
-            message.ActivityHistory,
-            message.ParentMessageId,
-            string.Equals(message.Role, "assistant", StringComparison.OrdinalIgnoreCase) &&
-            message.Status == MessageStatus.Completed
-                ? new RichDocumentParser(tags).Parse(message.Content).Document : null);
-    }
-
-    private static string NormalizeStoredOrigin(StoredMessage message)
-    {
-        var origin = message.Origin?.Trim();
-        if (string.IsNullOrWhiteSpace(origin) ||
-            (string.Equals(message.Role, "assistant", StringComparison.OrdinalIgnoreCase) &&
-             string.Equals(origin, "human", StringComparison.OrdinalIgnoreCase)))
-        {
-            return string.Equals(message.Role, "assistant", StringComparison.OrdinalIgnoreCase)
-                ? "assistant"
-                : "human";
-        }
-        return origin;
+            reply);
     }
 
     private static string NormalizeOrigin(string? origin) =>

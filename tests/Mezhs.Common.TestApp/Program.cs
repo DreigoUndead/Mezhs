@@ -10,6 +10,8 @@ var tests = new (string Name, Action Body)[]
     ("Scalar format", () => Equal("17", Cast.Format(new ParsedValue(17), CultureInfo.InvariantCulture))),
     ("Invalid scalar fails", TestInvalidScalar),
     ("No TypeConverter fallback", TestNoTypeConverterFallback),
+    ("Copy matching mutable properties", TestCopyValues),
+    ("Copy rejects incompatible properties", TestCopyValuesMismatch),
     ("Nullable type", () => Equal(typeof(int), typeof(int?).GetNotNullable())),
     ("Enumerable element type", TestEnumerableElementType),
     ("Registry prefix lookup", TestRegistryPrefixLookup),
@@ -80,6 +82,44 @@ static void TestEnumerableElementType()
         throw new InvalidOperationException("Array element type was not resolved.");
     if (typeof(string).TryGetEnumerableElementType(out _))
         throw new InvalidOperationException("String was treated as a collection value.");
+}
+
+static void TestCopyValues()
+{
+    var labels = new List<string> { "copied" };
+    var target = new CopyTarget();
+    var result = Cast.CopyValues(new
+    {
+        Name = "copied",
+        Labels = labels,
+        Note = (string?)null,
+        Filtered = "ignored",
+        InitOnly = "ignored",
+        PrivateSet = "ignored"
+    }, target, property => property.Name != nameof(CopyTarget.Filtered));
+
+    Equal(target, result);
+    Equal("copied", target.Name);
+    Equal<IReadOnlyList<string>>(labels, target.Labels);
+    Equal<string?>(null, target.Note);
+    Equal("original", target.Filtered);
+    Equal("original", target.InitOnly);
+    Equal("original", target.PrivateSet);
+    Equal("original", target.TargetOnly);
+}
+
+static void TestCopyValuesMismatch()
+{
+    try
+    {
+        Cast.CopyValues(new { Name = 42 }, new CopyTarget());
+    }
+    catch (ArgumentException ex) when (ex.ParamName == "source")
+    {
+        return;
+    }
+
+    throw new InvalidOperationException("Incompatible properties were accepted.");
 }
 
 static void TestRegistryPrefixLookup()
@@ -168,6 +208,17 @@ internal enum TestStatus
 {
     Running,
     Completed
+}
+
+internal sealed class CopyTarget
+{
+    public string Name { get; set; } = "original";
+    public IReadOnlyList<string> Labels { get; set; } = [];
+    public string? Note { get; set; } = "original";
+    public string Filtered { get; set; } = "original";
+    public string InitOnly { get; init; } = "original";
+    public string PrivateSet { get; private set; } = "original";
+    public string TargetOnly { get; set; } = "original";
 }
 
 internal sealed record ParsedValue(int Value)

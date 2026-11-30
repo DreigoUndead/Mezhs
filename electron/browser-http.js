@@ -16,6 +16,14 @@ function protocolFailure(message, reason) {
   return error;
 }
 
+function classifyFailure(error, code, reason) {
+  const failure = new Error(error?.message ?? String(error));
+  failure.stack = error?.stack ?? failure.stack;
+  failure.code = code;
+  failure.reason = reason;
+  return failure;
+}
+
 function validateRequest(args, policy) {
   const method = String(args?.method || "").toUpperCase();
   const endpoint = args?.path;
@@ -82,8 +90,8 @@ class StreamFramer {
     try {
       text = typeof bytes === "string"
         ? bytes : this.decoder.decode(bytes || new Uint8Array(0), { stream: !final });
-    } catch {
-      throw protocolFailure("Browser HTTP stream contains invalid UTF-8.", "invalid_utf8");
+    } catch (error) {
+      throw classifyFailure(error, "stream_delivery_failed", "invalid_utf8");
     }
     // A transport read may contain hundreds of small events. Bound each
     // incomplete frame, not the aggregate number of frames in one read.
@@ -155,9 +163,7 @@ async function executeBrowserHttp({ window, session, args, signal, reportProgres
       if (signal?.aborted || error?.name === "AbortError") throw error;
       if (error?.code === "authorization_required") throw error;
       // The one-time HTTP request has not reached the provider fetch callback.
-      const failure = new Error("Browser HTTP native preparation failed before request submission.");
-      failure.code = "request_not_submitted";
-      throw failure;
+      throw classifyFailure(error, "request_not_submitted");
     }
   }
 
@@ -182,7 +188,7 @@ async function executeBrowserHttp({ window, session, args, signal, reportProgres
     // Fetch was invoked: its outcome may be uncertain even if an error reused the
     // preparation-only code. Never pass that code to the C# no-replay boundary.
     if (error?.code === "request_not_submitted")
-      throw new Error("Browser HTTP fetch failed; request delivery may be uncertain.");
+      throw classifyFailure(error);
     // Preserve only whitelisted status/retry metadata, never a private response,
     // URL, signed query, bearer token, challenge or arbitrary provider exception.
     if (!Number.isInteger(error?.status) || error.status < 400 || error.status > 599)

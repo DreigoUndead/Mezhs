@@ -1,5 +1,4 @@
 using Mezhs.Api.Contracts;
-using Mezhs.Api.Contracts.RichUi;
 using Mezhs.Api.RichUi;
 using Mezhs.Integrations;
 using Mezhs.Models;
@@ -39,7 +38,7 @@ public sealed class ChatService(
     {
         if (store.GetChat(chatId) is null)
             throw new ResourceNotFoundException($"Chat '{chatId}' was not found.");
-        return store.GetMessages(chatId).Select(ToApiHistoryMessage).ToArray();
+        return store.GetMessages(chatId).Select(message => MessageProjection.To<ApiChatHistoryMessage>(message, tags)).ToArray();
     }
 
     private static ApiChat ToApi(
@@ -60,44 +59,5 @@ public sealed class ChatService(
             chat.CreatedAt,
             chat.UpdatedAt,
             title);
-    }
-
-    private ApiChatHistoryMessage ToApiHistoryMessage(StoredMessage message)
-    {
-        var origin = message.Origin;
-        if (string.IsNullOrWhiteSpace(origin) ||
-            (string.Equals(message.Role, "assistant", StringComparison.OrdinalIgnoreCase) &&
-             string.Equals(origin, "human", StringComparison.OrdinalIgnoreCase)))
-        {
-            origin = string.Equals(message.Role, "assistant", StringComparison.OrdinalIgnoreCase)
-                ? "assistant"
-                : "human";
-        }
-
-        return new ApiChatHistoryMessage(
-            message.MessageId,
-            message.ChatId,
-            message.ConnectionId,
-            message.Role,
-            origin,
-            message.Content,
-            message.FileIds,
-            message.ParentMessageId,
-            message.ReplayOfMessageId,
-            message.ReplyMessageId,
-            message.Status,
-            message.Error,
-            message.CreatedAt,
-            message.StartedAt,
-            message.CompletedAt,
-            message.Model,
-            message.Activity,
-            message.ActivityDetail,
-            message.Analysis,
-            message.ActivityAt,
-            message.ActivityHistory,
-            string.Equals(message.Role, "assistant", StringComparison.OrdinalIgnoreCase) &&
-            message.Status == MessageStatus.Completed
-                ? new RichDocumentParser(tags).Parse(message.Content).Document : null);
     }
 }

@@ -99,8 +99,9 @@ test("native preparation failure is classified before conversation submission", 
     if (endpoint === "/backend-api/f/conversation") submitted++;
     throw Error("Unexpected endpoint");
   });
+  const nativeError = new TypeError("private native challenge detail");
   const failedWindow = { webContents: {
-    executeJavaScript: async () => { throw Error("private native challenge detail"); }
+    executeJavaScript: async () => { throw nativeError; }
   } };
   const progress = [];
   await assert.rejects(executeBrowserHttp({
@@ -108,27 +109,28 @@ test("native preparation failure is classified before conversation submission", 
     reportProgress: value => progress.push(value)
   }, chatgpt.http), error => {
     assert.equal(error.code, "request_not_submitted");
-    assert.match(error.message, /before request submission/);
-    assert.doesNotMatch(error.message, /private native challenge detail/);
+    assert.equal(error.message, nativeError.message);
+    assert.equal(error.stack, nativeError.stack);
     return true;
   });
   assert.equal(submitted, 0, "failed preparation must not submit the conversation");
   assert.ok(progress.some(value => value.detail === "Preparing ChatGPT conduit token."));
   assert.ok(progress.some(value => value.detail === "Preparing ChatGPT native requirements."));
-  assert.ok(progress.some(value =>
-    value.detail === "ChatGPT native requirements failed (other)."));
+  assert.equal(progress.at(-1)?.detail, "ChatGPT native requirements failed (other).");
   assert.ok(progress.every(value => !JSON.stringify(value).includes("private native challenge detail")),
     "native failure progress must not include arbitrary error text or challenge data");
 });
 
-test("native requirements failure categories stay fixed and no conversation is submitted", async () => {
+test("native requirements failures preserve their messages and report safe progress", async () => {
   const scenarios = [
     ["ChatGPT native requirements provider was not observed in this document (resourceEntries=3). [page=root,ready=complete,scripts=unauth_mweb,resources=unauth_mweb,jsMask=6]",
-      "runtime_not_observed"],
+      "ChatGPT native requirements failed (runtime_not_observed) [page=root,ready=complete,scripts=unauth_mweb,resources=unauth_mweb,jsMask=6]."],
     ["ChatGPT native requirements provider export is unavailable (runtimeCandidates=17).",
-      "provider_export_unavailable"],
-    ["ChatGPT requirements prepare failed with HTTP 403", "requirements_prepare_http_failure"],
-    ["ChatGPT native chat requirements require login.", "login_required"]
+      "ChatGPT native requirements failed (provider_export_unavailable)."],
+    ["ChatGPT requirements prepare failed with HTTP 403",
+      "ChatGPT native requirements failed (requirements_prepare_http_failure)."],
+    ["ChatGPT native chat requirements require login.",
+      "ChatGPT native requirements failed (login_required)."]
   ];
   let submitted = 0;
   const actor = session(async url => {
@@ -139,7 +141,7 @@ test("native requirements failure categories stay fixed and no conversation is s
     if (endpoint === "/backend-api/f/conversation") submitted++;
     throw Error("Unexpected endpoint");
   });
-  for (const [message, category] of scenarios) {
+  for (const [message, detail] of scenarios) {
     const progress = [];
     const window = { webContents: {
       executeJavaScript: async () => { throw Error(message); }
@@ -149,15 +151,10 @@ test("native requirements failure categories stay fixed and no conversation is s
       reportProgress: value => progress.push(value)
     }, chatgpt.http), error => {
       assert.equal(error.code, "request_not_submitted");
-      assert.doesNotMatch(error.message, /runtimeCandidates|resourceEntries|secret-not-for-progress/);
+      assert.equal(error.message, message);
       return true;
     });
-    const expected = category === 'runtime_not_observed'
-      ? 'ChatGPT native requirements failed (runtime_not_observed) ' +
-        '[page=root,ready=complete,scripts=unauth_mweb,resources=unauth_mweb,jsMask=6].'
-      : 'ChatGPT native requirements failed (' + category + ').';
-    assert.equal(progress.at(-1)?.detail, expected,
-      'latest-only Electron polling must retain the safe renderer classification');
+    assert.equal(progress.at(-1)?.detail, detail);
     assert.ok(progress.every(value => !JSON.stringify(value).includes(message)),
       'progress must not include private browser exception text');
   }
@@ -233,8 +230,7 @@ test("fetch-stage errors cannot masquerade as unsubmitted requests", async () =>
     window: nativeWindow, session: actor, args: turnArgs, reportEvent: () => {}
   }, chatgpt.http), error => {
     assert.notEqual(error.code, "request_not_submitted");
-    assert.match(error.message, /delivery may be uncertain/);
-    assert.doesNotMatch(error.message, /private provider fetch error/);
+    assert.equal(error.message, "private provider fetch error");
     return true;
   });
   assert.equal(submitted, 1, "uncertain conversation fetch must not be replayed");
@@ -318,7 +314,7 @@ test("native auth and prepare JSON reject oversized success bodies before submis
       reportEvent: () => {}
     }, chatgpt.http), error => {
       assert.equal(error.code, 'request_not_submitted');
-      assert.match(error.message, /before request submission/);
+      assert.match(error.message, /1 MiB|1048576|too large|exceed/i);
       return true;
     });
     assert.equal(cancelled, true, "oversized native response must cancel its source");

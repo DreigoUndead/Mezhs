@@ -2,11 +2,11 @@ using System.Text.Json;
 
 namespace Mezhs.Browser;
 
-public sealed class BrowserAuthorizationRequiredException(string message)
+public sealed class BrowserAuthorizationRequiredException(string? message)
     : InvalidOperationException(message);
-public sealed class BrowserStreamProtocolException(string message)
+public sealed class BrowserStreamProtocolException(string? message)
     : InvalidOperationException(message);
-public sealed class BrowserRequestNotSubmittedException(string message)
+public sealed class BrowserRequestNotSubmittedException(string? message)
     : InvalidOperationException(message);
 
 public interface IChatBrowserTransport : IAsyncDisposable
