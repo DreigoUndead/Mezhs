@@ -33,11 +33,12 @@ async function nativeChatRequirementsHeaders(window, session, token) {
       const resources = performance.getEntriesByType("resource");
       // A renderer may retain loaded script tags after Resource Timing entries
       // are cleared or truncated. Discover only same-origin ChatGPT asset URLs.
+      // Versioned asset paths may have directories with ordinary asset-name characters.
       const runtimeUrls = [...new Set([
         ...resources.map(entry => String(entry.name || "")),
         ...Array.from(document.scripts || [], script => String(script.src || ""))
       ])]
-        .filter(url => /^https:\\/\\/chatgpt\\.com\\/cdn\\/assets\\/[^/?#]+\\.js(?:[?#].*)?$/i.test(url));
+        .filter(url => /^https:\\/\\/chatgpt\\.com\\/cdn\\/assets\\/(?:[^/?#]+|(?:[a-z0-9_-][a-z0-9._-]*\\/)+[a-z0-9_-][a-z0-9._-]*)\\.js(?:[?#].*)?$/i.test(url));
 
       // Resource Timing can be cleared or truncated without unloading the page.
       // Keep only the verified function for this renderer document, not credentials

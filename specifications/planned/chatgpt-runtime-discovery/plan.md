@@ -36,3 +36,7 @@ Run the ChatGPT native requirements and account transport tests plus related Ele
 ## Changes
 
 - Confirmed the signed-in renderer's nested asset layout in a read-only probe. The probe did not send a conversation request.
+
+### 2026-11-30 — Repair and development verification
+
+Independent Plan Review passed. The added nested candidate rule pins the same HTTPS origin and asset prefix and accepts ordinary path components. The original flat branch remains. A nested runtime fixture reproduced the original error before the correction and completed native preparation after it. The negative fixture verified no import or preparation call for rejected candidates. All 134 related Node tests passed, the ChatGPT integration built with zero warnings and errors, and git diff --check passed. The signed-in probe established the cause. The repaired build has not yet been used for a live conversation send.
