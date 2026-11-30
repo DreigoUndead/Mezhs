@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Mezhs.Agent.Commands;
-using Mezhs.Agent.Configuration;
 using Mezhs.Agent.Models;
 using Mezhs.Agent.Policy;
 
@@ -8,7 +7,7 @@ namespace Mezhs.Agent.Services;
 
 public sealed record AgentPrompt(string Content, string Origin);
 
-public sealed class AgentPromptBuilder(AgentOptions options)
+public sealed class AgentPromptBuilder
 {
     private const int MaxCommandResultCharacters = 16_000;
 
@@ -29,13 +28,13 @@ public sealed class AgentPromptBuilder(AgentOptions options)
     }
 
     public AgentPrompt BuildContinue(PolicyContext policy) =>
-        new(WithCompletionGuidance(options.Messages.Continue!, policy), "agent-runtime");
+        new(WithCompletionGuidance(policy.Settings.Messages.Continue!, policy), "agent-runtime");
 
-    public AgentPrompt BuildPolicyCorrection(string? error) =>
-        new(Format(options.Messages.PolicyCorrection!, "error", error ?? "The completion claim did not satisfy policy."), "agent-runtime");
+    public AgentPrompt BuildPolicyCorrection(string? error, PolicyContext policy) =>
+        new(Format(policy.Settings.Messages.PolicyCorrection!, "error", error ?? "The completion claim did not satisfy policy."), "agent-runtime");
 
-    public AgentPrompt BuildCommandCorrection(string error) =>
-        new(Format(options.Messages.CommandCorrection!, "error", error), "agent-runtime");
+    public AgentPrompt BuildCommandCorrection(string error, PolicyContext policy) =>
+        new(Format(policy.Settings.Messages.CommandCorrection!, "error", error), "agent-runtime");
 
     public AgentPrompt BuildCommandResults(
         IReadOnlyList<Result> results,
@@ -53,7 +52,9 @@ public sealed class AgentPromptBuilder(AgentOptions options)
         var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
         return new AgentPrompt(
             WithCompletionGuidance(
-                Format(options.Messages.CommandResults!, "json", json),
+                Format(
+                    Format(policy.Settings.Messages.CommandResults!, "continue", policy.Settings.Messages.Continue!.TrimEnd()),
+                    "json", json),
                 policy),
             "command-result");
     }
@@ -69,12 +70,12 @@ public sealed class AgentPromptBuilder(AgentOptions options)
                """;
         var shellContext = ShellAllowed(policy)
             ? Format(
-                Format(options.Messages.ShellContext!, "shell", HostShellDescription()),
+                Format(policy.Settings.Messages.ShellContext!, "shell", HostShellDescription()),
                 "timeout",
                 policy.Settings.Limits.CommandTimeoutSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)) + "\n\n"
             : string.Empty;
         return $"""
-            {policyInstructions}{shellContext}{options.Messages.ProtocolIntro}
+            {policyInstructions}{shellContext}{policy.Settings.Messages.ProtocolIntro}
 
             """;
     }

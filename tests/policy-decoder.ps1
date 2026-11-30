@@ -78,7 +78,9 @@ var repositoryRoot = Directory.GetParent(Path.GetDirectoryName(args[0])!)!.FullN
 var defaultAgentOptions = AgentConfigLoader.Load(Path.Combine(repositoryRoot, "agent.yaml"));
 var os = OperatingSystem.IsWindows() ? "Windows" :
     OperatingSystem.IsLinux() ? "Linux" : OperatingSystem.IsMacOS() ? "macOS" : "Unknown OS";
-foreach (var name in new[] { "low", "mid", "high" })
+Assert(defaultAgentOptions.Policies.Keys.ToHashSet().SetEquals(new[] { "generic", "development" }),
+    "Production policy IDs must be generic and development.");
+foreach (var name in new[] { "generic", "development" })
 {
     var policy = defaultAgentOptions.Policies[name];
     Assert(policy.Settings.Instructions.Contains("You are a MEŽS agent operating", StringComparison.Ordinal),
@@ -99,12 +101,12 @@ foreach (var name in new[] { "low", "mid", "high" })
 var exampleExecution = new ExecutionRecord
 {
     ExecutionId = "exec-config-probe", CorrelationId = "exec-config-probe",
-    Kind = AgentExecutionKind.Agent, PolicyId = "low", ConnectionId = "chatgpt-sub",
+    Kind = AgentExecutionKind.Agent, PolicyId = "generic", ConnectionId = "chatgpt-sub",
     Source = "manual", Status = AgentExecutionStatus.Running, Request = "Test instructions",
-    PolicySnapshot = defaultAgentOptions.Policies["low"].Snapshot
+    PolicySnapshot = defaultAgentOptions.Policies["generic"].Snapshot
 };
-var initialPrompt = new AgentPromptBuilder(defaultAgentOptions)
-    .BuildInitial(exampleExecution, defaultAgentOptions.Policies["low"], true).Content;
+var initialPrompt = new AgentPromptBuilder()
+    .BuildInitial(exampleExecution, defaultAgentOptions.Policies["generic"], true).Content;
 Assert(initialPrompt.Contains($"MEŽS runtime on {os}", StringComparison.Ordinal),
     "Runtime startup did not resolve the host OS in shared instructions.");
 Assert(!initialPrompt.Contains("{OS}", StringComparison.Ordinal),
@@ -114,8 +116,35 @@ Assert(initialPrompt.Replace("\r\n", "\n", StringComparison.Ordinal)
     "Runtime startup lost the task content.");
 Assert(initialPrompt.Contains("Host shell:", StringComparison.Ordinal),
     "Runtime startup omitted the configured shell context.");
-Assert(initialPrompt.Contains("Closing tags may appear", StringComparison.Ordinal),
-    "Default instructions lost position-independent tag guidance.");
+Assert(initialPrompt.Contains("Receiving these instructions is evidence", StringComparison.Ordinal),
+    "Default instructions lost runtime availability guidance.");
+var genericPolicy = defaultAgentOptions.Policies["generic"];
+var developmentPolicy = defaultAgentOptions.Policies["development"];
+Assert(genericPolicy.Name == "ChatGPT Generic" &&
+       developmentPolicy.Name == "MEŽS Development" &&
+       genericPolicy.DefaultModel == "gpt-6-2-thinking::thinking-effort=extended" &&
+       developmentPolicy.DefaultModel == genericPolicy.DefaultModel &&
+       !genericPolicy.Settings.Completion.RequireDone && developmentPolicy.Settings.Completion.RequireDone,
+    "Production policy names, model or completion rules are incorrect.");
+Assert(developmentPolicy.Settings.Instructions.IndexOf("You are a MEŽS agent operating", StringComparison.Ordinal) <
+       developmentPolicy.Settings.Instructions.IndexOf("You are a MEŽS Development agent", StringComparison.Ordinal) &&
+       developmentPolicy.Settings.Instructions.Contains("Announcing an action", StringComparison.Ordinal) &&
+       !developmentPolicy.Settings.Instructions.Contains("{mezhs_development}", StringComparison.Ordinal),
+    "Development policy did not expand ordered instruction references.");
+var productionPrompts = new AgentPromptBuilder();
+Assert(productionPrompts.BuildContinue(developmentPolicy).Content.Contains("agent handoffs", StringComparison.Ordinal) &&
+       productionPrompts.BuildContinue(developmentPolicy).Content.Contains("<DONE>", StringComparison.Ordinal) &&
+       !productionPrompts.BuildContinue(genericPolicy).Content.Contains("agent handoffs", StringComparison.Ordinal),
+    "Development continuation override leaked or was not applied.");
+Assert(productionPrompts.BuildCommandResults(
+       new[] { new Result("SH", "1", true, 0, "literal {continue}", null) },
+       developmentPolicy).Content.Contains("agent handoffs", StringComparison.Ordinal) &&
+       productionPrompts.BuildCommandResults(
+       new[] { new Result("SH", "1", true, 0, "literal {continue}", null) },
+       developmentPolicy).Content.Contains("literal {continue}", StringComparison.Ordinal),
+    "Command result continuation or opaque result data was not preserved.");
+Assert(developmentPolicy.Snapshot.Contains("agent handoffs", StringComparison.Ordinal),
+    "Effective development messages were not persisted in the policy snapshot.");
 
 var configScratch = Path.Combine(Path.GetTempPath(), $"mezhs config overrides {Guid.NewGuid():N}");
 Directory.CreateDirectory(configScratch);
@@ -195,6 +224,37 @@ try
     Assert(mergedAgent.Policies["low"].Name == "Overridden policy" &&
            mergedAgent.Policies["low"].Settings.Instructions.Contains("Personal instructions", StringComparison.Ordinal),
         "Agent and instruction overrides did not use the shared recursive merge.");
+
+    // All message types use the same merge and prompt path, with isolated defaults.
+    File.WriteAllText(overrideAgent, """
+        messages:
+          continue: Global continuation
+        policies:
+          low:
+            messages:
+              continue: Local continuation
+              policyCorrection: "Local policy {error}"
+              commandCorrection: "Local command {error}"
+              commandResults: "Local results {json}"
+              protocolIntro: Local protocol
+              shellContext: "Local shell {shell} timeout {timeout}"
+        """);
+    var messageOptions = AgentConfigLoader.Load(agentSource, ["test", "test-alt"]);
+    var localPolicy = messageOptions.Policies["low"];
+    var fallbackPolicy = messageOptions.Policies["mid"];
+    var localPrompts = new AgentPromptBuilder();
+    Assert(localPrompts.BuildContinue(localPolicy).Content == "Local continuation" &&
+           localPrompts.BuildContinue(fallbackPolicy).Content == "Global continuation" &&
+           localPrompts.BuildPolicyCorrection("evidence", localPolicy).Content == "Local policy evidence" &&
+           localPrompts.BuildCommandCorrection("error", localPolicy).Content == "Local command error" &&
+           localPrompts.BuildCommandResults([], localPolicy).Content == "Local results []" &&
+           localPrompts.BuildInitial(exampleExecution, localPolicy, true).Content.Contains("Local protocol", StringComparison.Ordinal) &&
+           localPrompts.BuildInitial(exampleExecution, localPolicy, true).Content.Contains("Local shell", StringComparison.Ordinal) &&
+           fallbackPolicy.Settings.Messages.PolicyCorrection == options.Messages.PolicyCorrection,
+        "Message overrides were not resolved consistently or leaked into another policy.");
+    Assert(localPolicy.Snapshot.Contains("Local protocol", StringComparison.Ordinal),
+        "Policy snapshot did not retain effective message overrides.");
+    File.WriteAllText(overrideAgent, "policies:\n  low:\n    name: Overridden policy\n");
 
     var savedOverride = File.ReadAllText(overrideCore);
     MezhsConfigLoader.Load(coreSource);
@@ -418,7 +478,7 @@ Assert(mappedMessage.Commands.Count == 1 &&
        mappedMessage.CompletionClaimed,
     "Agent API protocol view lost SH body/index or DONE claim.");
 
-var promptBuilder = new AgentPromptBuilder(options);
+var promptBuilder = new AgentPromptBuilder();
 Assert(options.Messages.ProtocolIntro!.Contains("Separate observed facts from hypotheses", StringComparison.Ordinal),
     "Initial Agent protocol lost evidence-calibration guidance.");
 var commandResultPrompt = promptBuilder.BuildCommandResults(

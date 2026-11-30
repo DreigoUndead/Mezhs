@@ -34,20 +34,20 @@ public sealed class AgentServerOptions
 public sealed class AgentRuntimeMessages
 {
     [Required]
-    public string? Continue { get; set; }
+    public string? Continue { get; init; }
 
     [Required]
-    public string? PolicyCorrection { get; set; }
+    public string? PolicyCorrection { get; init; }
 
     [Required]
-    public string? CommandCorrection { get; set; }
+    public string? CommandCorrection { get; init; }
 
     [Required]
-    public string? CommandResults { get; set; }
+    public string? CommandResults { get; init; }
 
     [Required]
-    public string? ProtocolIntro { get; set; }
+    public string? ProtocolIntro { get; init; }
 
     [Required]
-    public string? ShellContext { get; set; }
+    public string? ShellContext { get; init; }
 }

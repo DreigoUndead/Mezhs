@@ -442,6 +442,8 @@ function isStartPolicyPrompt(message: AgentChatMessage) {
 
 function policyOrder(id: string) {
   switch (id.toLocaleLowerCase()) {
+    case "generic": return 0;
+    case "development": return 1;
     case "low": return 0;
     case "mid": return 1;
     case "high": return 2;
@@ -631,7 +633,7 @@ export default function App() {
         setConnections(connectionValues);
         setChats(chatValues);
         setCategories(categoryValues);
-        const preferredPolicy = policyValues.find((policy) => policy.id.toLocaleLowerCase() === "high") ??
+        const preferredPolicy = policyValues.find((policy) => policy.id.toLocaleLowerCase() === "generic") ??
           policyValues[0];
         const preferredConnectionId = preferredPolicy?.connectionId ??
           connectionValues[0]?.id ??
@@ -975,7 +977,7 @@ useEffect(() => {
     setExecutions([]);
     setNotice(null);
     setPolicyDetailsOpen(true);
-    const preferred = policies.find((policy) => policy.id.toLocaleLowerCase() === "high") ??
+    const preferred = policies.find((policy) => policy.id.toLocaleLowerCase() === "generic") ??
       policies[0];
     if (preferred)
       selectPolicy(preferred.id);

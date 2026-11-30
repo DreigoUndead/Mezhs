@@ -57,7 +57,7 @@ public static class YamlConfig
         File.ReadLines(path).Any(line =>
             !string.IsNullOrWhiteSpace(line) && !line.TrimStart().StartsWith('#'));
 
-    private static void Merge(YamlMappingNode target, YamlMappingNode overlay)
+    public static void Merge(YamlMappingNode target, YamlMappingNode overlay)
     {
         foreach (var entry in overlay.Children)
         {

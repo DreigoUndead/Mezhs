@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Mezhs.Agent.Commands;
 using Mezhs.Agent.Configuration;
 using Mezhs.Agent.Models;
+using Mezhs.Configuration;
 using YamlDotNet.RepresentationModel;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
@@ -16,20 +17,39 @@ public sealed class PolicyDecoder
         .DisableAliases()
         .Build();
 
-    public IReadOnlyDictionary<string, PolicyContext> DecodePolicies(YamlMappingNode policiesNode, IReadOnlyDictionary<string, string>? instructionTexts = null)
+    public IReadOnlyDictionary<string, PolicyContext> DecodePolicies(
+        YamlMappingNode policiesNode,
+        YamlMappingNode defaultMessages,
+        IReadOnlyDictionary<string, string>? instructionTexts = null)
     {
-        var definitions = YamlModelMapper.Map<Dictionary<string, PolicyDefinition>>(
-            policiesNode,
-            "policies");
-        if (definitions.Count == 0)
+        if (policiesNode.Children.Count == 0)
             throw new InvalidOperationException("At least one agent policy must be configured.");
 
         var result = new Dictionary<string, PolicyContext>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (rawId, definition) in definitions)
+        var messagesKey = new YamlScalarNode("messages");
+        foreach (var (key, node) in policiesNode.Children)
         {
-            var id = rawId?.Trim() ?? string.Empty;
+            var id = (key as YamlScalarNode)?.Value?.Trim() ?? string.Empty;
             if (string.IsNullOrWhiteSpace(id))
                 throw new InvalidOperationException("Agent policy id cannot be empty.");
+            if (node is not YamlMappingNode policyNode)
+                throw new InvalidOperationException($"policies.{id} must be a YAML mapping.");
+
+            var messages = new YamlMappingNode();
+            YamlConfig.Merge(messages, defaultMessages);
+            if (policyNode.Children.TryGetValue(messagesKey, out var overrides))
+            {
+                if (overrides is not YamlMappingNode messageOverrides)
+                    throw new InvalidOperationException($"policies.{id}.messages must be a YAML mapping.");
+                YamlConfig.Merge(messages, messageOverrides);
+            }
+
+            var effective = new YamlMappingNode();
+            foreach (var entry in policyNode.Children)
+                effective.Add(entry.Key, entry.Value);
+            effective.Children[messagesKey] = messages;
+            var definition = YamlModelMapper.Map<PolicyDefinition>(effective, $"policies.{id}");
+
             if (!result.TryAdd(id, Compile(id, definition, instructionTexts)))
                 throw new InvalidOperationException($"Duplicate agent policy id '{id}'.");
         }
@@ -63,7 +83,8 @@ public sealed class PolicyDecoder
                 NormalizeCommandNames(
                     completion.RequiredSuccessfulCommands,
                     $"policies.{id}.completion.requiredSuccessfulCommands")),
-            new PolicyLimitsSettings(limits.CommandTimeoutSeconds));
+            new PolicyLimitsSettings(limits.CommandTimeoutSeconds),
+            definition.Messages!);
 
         return new PolicyContext(
             id,
@@ -80,19 +101,25 @@ public sealed class PolicyDecoder
         string template,
         IReadOnlyDictionary<string, string>? texts)
     {
-        // A reference is the entire policy instruction field; ordinary prose stays literal.
-        var match = InstructionReference.Match(template);
-        if (!match.Success)
+        // Expand only when every non-empty line is a reference. Mixed prose stays literal.
+        // References resolve one level deep; do not recursively expand shared texts.
+        var references = template.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (references.Length == 0 || references.Any(reference => !InstructionReference.IsMatch(reference)))
             return template;
 
-        var id = match.Groups[1].Value;
-        if (texts is null || !texts.TryGetValue(id, out var value))
-            throw new InvalidOperationException(
-                $"policies.{policyId}.instructions references unknown text '{id}' in adjacent instructions.yaml.");
-        if (InstructionReference.IsMatch(value))
-            throw new InvalidOperationException(
-                $"Instruction text '{id}' contains another reference. Only direct references are supported.");
-        return value;
+        var expanded = new List<string>(references.Length);
+        foreach (var reference in references)
+        {
+            var id = InstructionReference.Match(reference).Groups[1].Value;
+            if (texts is null || !texts.TryGetValue(id, out var value))
+                throw new InvalidOperationException(
+                    $"policies.{policyId}.instructions references unknown text '{id}' in adjacent instructions.yaml.");
+            if (InstructionReference.IsMatch(value))
+                throw new InvalidOperationException(
+                    $"Instruction text '{id}' contains another reference. Only direct references are supported.");
+            expanded.Add(value);
+        }
+        return string.Join("\n\n", expanded);
     }
 
     private static Func<PolicyCompletionContext, bool> CompileCompletionClaim(

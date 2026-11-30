@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Mezhs.Agent.Configuration;
 
 namespace Mezhs.Agent.Policy;
 
@@ -11,6 +12,9 @@ public sealed class PolicyDefinition
 
     public string? DefaultModel { get; set; }
     public string Instructions { get; set; } = "";
+
+    [Required]
+    public AgentRuntimeMessages? Messages { get; set; }
 
     [Required]
     public PolicyCommandsDefinition? Commands { get; set; }
@@ -55,7 +59,8 @@ public sealed record PolicySettings(
     PolicyCommandSettings Commands,
     PolicyEnvironmentSettings Environment,
     PolicyCompletionSettings Completion,
-    PolicyLimitsSettings Limits);
+    PolicyLimitsSettings Limits,
+    AgentRuntimeMessages Messages);
 
 public sealed record PolicyCommandSettings(
     IReadOnlyList<string> Allow,

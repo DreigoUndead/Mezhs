@@ -44,10 +44,12 @@ public static class AgentConfigLoader
             throw new InvalidOperationException($"workspace directory '{options.Workspace}' does not exist.");
 
         Validate(options, "agent");
-        Validate(options.Messages, "messages");
-
+        var defaultMessages = root.Children.ContainsKey(new YamlScalarNode("messages"))
+            ? RequiredMapping(root, "messages", "messages")
+            : new YamlMappingNode();
         options.Policies = new PolicyDecoder().DecodePolicies(
             RequiredMapping(root, "policies", "policies"),
+            defaultMessages,
             InstructionTextLoader.Load(source));
         if (coreConnectionIds is not null)
             ValidatePolicyConnections(options.Policies, coreConnectionIds);

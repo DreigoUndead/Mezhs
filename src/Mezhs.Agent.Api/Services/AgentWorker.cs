@@ -369,7 +369,7 @@ public sealed class AgentWorker : BackgroundService
         if (interpretation.Error is { } commandError)
         {
             if (interpretation.Results.Count == 0)
-                return new ReplyProcessing(false, _prompts.BuildCommandCorrection(commandError));
+                return new ReplyProcessing(false, _prompts.BuildCommandCorrection(commandError, policy));
             var resultsPrompt = _prompts.BuildCommandResults(interpretation.Results, policy);
             return new ReplyProcessing(false, resultsPrompt with
             {
@@ -402,7 +402,7 @@ public sealed class AgentWorker : BackgroundService
         return new ReplyProcessing(
             false,
             completion.State == PolicyCompletionState.Rejected
-                ? _prompts.BuildPolicyCorrection(completion.Error)
+                ? _prompts.BuildPolicyCorrection(completion.Error, policy)
                 : _prompts.BuildContinue(policy));
     }
 

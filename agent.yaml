@@ -27,7 +27,7 @@ messages:
     Command results JSON:
     {json}
 
-    Continue the assigned task according to the applicable policy.
+    {continue}
   protocolIntro: |
     Agent command protocol:
     - Use commands permitted by your policy and verify their execution results.
@@ -39,10 +39,10 @@ messages:
     Redirect detached child output away from MEŽS; SH completes when the direct shell exits.
 
 policies:
-  low:
-    name: Manual ChatGPT Instant
+  generic:
+    name: ChatGPT Generic
     connectionId: chatgpt-sub
-    defaultModel: gpt-6-instant
+    defaultModel: gpt-6-2-thinking::thinking-effort=extended
     instructions: "{mezhs_default}"
     commands:
       allow:
@@ -56,11 +56,18 @@ policies:
     limits:
       commandTimeoutSeconds: 120
 
-  mid:
-    name: Manual ChatGPT Mid
+  development:
+    name: MEŽS Development
     connectionId: chatgpt-sub
-    defaultModel: gpt-6-thinking::thinking-effort=standard
-    instructions: "{mezhs_default}"
+    defaultModel: gpt-6-2-thinking::thinking-effort=extended
+    instructions: |
+      {mezhs_default}
+      {mezhs_development}
+    messages:
+      continue: |
+        Continue performing your assigned role(s).
+        Ensure all required actions, including agent handoffs,
+        have been performed unless user input is required.
     commands:
       allow:
         - SH
@@ -68,24 +75,7 @@ policies:
     environment:
       allow: []
     completion:
-      requireDone: false
-      requiredSuccessfulCommands: []
-    limits:
-      commandTimeoutSeconds: 120
-
-  high:
-    name: Manual ChatGPT High
-    connectionId: chatgpt-sub
-    defaultModel: gpt-6-thinking::thinking-effort=extended
-    instructions: "{mezhs_default}"
-    commands:
-      allow:
-        - SH
-        - ATTACH
-    environment:
-      allow: []
-    completion:
-      requireDone: false
+      requireDone: true
       requiredSuccessfulCommands: []
     limits:
       commandTimeoutSeconds: 120
