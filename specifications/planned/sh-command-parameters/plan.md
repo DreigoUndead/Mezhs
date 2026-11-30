@@ -317,3 +317,12 @@ Run Windows Agent API Release build, Rich UI TestApp, `tests/policy-decoder.ps1`
 **Limitations:** No new independent forced catastrophic-regex timeout or production-instance test. Existing Executor regex evaluation timeout is bounded in code, and the separate 16,000-character Agent prompt safeguard may abbreviate retrieved records. These limits do not establish a blocking defect.
 
 **Next:** Hand off to a fresh independent Testing agent (step 4) at the reviewed implementation (or its evidence-only plan successor). Require exact-SHA Windows evidence and do not merge `main` without explicit owner approval.
+
+
+### 2026-11-30 — Development policy extracted and implemented on main
+
+**Disposition:** The owner requested extracting the development-policy work from this branch, expanding it with the agreed production policy and runtime-message changes, and pushing directly to main without a separate plan. Implemented on main at [a105641c](https://github.com/DreigoUndead/Mezhs/commit/a105641cbdc89b23e9241ca6797025deeedf6bdf).
+
+**Scope now owned by main:** Ordered reference-only instruction expansion; the streamlined MEŽS Development startup instructions; removal of the production low/mid policies and replacement of high with generic (ChatGPT Generic); GPT-6.2 High defaults for both production policies; development requireDone; all runtime message templates inheritable/overridable per policy using the existing YAML merge, with effective messages in the policy snapshot; development-specific continuation wording.
+
+**Integration:** Do not reimplement or restore the superseded development-policy configuration from this branch. When integrating main, retain the current main policy configuration, instructions, message resolution and relevant regression tests, and reconcile only the SH-specific changes (including SH-specific instruction and shell-context text). The SH parameter feature remains separate and is not merged by this change. Main's remote ref was verified; Windows CI/build and live verification of the extracted change have not been independently confirmed at the time of this entry.
