@@ -1,3 +1,4 @@
+import { elementControl } from "./Registration";
 import type { RichProps } from "./Element";
 import { read, tone } from "./Style";
 export const titleComponent = ({ children, ...props }: RichProps) => {
@@ -8,3 +9,5 @@ export const titleComponent = ({ children, ...props }: RichProps) => {
       textAlign: read(props, "textAlign") === "center" ? "center" : undefined,
     }}>{children}</span>;
   };
+
+export const richControl = elementControl("title", titleComponent);

@@ -1,4 +1,5 @@
-using Mezhs.Common.RichUi;
+using Mezhs.Api.Contracts.RichUi;
+using Mezhs.Api.RichUi;
 using System.Collections.Concurrent;
 using System.Threading.Channels;
 using Mezhs;
@@ -12,7 +13,8 @@ namespace Mezhs.Services;
 public sealed class MessageService(
     ChatStore store,
     FileStore files,
-    IntegrationRegistry integrations) : BackgroundService
+    IntegrationRegistry integrations,
+    RichTagCatalog tags) : BackgroundService
 {
     private readonly Channel<QueuedMessage> _queue = Channel.CreateUnbounded<QueuedMessage>(
         new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
@@ -569,7 +571,7 @@ public sealed class MessageService(
             message.ParentMessageId,
             string.Equals(message.Role, "assistant", StringComparison.OrdinalIgnoreCase) &&
             message.Status == MessageStatus.Completed
-                ? new RichDocumentParser().Parse(message.Content).Document : null);
+                ? new RichDocumentParser(tags).Parse(message.Content).Document : null);
     }
 
     private static string NormalizeStoredOrigin(StoredMessage message)

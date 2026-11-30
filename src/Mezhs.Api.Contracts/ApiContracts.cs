@@ -1,4 +1,4 @@
-using Mezhs.Common.RichUi;
+using Mezhs.Api.Contracts.RichUi;
 using System.Text.Json.Serialization;
 
 namespace Mezhs.Api.Contracts;

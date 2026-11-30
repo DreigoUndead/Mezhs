@@ -1,5 +1,6 @@
 using System.Text;
-using Mezhs.Common.RichUi;
+using Mezhs.Api.Contracts.RichUi;
+using Mezhs.Api.RichUi;
 
 namespace Mezhs.Agent.Commands;
 
@@ -11,13 +12,13 @@ public sealed record CommandBatch(
 
 public sealed class CommandParseException(string message) : Exception(message);
 
-// One authoritative syntax tree. Agent policy and Registry remain the only
-// owners of command authority; this adapter never discovers text commands.
-public sealed class Parser
+// Adapt the shared syntax parser's host candidates into an Agent command batch.
+// Agent Registry/policy still own authorization; this does not parse tag syntax.
+public sealed class CommandBatchAdapter
 {
     public CommandBatch Parse(string content)
     {
-        var parsed = new RichDocumentParser().Parse(content);
+        var parsed = new RichDocumentParser(Registry.RichTags).Parse(content);
         if (!parsed.Document.Valid)
             throw new CommandParseException(parsed.Document.Diagnostics.FirstOrDefault()?.Code ??
                 "Invalid rich document.");
@@ -41,6 +42,10 @@ public sealed class Parser
             cursor = end;
             commands.Add(new Command(candidate.Name, candidate.Body));
         }
+        // Command sequencing is Agent policy, never shared display syntax.
+        var completed = commands.FindIndex(command => Registry.TryGet(command.Name, out var definition) && definition.Behavior == CommandBehavior.Complete);
+        if (completed >= 0 && (completed != commands.Count - 1 || commands.Count(command => Registry.TryGet(command.Name, out var definition) && definition.Behavior == CommandBehavior.Complete) != 1))
+            throw new CommandParseException("DONE must be the final Agent command and occur once.");
         visible.Append(content, cursor, content.Length - cursor);
         return new CommandBatch(commands, visible.ToString());
     }

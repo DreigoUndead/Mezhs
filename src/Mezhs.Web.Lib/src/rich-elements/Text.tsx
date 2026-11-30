@@ -1,3 +1,4 @@
+import { elementControl } from "./Registration";
 import type { RichProps } from "./Element";
 import { read, tone } from "./Style";
 export const textComponent = ({ children, ...props }: RichProps) => {
@@ -10,3 +11,5 @@ export const textComponent = ({ children, ...props }: RichProps) => {
       fontVariantNumeric: read(props, "tabularNums") === "true" ? "tabular-nums" : undefined,
     }}>{children}</span>;
   };
+
+export const richControl = elementControl("text", textComponent);

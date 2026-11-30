@@ -1,22 +1,6 @@
 import { createElement, Fragment } from "react";
-import type { ReactNode, ComponentType } from "react";
-import { RichCodeBlock } from "./rich-elements/CodeBlock";
-import { RichWritingBlock } from "./rich-elements/WritingBlock";
-import { Cite } from "./rich-elements/Cite";
-import { rowComponent } from "./rich-elements/Row";
-import { colComponent } from "./rich-elements/Col";
-import { boxComponent } from "./rich-elements/Box";
-import { gridComponent } from "./rich-elements/Grid";
-import { gridItemComponent } from "./rich-elements/GridItem";
-import { textComponent } from "./rich-elements/Text";
-import { titleComponent } from "./rich-elements/Title";
-import { captionComponent } from "./rich-elements/Caption";
-import { dividerComponent } from "./rich-elements/Divider";
-import { badgeComponent } from "./rich-elements/Badge";
-import { iconComponent } from "./rich-elements/Icon";
-import { linkComponent } from "./rich-elements/Link";
-import { chartComponent } from "./rich-elements/Chart";
-import { renderSvg } from "./rich-elements/Svg";
+import type { ReactNode } from "react";
+import { getTrustedControl } from "./rich-elements/Registry";
 import { CanonicalQuestion } from "./rich-elements/Question";
 import "./markdown.css";
 
@@ -39,23 +23,6 @@ export type RichDocument = {
   diagnostics: Array<{ code: string; sourceSpan: { start: number; end: number } }>;
 };
 
-// Only symbolic server-validated tag names map to host-owned presentation.
-const presentation = {
-  row: rowComponent,
-  col: colComponent,
-  box: boxComponent,
-  grid: gridComponent,
-"grid-item": gridItemComponent,
-  text: textComponent,
-  title: titleComponent,
-  caption: captionComponent,
-  divider: dividerComponent,
-  badge: badgeComponent,
-  icon: iconComponent,
-  Link: linkComponent,
-  Chart: chartComponent,
-};
-
 const safeLink = (url?: string) => {
   if (!url || !/^(https?:\/\/|mailto:)/i.test(url)) return undefined;
   try {
@@ -64,12 +31,18 @@ const safeLink = (url?: string) => {
   } catch { return undefined; }
 };
 
-function renderNode(node: RichNode, depth: number, svgScope: boolean): ReactNode {
+function renderNode(node: RichNode, depth: number): ReactNode {
   if (depth > 40) return null;
   const key = node.id;
   const attrs = node.attributes || {};
   const content = () => node.children?.map(child =>
-    <Fragment key={child.id}>{renderNode(child, depth + 1, svgScope)}</Fragment>);
+    <Fragment key={child.id}>{renderNode(child, depth + 1)}</Fragment>);
+  // All trusted element, raw and literal controls share one dispatch path.
+  // No model-selected import, HTML injection, or browser-side tag parser.
+  if (node.name && (node.kind === "element" || node.kind === "raw" || node.kind === "literal")) {
+    const control = getTrustedControl(node.name, node.kind);
+    if (control) return <Fragment key={key}>{control.render(node.text || "", attrs, content())}</Fragment>;
+  }
   if (node.kind === "literal" || node.kind === "text") return node.text || "";
   if (node.kind === "unknown") return <span key={key} className="rich-unknown" role="note">
     <span className="rich-unknown-heading">Unsupported control: {node.name || "unknown"}</span>
@@ -77,32 +50,9 @@ function renderNode(node: RichNode, depth: number, svgScope: boolean): ReactNode
     <span className="rich-unknown-content">{content()}</span>
   </span>;
   if (node.kind === "question") return <CanonicalQuestion key={key} node={node}
-    renderChild={child => renderNode(child, depth + 1, false)} />;
-  if (node.kind === "raw") {
-    if (node.name === "CodeBlock")
-      return <RichCodeBlock key={key} source={node.text || ""}
-        language={/^[\w+#.-]{1,32}$/.test(attrs.language || "") ? attrs.language : "text"}
-        editable={attrs.editable === "true"} />;
-    if (node.name === "WritingBlock")
-      return <RichWritingBlock key={key} source={node.text || ""}
-        variant={attrs.variant || "standard"} subject={attrs.subject || ""}
-        recipient={attrs.recipient || ""} cc={attrs.cc || ""} bcc={attrs.bcc || ""} />;
-    return node.text || "";
-  }
-  if (node.kind === "element") {
-    const name = node.name || "";
-    if (name === "Cite") return <Cite key={key} />;
-    if (name === "svg" || svgScope)
-      return renderSvg(name, attrs, node.children?.map(child =>
-        <Fragment key={child.id}>{renderNode(child, depth + 1, true)}</Fragment>));
-    const element = Object.prototype.hasOwnProperty.call(presentation, name)
-      ? presentation[name as keyof typeof presentation] : null;
-    if (!element) return null;
-    const props: Record<string, unknown> = {};
-    for (const [attr, value] of Object.entries(attrs))
-      props["data-mezhs-" + attr] = value;
-    return createElement(element as ComponentType<Record<string, unknown>>, { ...props, key }, content());
-  }
+    renderChild={child => renderNode(child, depth + 1)} />;
+  if (node.kind === "raw") return node.text || "";
+  if (node.kind === "element") return null;
   const children = content();
   switch (node.kind) {
     case "paragraph": return <p key={key}>{children}</p>;
@@ -140,8 +90,8 @@ function renderNode(node: RichNode, depth: number, svgScope: boolean): ReactNode
       const headers = rows.filter(row => row.attributes?.header === "true");
       const body = rows.filter(row => row.attributes?.header !== "true");
       return <table key={key}>
-        {headers.length > 0 && <thead>{headers.map(row => <Fragment key={row.id}>{renderNode(row, depth + 1, false)}</Fragment>)}</thead>}
-        <tbody>{body.map(row => <Fragment key={row.id}>{renderNode(row, depth + 1, false)}</Fragment>)}</tbody>
+        {headers.length > 0 && <thead>{headers.map(row => <Fragment key={row.id}>{renderNode(row, depth + 1)}</Fragment>)}</thead>}
+        <tbody>{body.map(row => <Fragment key={row.id}>{renderNode(row, depth + 1)}</Fragment>)}</tbody>
       </table>;
     }
     case "tableRow": return <tr key={key}>{children}</tr>;
@@ -155,6 +105,6 @@ export function RichDocumentView({ document, source }: { document: RichDocument;
   if (document.version !== 1 || !document.valid)
     return <div className="prompt-text">{source}</div>;
   return <div className="markdown-content">
-    {document.nodes.map(node => <Fragment key={node.id}>{renderNode(node, 0, false)}</Fragment>)}
+    {document.nodes.map(node => <Fragment key={node.id}>{renderNode(node, 0)}</Fragment>)}
   </div>;
 }

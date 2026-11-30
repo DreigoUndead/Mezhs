@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { rawControl } from "./Registration";
 import { useEffect, useState } from "react";
 
 const variants: Record<string, string> = {
@@ -49,3 +51,13 @@ export function RichWritingBlock({ source, variant, subject, recipient, cc, bcc 
     {copyStatus && <span className="rich-writing-status" role="status">{copyStatus}</span>}
   </section>;
 }
+
+export const richControl = rawControl("WritingBlock", (source, attrs) =>
+  createElement(RichWritingBlock, {
+    source,
+    variant: attrs.variant || "standard",
+    subject: attrs.subject || "",
+    recipient: attrs.recipient || "",
+    cc: attrs.cc || "",
+    bcc: attrs.bcc || "",
+  }));

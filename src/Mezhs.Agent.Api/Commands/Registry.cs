@@ -1,3 +1,6 @@
+using Mezhs.Api.Contracts.RichUi;
+using Mezhs.Api.RichUi;
+
 namespace Mezhs.Agent.Commands;
 
 public enum CommandForm
@@ -26,6 +29,34 @@ public static class Registry
         new("SH", CommandForm.Block, CommandBehavior.Shell),
         new("ATTACH", CommandForm.Block, CommandBehavior.Attach)
     ];
+
+    // Executable tag registration belongs to the Agent host. Core uses only
+    // the UI catalog; both hosts continue to share the single C# parser.
+    // The Agent extends the Core catalog with ordinary host-only tags.
+    // Registered callbacks only collect candidates; Interpreter owns effects.
+    public static readonly RichTagCatalog RichTags = RichTagRegistry.Ui.With(
+        All.Select(command => new RichTagDefinition(
+            command.Name,
+            command.Form == CommandForm.Block ? RichTagRole.OpaqueLiteral : RichTagRole.Leaf,
+            new HashSet<string>(StringComparer.Ordinal),
+            SupportedChildren: RichTagDefinition.NoChildren,
+            AllowAsChild: false,
+            ProcessContent: (parser, content) => Collect(parser, content, command))
+        {
+            Syntax = command.Form == CommandForm.Block ? RichTagSyntax.Paired : RichTagSyntax.BareMarker,
+            Body = command.Form == CommandForm.Block ? RichTagBody.OpaqueFirstClose : RichTagBody.Structured
+        }));
+
+    private static void Collect(RichDocumentParser parser, RichTagContent content, CommandDefinition command)
+    {
+        if (content.SelfClosing)
+        {
+            parser.RejectTag($"{command.Name} cannot be self-closing.");
+            return;
+        }
+        parser.AddCommandCandidate(command.Name,
+            command.Form == CommandForm.Block ? content.Content : null, content.SourceSpan);
+    }
 
     private static readonly IReadOnlyDictionary<string, CommandDefinition> ByName =
         All.ToDictionary(command => command.Name, StringComparer.OrdinalIgnoreCase);

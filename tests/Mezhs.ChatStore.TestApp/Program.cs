@@ -205,7 +205,7 @@ try
         Role = "user", Content = "Later prompt", CreatedAt = now.AddMinutes(1)
     });
     Check(store.TryGetListState(made.ChatId)?.Title == "First prompt", "Chat list title did not use only the first prompt line.");
-    var chatService = new ChatService(store, null!);
+    var chatService = new ChatService(store, null!, Mezhs.Api.RichUi.RichTagRegistry.Ui);
     Check(chatService.Get(made.ChatId).Title == "First prompt", "Core API title did not use only the first prompt line.");
 
     // Local deletion is atomic even when the SQLite statement fails mid-batch.

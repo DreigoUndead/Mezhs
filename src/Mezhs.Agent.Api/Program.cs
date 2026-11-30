@@ -9,6 +9,8 @@ using Mezhs.Agent.Models;
 using Mezhs.Agent.Persistence;
 using Mezhs.Agent.Policy;
 using Mezhs.Agent.Services;
+using Mezhs.Api.Contracts.RichUi;
+using Mezhs.Api.RichUi;
 using Mezhs.Configuration;
 using Mezhs.Executor;
 using Mezhs.Services;
@@ -23,6 +25,7 @@ var executorStorage = Path.Combine(
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddMezhsApi(coreOptions, options.Server.Listen);
+builder.Services.AddSingleton(Registry.RichTags);
 builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy =>
     policy.SetIsOriginAllowed(origin =>
             Uri.TryCreate(origin, UriKind.Absolute, out var uri) && uri.IsLoopback)
@@ -36,7 +39,7 @@ builder.Services.AddSingleton<AgentRecoveryState>();
 builder.Services.AddSingleton<PolicyRegistry>();
 builder.Services.AddSingleton<PolicyEvaluationService>();
 builder.Services.AddSingleton<AgentPromptBuilder>();
-builder.Services.AddSingleton<Parser>();
+builder.Services.AddSingleton<CommandBatchAdapter>();
 builder.Services.AddSingleton<Shell>();
 builder.Services.AddSingleton<AgentAttachmentStaging>();
 builder.Services.AddSingleton<Interpreter>();
@@ -123,7 +126,7 @@ app.MapGet("/v1/agent-chats/{chatId}/messages", (
     string chatId,
     AgentStore agentStore,
     ChatService chats,
-    Parser parser) =>
+    CommandBatchAdapter parser) =>
 {
     if (agentStore.GetAgentChat(chatId) is null)
         return Results.NotFound(new { error = $"Agent chat '{chatId}' was not found." });

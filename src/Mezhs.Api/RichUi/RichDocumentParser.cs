@@ -5,35 +5,29 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-namespace Mezhs.Common.RichUi;
+using Mezhs.Api.Contracts.RichUi;
+
+namespace Mezhs.Api.RichUi;
 
 /// <summary>
 /// Single authority for bounded rich document syntax and source spans. Parsing
 /// never performs an action. Invalid documents return inert literal source and
 /// no command records; a host must never recover executable substrings.
 /// </summary>
-public sealed class RichDocumentParser
+public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
 {
+    private readonly RichTagCatalog _catalog = catalog ?? RichTagRegistry.Ui;
     private const int MaxLength = 180_000;
     private const int MaxNodes = 6_000;
+    // Bounded structural work, including tokens that do not become UI nodes.
+    private const int MaxTagTokens = 24_000;
     private const int MaxDepth = 32;
     private const int MaxTagLength = 4_096;
     private const int MaxAttributes = 16;
-    // These display-only elements participate in their parent's inline Markdown
-    // flow. Their bodies are still parsed recursively by this same C# parser.
-    private static readonly IReadOnlySet<string> InlineElements =
-        new HashSet<string>(["text", "title", "badge", "caption", "Link", "icon", "Cite"],
-            StringComparer.Ordinal);
     private string _source = "";
-    // These names must not bypass active-content validation as unknown markup.
-    // Markdown code literals may still show them as non-executable examples.
-    private static readonly IReadOnlySet<string> UnsafeRawTags =
-        new HashSet<string>(["script", "style", "iframe", "object", "embed", "foreignObject", "image", "use", "animate", "animateMotion", "animateTransform", "set", "feImage"], StringComparer.OrdinalIgnoreCase);
     private bool[] _radioLiteral = [];
     private List<RichCommandCandidate> _commands = [];
     private int _count;
-    private int _svgCount;
-    private int _svgChars;
     // Expected validation failures are returned through the parser rather than
     // thrown. A limit failure cannot be recovered as a UI Unknown node.
     private sealed record ParseFailure(string Reason, bool Limit = false);
@@ -46,23 +40,19 @@ public sealed class RichDocumentParser
         _source = source;
         _commands = [];
         _count = 0;
-        _svgCount = 0;
-        _svgChars = 0;
         _failure = null;
         try
         {
             _radioLiteral = MarkdownLiteralMask(_source);
-            var nodes = ReadChildren(0, source.Length, null, 0, out _);
+            var roots = FindRootTags(0, source.Length);
+            if (_failure is { } structuralFailure) return Failed(source, structuralFailure.Reason);
+            var nodes = RenderChildren(0, source.Length, roots, 0);
             if (_failure is { } failure) return Failed(source, failure.Reason);
             // Validate the final typed tree before releasing any command
             // candidates. Rich inline wrappers render as HTML phrasing
             // elements; they must not contain blocks or nested interactive
             // controls, even when Markdown lowering introduces those nodes.
             nodes = NormalizeContentModel(nodes);
-            var done = _commands.FindIndex(c => c.Name == "DONE");
-            if (done >= 0 && (done != _commands.Count - 1 ||
-                _commands.Count(c => c.Name == "DONE") != 1))
-                return Failed(source, "DONE must be the final Agent command and occur once.");
             return new RichParseResult(
                 new RichDocument(RichDocument.CurrentVersion, true, nodes, []),
                 _commands.ToArray());
@@ -84,14 +74,15 @@ public sealed class RichDocumentParser
         {
             var element = node.Kind == "element";
             var name = node.Name ?? "";
-            var inline = element && InlineElements.Contains(name);
-            var richLink = element && name == "Link";
+            RichTagDefinition? registered = null;
+            if (element && _catalog.TryGet(name, out var definition))
+                registered = definition;
+            var inline = registered?.Inline == true;
+            var richLink = registered?.Interactive == true;
             var mdLink = node.Kind == "link";
             var notPhrasing = phrasingOnly &&
-                !(node.Kind is "text" or "literal" or "inlineCode" or
-                    "strong" or "emphasis" or "strikethrough" or
-                    "lineBreak" or "link" or "image" or "taskCheckbox" ||
-                    inline || element && name == "svg");
+                !(RichMarkdownNodes.IsPhrasing(node.Kind) ||
+                    inline);
             var nestedInteractive = insideInteractive &&
                 (richLink || mdLink || node.Kind == "taskCheckbox");
             if (notPhrasing || nestedInteractive)
@@ -105,9 +96,14 @@ public sealed class RichDocumentParser
                         Text: _source[span.Start..span.End])]));
                 continue;
             }
-            if (node.Kind is "unknown" || element && name == "svg")
+            if (node.Kind is "unknown")
             {
-                result.Add(node);
+                // Unsupported wrappers can still display registered UI children.
+                // Normalize those descendants too, or invalid nested interactive
+                // controls can bypass the content model through an unknown parent.
+                result.Add(node.Children is { Count: > 0 } unknownChildren
+                    ? node with { Children = NormalizeContentModel(unknownChildren) }
+                    : node);
                 continue;
             }
             if (node.Children is { Count: > 0 } children)
@@ -170,13 +166,190 @@ public sealed class RichDocumentParser
         node.Span.Start < source.Length &&
         source.AsSpan(node.Span.Start).StartsWith("<!--", StringComparison.Ordinal);
 
-    private IReadOnlyList<RichNode> ReadChildren(int start, int end, string? expected,
-        int depth, out int position, bool svgScope = false, bool inlineScope = false)
+    // Every markup boundary is paired by this one structural matcher. It does
+    // not grant any tag authority: unknown, excluded and opaque wrappers still
+    // form boundaries before semantic discovery decides what to render.
+    // Parent links are private to parsing; no such links or handlers reach JSON.
+    private sealed class LocatedTag(RichTagToken opening, LocatedTag? parent)
+    {
+        public RichTagToken Opening { get; } = opening;
+        public LocatedTag? Parent { get; set; } = parent;
+        public List<LocatedTag> SubTags { get; } = [];
+        public RichTagContent? Content { get; set; }
+        public int BodyEnd { get; set; } = opening.End;
+        public int End { get; set; } = opening.End;
+        public bool Complete { get; set; }
+    }
+
+    // One implementation of first-level structural matching is used both for
+    // normal recursive rendering and for root escape command discovery. The
+    // optional filter acts ONLY on returned roots, never on stack boundaries.
+    private IReadOnlyList<LocatedTag> FindRootTags(int start, int end,
+        Func<LocatedTag, bool>? tagsSearch = null, bool insideRichAncestor = false)
+    {
+        var candidates = new List<LocatedTag>();
+        var open = new Stack<LocatedTag>();
+        var count = 0;
+        for (var cursor = start; cursor < end && _failure is null;)
+        {
+            var at = _source.IndexOf('<', cursor);
+            if (at < 0 || at >= end) break;
+            // The structural finder owns context: sections are opaque inside
+            // rich ancestors, but root Markdown-comment eligibility is preserved.
+            if ((insideRichAncestor || open.Count > 0) &&
+                RichTagSyntaxReader.TrySkipOpaqueSection(_source, at, end, out var afterSection))
+            {
+                if (afterSection < 0)
+                {
+                    _failure = new ParseFailure("Unterminated comment or CDATA within rich control.");
+                    break;
+                }
+                cursor = afterSection;
+                continue;
+            }
+            if (!RichTagSyntaxReader.TryReadTag(_source, at, end, MaxTagLength, out var tag))
+            {
+                cursor = at + 1;
+                continue;
+            }
+            cursor = tag.End;
+            if (++count > MaxTagTokens)
+            {
+                _failure = new ParseFailure("Tag token count exceeds limit.", Limit: true);
+                break;
+            }
+            if (tag.Closing)
+            {
+                // A closer inside a different open wrapper is just text. This
+                // also protects a parent closer inside an unknown child.
+                if (open.Count > 0 && open.Peek().Opening.Name == tag.Name)
+                {
+                    var complete = open.Pop();
+                    complete.BodyEnd = tag.Start;
+                    complete.End = tag.End;
+                    complete.Complete = true;
+                    candidates.Add(complete);
+                }
+                continue;
+            }
+            _catalog.TryGetStructural(tag.Name, out var definition);
+            var located = new LocatedTag(tag, open.Count > 0 ? open.Peek() : null);
+            if (tag.SelfClosing || definition?.Syntax == RichTagSyntax.BareMarker)
+            {
+                located.Complete = true;
+                candidates.Add(located);
+                continue;
+            }
+            // Command and raw-editor bodies are opaque. A displayed delimiter
+            // inside their contents must never close an ancestor. Leaf controls
+            // with closing syntax are located for the existing diagnostic path.
+            if (definition?.Body is RichTagBody.OpaqueFirstClose or RichTagBody.OpaqueMarkupAware ||
+                definition?.Syntax == RichTagSyntax.SelfClosing)
+            {
+                // Raw editor bodies may contain markup. Their closer must not
+                // be forged inside a quoted attribute, comment or nested tag
+                // with the same name. Command bodies retain their existing
+                // byte-exact first-closer semantics.
+                var close = definition.Body == RichTagBody.OpaqueMarkupAware
+                    ? FindOpaqueClosing(tag.Name, tag.End, end)
+                    : _source.IndexOf("</" + tag.Name + ">", tag.End, StringComparison.Ordinal);
+                if (close >= 0 && close < end)
+                {
+                    located.BodyEnd = close;
+                    located.End = close + tag.Name.Length + 3;
+                    located.Complete = true;
+                    candidates.Add(located);
+                    cursor = located.End;
+                }
+                else if (definition.Syntax == RichTagSyntax.SelfClosing)
+                {
+                    located.Complete = true; // Unsupported non-self-closing leaf
+                    candidates.Add(located);
+                }
+                // Unmatched command/editor openers remain ordinary source.
+                continue;
+            }
+            if (open.Count >= MaxDepth)
+            {
+                _failure = new ParseFailure("Document nesting exceeds limit.", Limit: true);
+                break;
+            }
+            open.Push(located);
+        }
+        if (_failure is not null) return [];
+        // Unmatched openers are literal, rather than implicitly owning child
+        // commands. Promote their complete descendants to the nearest complete
+        // ancestor, preserving the pre-existing incomplete-opener behavior.
+        var roots = new List<LocatedTag>();
+        foreach (var located in candidates)
+        {
+            var parent = located.Parent;
+            while (parent is not null && !parent.Complete) parent = parent.Parent;
+            located.Parent = parent;
+            if (parent is null) roots.Add(located);
+            else parent.SubTags.Add(located);
+        }
+        static void Order(List<LocatedTag> tags)
+        {
+            tags.Sort((left, right) => left.Opening.Start.CompareTo(right.Opening.Start));
+            foreach (var tag in tags) Order(tag.SubTags);
+        }
+        Order(roots);
+        return tagsSearch is null ? roots : roots.Where(tagsSearch).ToArray();
+    }
+
+    // One bounded markup-aware raw-body closer search. Parsing a raw editor
+    // remains opaque to the MEŽS tag tree: these tokens are used only to find
+    // its matching boundary, never returned as executable/visible tags.
+    private int FindOpaqueClosing(string name, int start, int end)
+    {
+        var nested = 0;
+        for (var cursor = start; cursor < end;)
+        {
+            var at = _source.IndexOf('<', cursor);
+            if (at < 0 || at >= end) break;
+            if (RichTagSyntaxReader.TrySkipOpaqueSection(_source, at, end, out var afterSection))
+            {
+                if (afterSection < 0)
+                {
+                    _failure = new ParseFailure("Unterminated comment or CDATA within raw editor.");
+                    return -1;
+                }
+                cursor = afterSection;
+                continue;
+            }
+            if (!RichTagSyntaxReader.TryReadTag(_source, at, end, MaxTagLength, out var found))
+            {
+                cursor = at + 1;
+                continue;
+            }
+            cursor = found.End;
+            if (found.Name != name) continue;
+            if (found.Closing)
+            {
+                if (nested == 0) return at;
+                nested--;
+            }
+            else if (!found.SelfClosing)
+            {
+                nested++;
+                if (nested > MaxDepth)
+                {
+                    _failure = new ParseFailure("Document nesting exceeds limit.", Limit: true);
+                    return -1;
+                }
+            }
+        }
+        return -1;
+    }
+
+    private IReadOnlyList<RichNode> RenderChildren(int start, int end,
+        IReadOnlyList<LocatedTag> tags, int depth,
+        RichTagDefinition? parentDefinition = null, bool inlineScope = false)
     {
         if (depth > MaxDepth)
         {
             _failure = new ParseFailure("Document nesting exceeds limit.", Limit: true);
-            position = start;
             return [];
         }
         var result = new List<RichNode>();
@@ -186,313 +359,286 @@ public sealed class RichDocumentParser
         bool Flush(int until)
         {
             if (until > plainFrom || inline.Count > 0)
-                AppendMarkdown(result, plainFrom, until, svgScope, inlineScope, inline,
-                    insideRichContainer: expected is not null);
+                AppendMarkdown(result, plainFrom, until, parentDefinition, inlineScope, inline,
+                    insideRichContainer: depth > 0);
             if (_failure is not null) return false;
             inline.Clear();
             plainFrom = until;
             return true;
         }
-        while (cursor < end)
+        // Radio grammar is intentionally the only non-tag discovery in ordinary
+        // source. It cannot change structural parentage or command authority.
+        bool PlainUntil(int until)
         {
-            if (_failure is not null) { position = cursor; return []; }
-            if (!svgScope && _source[cursor] == '{' && !IsEscaped(cursor) &&
-                RichQuestionGrammar.TryParse(_source, cursor, end,
-                    _radioLiteral, out var question, out var questionEnd))
+            while (cursor < until)
             {
-                if (!Flush(cursor)) { position = cursor; return []; }
-                Add(result, question);
-                cursor = questionEnd;
+                if (_source[cursor] == '{' && !IsEscaped(cursor) &&
+                    RichQuestionGrammar.TryParse(_source, cursor, end,
+                        _radioLiteral, out var question, out var questionEnd))
+                {
+                    if (!Flush(cursor)) return false;
+                    Add(result, question);
+                    cursor = questionEnd;
+                    plainFrom = cursor;
+                    if (_failure is not null) return false;
+                }
+                else cursor++;
+            }
+            return true;
+        }
+        foreach (var located in tags)
+        {
+            // The finite radio-question grammar owns its complete span, even
+            // when that span includes otherwise structural presentation tags.
+            // Never process or collect a tag already consumed by that grammar.
+            if (located.Opening.Start < cursor) continue;
+            var tag = located.Opening;
+            if (!PlainUntil(tag.Start)) return [];
+            if (tag.Start < cursor) continue;
+            if (_failure is not null) return [];
+            // Root-only host commands are inert inside *all* containers,
+            // irrespective of the parent's ordinary UI child policy.
+            if (located.Parent is not null &&
+                _catalog.TryGetStructural(tag.Name, out var structural) &&
+                !structural.AllowAsChild)
+            {
+                cursor = located.End;
+                continue;
+            }
+            if (!_catalog.TryGet(tag.Name, parentDefinition, out var definition) ||
+                definition.RequiredAncestors is { } required &&
+                    !HasRequiredAncestor(located.Parent, required))
+            {
+                if (parentDefinition?.SupportedChildren is { Count: > 0 })
+                {
+                    _failure = new ParseFailure($"Unsupported child: {tag.Name}.");
+                    return [];
+                }
+                if (!Flush(tag.Start)) return [];
+                AddUnknown(result, located, "Unsupported control", depth);
+                cursor = located.End;
                 plainFrom = cursor;
                 continue;
             }
-            if (_source[cursor] != '<' || !TryTag(cursor, end, out var tag))
+            var from = tag.Start;
+            var inlineElement = definition.Inline;
+            if (definition.Syntax == RichTagSyntax.SelfClosing && !tag.SelfClosing)
             {
-                cursor++;
-                continue;
-            }
-            if (tag.Closing)
-            {
-                if (expected == tag.Name)
+                if (parentDefinition?.SupportedChildren is { Count: > 0 })
                 {
-                    if (!Flush(cursor)) { position = cursor; return []; }
-                    position = tag.End;
-                    return result;
-                }
-                cursor = tag.End; // A closing delimiter without an opener is ordinary text.
-                continue;
-            }
-            if (!RichTagRegistry.TryGet(tag.Name, svgScope, out var definition))
-            {
-                // Unknown tags are structural, inert presentation controls.
-                // Their boundary prevents root-only commands from leaking out.
-                // Inside SVG the entire SVG becomes Unknown rather than placing
-                // an HTML diagnostic element into native SVG geometry.
-                if (svgScope)
-                {
-                    _failure = new ParseFailure($"Unsupported SVG child: {tag.Name}.");
-                    position = cursor;
+                    _failure = new ParseFailure("Invalid leaf in strict content.");
                     return [];
                 }
-                var unknownEnd = tag.SelfClosing ? tag.End :
-                    FindContainerClose(tag.Name, tag.End, end);
-                if (unknownEnd < 0) { cursor = tag.End; continue; }
-                if (!tag.SelfClosing) unknownEnd += tag.Name.Length + 3;
-                if (!Flush(cursor)) { position = cursor; return []; }
-                AddUnknown(result, tag, unknownEnd, "Unsupported control", depth);
-                cursor = unknownEnd;
+                if (!Flush(from)) return [];
+                AddUnknown(result, located, "Leaf requires self-closing syntax", depth,
+                    opaque: located.End > tag.End);
+                cursor = located.End;
                 plainFrom = cursor;
                 continue;
             }
-            // One traversal enforces the registry eligibility policy. A
-            // forbidden opaque child stays literal without exposing its body.
-            if (expected is not null && !definition.AllowAsChild)
+            if (!tag.SelfClosing && definition.Role == RichTagRole.RawEditor &&
+                located.End == tag.End)
             {
-                if (!tag.SelfClosing && !definition.SearchChildren &&
-                    definition.Role is not (RichTagRole.Leaf or RichTagRole.Marker))
-                {
-                    var close = FindOpaqueClosing(tag.Name, tag.End, end);
-                    cursor = close < 0 ? tag.End : close + tag.Name.Length + 3;
-                }
-                else cursor = tag.End;
+                // Kept as a defensive boundary if a future tag role is added.
+                cursor = tag.End;
                 continue;
             }
-            // Commands use the same tokenizer and structural traversal as UI;
-            // they produce host-only spans, not display nodes.
-            if (definition.Role is RichTagRole.Command or RichTagRole.Marker)
-            {
-                if (tag.SelfClosing)
-                {
-                    _failure = new ParseFailure($"{tag.Name} cannot be self-closing.");
-                    position = cursor;
-                    return [];
-                }
-                var after = tag.End;
-                string? body = null;
-                if (definition.Role == RichTagRole.Command)
-                {
-                    var close = FindOpaqueClosing(tag.Name, tag.End, end);
-                    if (close < 0) { cursor = tag.End; continue; }
-                    body = _source[tag.End..close];
-                    after = close + tag.Name.Length + 3;
-                }
-                if (!TryParseAttributes(tag, definition, out _, out var commandError))
-                {
-                    _failure = new ParseFailure(commandError);
-                    position = cursor;
-                    return [];
-                }
-                if (_commands.Count == MaxNodes)
-                {
-                    _failure = new ParseFailure("Command count exceeds limit.", Limit: true);
-                    position = cursor;
-                    return [];
-                }
-                _commands.Add(new RichCommandCandidate(tag.Name, body,
-                    new RichSourceSpan(cursor, after)));
-                cursor = after;
-                continue;
-            }
-
-            var from = cursor;
-            var inlineElement = !svgScope && InlineElements.Contains(tag.Name);
-            if (definition.Role == RichTagRole.Leaf && !tag.SelfClosing)
-            {
-                if (svgScope)
-                {
-                    _failure = new ParseFailure("Invalid SVG leaf.");
-                    position = cursor;
-                    return [];
-                }
-                var leafClose = FindOpaqueClosing(tag.Name, tag.End, end);
-                var leafEnd = leafClose < 0 ? tag.End : leafClose + tag.Name.Length + 3;
-                if (!Flush(from)) { position = cursor; return []; }
-                AddUnknown(result, tag, leafEnd, "Leaf requires self-closing syntax", depth,
-                    opaque: leafClose >= 0);
-                cursor = leafEnd;
-                plainFrom = cursor;
-                continue;
-            }
-            var closer = -1;
-            if (!tag.SelfClosing && definition.Role != RichTagRole.Leaf)
-            {
-                closer = definition.SearchChildren
-                    ? FindContainerClose(tag.Name, tag.End, end)
-                    : FindOpaqueClosing(tag.Name, tag.End, end);
-                if (closer < 0) { cursor = tag.End; continue; }
-            }
-
-            var validAttributes = TryParseAttributes(tag, definition, out var attributes, out var reason);
-            if (validAttributes && (svgScope || tag.Name == "svg") &&
-                (svgScope && !RichSvgValidation.AllowsChild(expected, tag.Name) ||
-                 !RichSvgValidation.Valid(tag.Name, attributes)))
-            {
-                validAttributes = false;
-                reason = $"Unsafe SVG attributes or nesting: {tag.Name}.";
-            }
+            var validAttributes = TryParseAttributes(tag, definition,
+                out var attributes, out var reason);
             if (!validAttributes)
             {
-                if (svgScope)
+                if (parentDefinition?.SupportedChildren is { Count: > 0 } || !definition.AllowAsChild)
                 {
-                    // The outer SVG is replaced by one inert Unknown node.
                     _failure = new ParseFailure(reason);
-                    position = cursor;
                     return [];
                 }
-                if (!Flush(from)) { position = cursor; return []; }
-                var unknownEnd = tag.SelfClosing ? tag.End : closer + tag.Name.Length + 3;
-                AddUnknown(result, tag, unknownEnd, reason, depth,
-                    opaque: !definition.SearchChildren);
-                cursor = unknownEnd;
+                if (!Flush(from)) return [];
+                AddUnknown(result, located, reason, depth,
+                    opaque: definition.SupportedChildren is { Count: 0 });
+                cursor = located.End;
                 plainFrom = cursor;
                 continue;
             }
-            if (svgScope || tag.Name == "svg")
+            // One dispatch point for every eligible registered tag. The
+            // registry, not presentation roles, decides whether work occurs.
+            var commandStart = _commands.Count;
+            DispatchTag(located, definition, attributes,
+                isDocumentRoot: located.Parent is null, depth: depth);
+            if (_failure is not null) return [];
+            if (!definition.AllowAsChild)
             {
-                if (++_svgCount > 250 || depth > 12)
-                {
-                    _failure = new ParseFailure("SVG resource budget exceeded.", Limit: true);
-                    position = cursor;
-                    return [];
-                }
-                _svgChars += attributes.Sum(item => item.Value.Length);
-                if (_svgChars > 24_000)
-                {
-                    _failure = new ParseFailure("SVG content budget exceeded.", Limit: true);
-                    position = cursor;
-                    return [];
-                }
+                cursor = located.End; // Registered host-only tag, never UI
+                continue;
             }
-            if (!inlineElement && !Flush(from)) { position = cursor; return []; }
+            if (!inlineElement && !Flush(from)) return [];
             cursor = tag.End;
             if (definition.Role is RichTagRole.OpaqueLiteral or RichTagRole.RawEditor)
             {
                 if (tag.SelfClosing)
                 {
                     _failure = new ParseFailure($"{tag.Name} requires a closing delimiter.");
-                    position = cursor;
                     return [];
                 }
-                var after = closer + tag.Name.Length + 3;
+                var text = LiteralExcludingCommands(tag.End, located.BodyEnd, commandStart);
                 Add(result, new RichNode(definition.Role == RichTagRole.OpaqueLiteral ? "literal" : "raw",
-                    $"{from}:raw", new RichSourceSpan(from, after),
-                    Text: _source[tag.End..closer], Name: tag.Name, Attributes: attributes));
-                cursor = after;
+                    $"{from}:raw", new RichSourceSpan(from, located.End),
+                    Text: text, Name: tag.Name, Attributes: attributes));
+                cursor = located.End;
             }
             else if (definition.Role == RichTagRole.Leaf || tag.SelfClosing)
             {
-                var element = new RichNode("element", $"{from}:element", new RichSourceSpan(from, cursor),
-                    Name: tag.Name, Attributes: attributes);
+                var element = new RichNode("element", $"{from}:element",
+                    new RichSourceSpan(from, cursor), Name: tag.Name, Attributes: attributes);
                 if (inlineElement) inline.Add(element);
                 else Add(result, element);
             }
-            else if (!definition.SearchChildren)
+            else if (definition.SupportedChildren is { Count: 0 })
             {
-                var after = closer + tag.Name.Length + 3;
                 var literal = new RichNode("literal", $"{tag.End}:literal",
-                    new RichSourceSpan(tag.End, closer), Text: _source[tag.End..closer]);
+                    new RichSourceSpan(tag.End, located.BodyEnd),
+                    Text: _source[tag.End..located.BodyEnd]);
                 var element = new RichNode("element", $"{from}:element",
-                    new RichSourceSpan(from, after), Name: tag.Name,
+                    new RichSourceSpan(from, located.End), Name: tag.Name,
                     Attributes: attributes, Children: [literal]);
                 if (inlineElement) inline.Add(element);
                 else Add(result, element);
-                cursor = after;
+                cursor = located.End;
             }
             else
             {
-                var afterClose = closer + tag.Name.Length + 3;
-                var children = ReadChildren(cursor, afterClose, tag.Name, depth + 1,
-                    out var after, svgScope || tag.Name == "svg", inlineElement);
+                var children = RenderChildren(tag.End, located.BodyEnd,
+                    located.SubTags, depth + 1, definition, inlineElement);
                 if (_failure is { } childFailure)
                 {
-                    if (svgScope || childFailure.Limit)
-                    {
-                        position = cursor;
-                        return [];
-                    }
-                    // The same boundary as the old nested validation catch:
-                    // malformed UI becomes inert, whereas resource limits fail
-                    // the entire document with no released command candidates.
+                    if (parentDefinition?.SupportedChildren is { Count: > 0 } || childFailure.Limit) return [];
                     _failure = null;
-                    if (inlineElement && !Flush(from)) { position = cursor; return []; }
-                    AddUnknown(result, tag, afterClose, childFailure.Reason, depth, opaque: true);
-                    cursor = afterClose;
+                    if (inlineElement && !Flush(from)) return [];
+                    AddUnknown(result, located, childFailure.Reason, depth, opaque: true);
+                    cursor = located.End;
                     plainFrom = cursor;
                     continue;
                 }
                 var element = new RichNode("element", $"{from}:element",
-                    new RichSourceSpan(from, after), Name: tag.Name,
+                    new RichSourceSpan(from, located.End), Name: tag.Name,
                     Attributes: attributes, Children: children);
                 if (inlineElement) inline.Add(element);
                 else Add(result, element);
-                cursor = after;
+                cursor = located.End;
             }
             if (!inlineElement) plainFrom = cursor;
         }
-        if (!Flush(end)) { position = end; return []; }
-        position = end;
+        if (!PlainUntil(end) || !Flush(end)) return [];
         return result;
     }
 
-    private void AddUnknown(List<RichNode> nodes, Tag tag, int end, string reason,
-        int depth, bool opaque = false)
+    // Admission is separate from matching: rejected wrappers still own their
+    // structural descendants and cannot expose nested host commands.
+    private static bool HasRequiredAncestor(LocatedTag? parent,
+        IReadOnlySet<string> required)
     {
-        IReadOnlyList<RichNode>? children = null;
-        if (!tag.SelfClosing && end > tag.End)
+        for (var current = parent; current is not null; current = current.Parent)
+            if (required.Contains(current.Opening.Name))
+                return true;
+        return false;
+    }
+
+    // A single registry-driven dispatcher builds validated, source-addressed
+    // handler content. It runs in rendering source order; handlers cannot execute
+    // host actions and are not serialized to the frontend.
+    private void DispatchTag(LocatedTag located, RichTagDefinition definition,
+        IReadOnlyDictionary<string, string> attributes, bool isDocumentRoot,
+        RichTagContent? parent = null, int depth = 0)
+    {
+        var tag = located.Opening;
+        var content = new RichTagContent(definition, attributes,
+            _source[tag.End..located.BodyEnd],
+            new RichSourceSpan(tag.Start, located.End),
+            new RichSourceSpan(tag.End, located.BodyEnd),
+            parent ?? located.Parent?.Content, isDocumentRoot, tag.SelfClosing, depth);
+        located.Content = content;
+        definition.ProcessContent?.Invoke(this, content);
+    }
+
+    // Handler callbacks collect only candidates. Admission and actual host
+    // execution remain exclusively the Agent Interpreter/Registry's work.
+    public void RejectTag(string reason, bool limit = false) =>
+        _failure = new ParseFailure(reason, Limit: limit);
+
+    public void AddCommandCandidate(string name, string? body, RichSourceSpan span)
+    {
+        if (_commands.Count >= MaxNodes)
         {
-            var bodyEnd = end - tag.Name.Length - 3;
+            _failure = new ParseFailure("Command count exceeds limit.", Limit: true);
+            return;
+        }
+        _commands.Add(new RichCommandCandidate(name, body, span));
+    }
+
+    // Reuse the existing structural finder for handlers that explicitly ask
+    // for registered direct root-only children. No command names are embedded.
+    internal void DispatchDirectHandlers(RichTagContent parent)
+    {
+        // The bounded body scan starts with an empty local tag stack, but its
+        // source is still inside a complete rich wrapper. Preserve that
+        // structural ancestry for comment/CDATA shielding; only the full
+        // document root keeps the legacy Markdown-comment command rule.
+        var direct = FindRootTags(parent.BodySpan.Start, parent.BodySpan.End,
+            located => _catalog.TryGet(located.Opening.Name, out var definition) &&
+                !definition.AllowAsChild && definition.ProcessContent is not null,
+            insideRichAncestor: true);
+        foreach (var child in direct)
+        {
+            if (_failure is not null) return;
+            _catalog.TryGet(child.Opening.Name, out var definition);
+            if (!TryParseAttributes(child.Opening, definition, out var parameters, out var reason))
+            {
+                _failure = new ParseFailure(reason);
+                return;
+            }
+            DispatchTag(child, definition, parameters, isDocumentRoot: false, parent: parent,
+                depth: parent.Depth + 1);
+        }
+    }
+
+    // Project muted/raw text from the same collected source spans. Opaque
+    // children never carry a second command-discovery scanner.
+    private string LiteralExcludingCommands(int start, int end, int commandStart)
+    {
+        if (commandStart == _commands.Count) return _source[start..end];
+        var visible = new StringBuilder();
+        var at = start;
+        for (var i = commandStart; i < _commands.Count; i++)
+        {
+            var span = _commands[i].SourceSpan;
+            visible.Append(_source, at, span.Start - at);
+            at = span.End;
+        }
+        visible.Append(_source, at, end - at);
+        return visible.ToString();
+    }
+
+    private void AddUnknown(List<RichNode> nodes, LocatedTag located,
+        string reason, int depth, bool opaque = false)
+    {
+        var tag = located.Opening;
+        IReadOnlyList<RichNode>? children = null;
+        if (!tag.SelfClosing && located.End > tag.End)
+        {
             if (opaque)
                 children = [new RichNode("literal", $"{tag.End}:literal",
-                    new RichSourceSpan(tag.End, bodyEnd), Text: _source[tag.End..bodyEnd])];
+                    new RichSourceSpan(tag.End, located.BodyEnd),
+                    Text: _source[tag.End..located.BodyEnd])];
             else
-                children = ReadChildren(tag.End, end, tag.Name, depth + 1, out _);
+                children = RenderChildren(tag.End, located.BodyEnd, located.SubTags, depth + 1);
         }
         if (_failure is not null) return;
         Add(nodes, new RichNode("unknown", $"{tag.Start}:unknown",
-            new RichSourceSpan(tag.Start, end), Name: tag.Name,
+            new RichSourceSpan(tag.Start, located.End), Name: tag.Name,
             Attributes: new Dictionary<string, string> { ["reason"] = reason },
             Children: children));
     }
 
-    // Return the first matching close, with balanced nesting for UI containers.
-    // Command bodies and raw elements do not contribute fake delimiters.
-    private int FindContainerClose(string name, int from, int end)
-    {
-        var nesting = 1;
-        for (var at = from; at < end;)
-        {
-            at = _source.IndexOf('<', at);
-            if (at < 0 || at >= end) break;
-            if (!TryTag(at, end, out var tag)) { at++; continue; }
-            if (!tag.Closing && !tag.SelfClosing &&
-                RichTagRegistry.TryGet(tag.Name, out var definition) &&
-                !definition.SearchChildren &&
-                definition.Role is not (RichTagRole.Leaf or RichTagRole.Marker))
-            {
-                var opaqueClose = FindOpaqueClosing(tag.Name, tag.End, end);
-                if (opaqueClose >= 0)
-                {
-                    at = opaqueClose + tag.Name.Length + 3;
-                    continue;
-                }
-            }
-            if (tag.Name == name)
-            {
-                if (tag.Closing && --nesting == 0) return at;
-                if (!tag.Closing && !tag.SelfClosing) nesting++;
-            }
-            at = tag.End;
-        }
-        return -1;
-    }
-
-    private int FindOpaqueClosing(string name, int from, int end)
-    {
-        var close = _source.IndexOf("</" + name + ">", from, StringComparison.Ordinal);
-        return close >= 0 && close < end ? close : -1;
-    }
-
-    private void Add(List<RichNode> nodes, RichNode node)
+        private void Add(List<RichNode> nodes, RichNode node)
     {
         if (++_count > MaxNodes)
         {
@@ -502,23 +648,11 @@ public sealed class RichDocumentParser
         nodes.Add(node);
     }
 
-    private void AppendMarkdown(List<RichNode> nodes, int start, int end, bool svgScope,
-        bool inlineScope, IReadOnlyList<RichNode> inline, bool insideRichContainer)
+    private void AppendMarkdown(List<RichNode> nodes, int start, int end,
+        RichTagDefinition? parentDefinition, bool inlineScope,
+        IReadOnlyList<RichNode> inline, bool insideRichContainer)
     {
         if (end <= start) return;
-        if (svgScope)
-        {
-            var raw = _source[start..end];
-            _svgChars += raw.Length;
-            if (_svgChars > 24_000)
-            {
-                _failure = new ParseFailure("SVG content budget exceeded.", Limit: true);
-                return;
-            }
-            if (!string.IsNullOrWhiteSpace(raw))
-                Add(nodes, new RichNode("text", $"{start}:text", new RichSourceSpan(start, end), Text: raw));
-            return;
-        }
         // Inline rich nodes occupy original source spans while Markdig parses
         // surrounding text as one Markdown context. Their descendants were
         // already counted by the recursive parser; count only new AST nodes.
@@ -563,48 +697,6 @@ public sealed class RichDocumentParser
         return (backslashes & 1) == 1;
     }
 
-    private sealed record Tag(string Name, bool Closing, bool SelfClosing, int Start, int End,
-        string RawAttributes);
-
-    private bool TryTag(int from, int end, out Tag tag)
-    {
-        tag = null!;
-        var i = from + 1;
-        var closing = i < end && _source[i] == '/';
-        if (closing) i++;
-        var startName = i;
-        if (i >= end || !char.IsLetter(_source[i])) return false;
-        while (i < end && (char.IsLetterOrDigit(_source[i]) || _source[i] is '-' or '_')) i++;
-        var name = _source[startName..i];
-        if (i >= end || (_source[i] != '>' && _source[i] != '/' && !char.IsWhiteSpace(_source[i])))
-            return false;
-        var attrStart = i;
-        var quote = '\0';
-        var braces = 0;
-        for (; i < end && i - from < MaxTagLength; i++)
-        {
-            var c = _source[i];
-            if (quote != '\0')
-            {
-                if (c == '\\' && i + 1 < end) { i++; continue; }
-                if (c == quote) quote = '\0';
-                continue;
-            }
-            if (c is '\'' or '"' or '`') { quote = c; continue; }
-            if (c == '{') { braces++; continue; }
-            if (c == '}' && braces > 0) { braces--; continue; }
-            if (c != '>' || braces != 0) continue;
-            var attributes = _source[attrStart..i];
-            var selfClosing = attributes.TrimEnd().EndsWith('/');
-            if (selfClosing) attributes = attributes.TrimEnd()[..^1];
-            if (closing && (selfClosing || !string.IsNullOrWhiteSpace(attributes)))
-                return false; // Malformed closing markup is inert text.
-            tag = new Tag(name, closing, selfClosing, from, i + 1, attributes);
-            return true;
-        }
-        return false; // Incomplete tag syntax remains ordinary text.
-    }
-
     // Unknown *presentation* attributes stay inert data: React components read only
     // their own namespaced values, never spread these directly onto the DOM.
     // Event/HTML/DOM injection properties remain invalid even in that namespace.
@@ -613,7 +705,7 @@ public sealed class RichDocumentParser
         name is "style" or "class" or "className" or "dangerouslySetInnerHTML" or
             "innerHTML" or "ref" or "srcDoc" or "suppressHydrationWarning";
 
-    private static bool TryParseAttributes(Tag tag, RichTagDefinition definition,
+    private static bool TryParseAttributes(RichTagToken tag, RichTagDefinition definition,
         out IReadOnlyDictionary<string, string> attributes, out string reason)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -711,7 +803,7 @@ public sealed class RichDocumentParser
         return true;
     }
 
-    // Find the outer brace with correct quote/escape handling. TryTag already
+    // Find the outer brace with correct quote/escape handling. The syntax reader already
     // tokenizes nested braces; attribute parsing must consume the same span.
     private static int FindExpressionEnd(ReadOnlySpan<char> source)
     {

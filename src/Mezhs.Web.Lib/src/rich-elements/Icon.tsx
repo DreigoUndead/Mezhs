@@ -1,3 +1,4 @@
+import { elementControl } from "./Registration";
 import { Check, CircleCheck, CircleAlert, CircleX, Info, ArrowDown, ArrowRight, GitBranch, GitPullRequest, ScrollText, ChartNoAxesCombined, Network, Database } from "lucide-react";
 import type { RichProps } from "./Element";
 import { read, tone } from "./Style";
@@ -19,3 +20,5 @@ export const iconComponent = (props: RichProps) => {
       {Icon ? <Icon size={size} aria-hidden="true" /> : name}
     </span>;
   };
+
+export const richControl = elementControl("icon", iconComponent);

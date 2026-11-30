@@ -42,7 +42,8 @@ using Mezhs.Agent.Policy;
 using Mezhs.Agent.Services;
 using Mezhs.Api.Contracts;
 using Mezhs.Executor;
-using Mezhs.Common.RichUi;
+using Mezhs.Api.RichUi;
+using Mezhs.Api.Contracts.RichUi;
 using Microsoft.Data.Sqlite;
 
 var core = MezhsConfigLoader.Load(args[1]);
@@ -92,6 +93,8 @@ foreach (var name in new[] { "low", "mid", "high" })
     // tags never pass through the Agent Interpreter or Executor.
     Assert(policy.ModelInstructions.Contains("<SH>shell text</SH>", StringComparison.Ordinal),
         $"Default {name} instructions lost inline matched shell syntax.");
+    Assert(!policy.ModelInstructions.Contains("escape", StringComparison.OrdinalIgnoreCase),
+        $"Default {name} instructions contain unnecessary escape-specific guidance.");
 }
 var exampleExecution = new ExecutionRecord
 {
@@ -245,7 +248,7 @@ try
     var upgradedInstructions = upgraded.Policies["low"].ModelInstructions;
     Assert(upgradedInstructions.Contains("Older personalized text", StringComparison.Ordinal) &&
            upgradedInstructions.Contains("Authoritative runtime protocol", StringComparison.Ordinal) &&
-           upgradedInstructions.Contains("Complete command pairs inside Markdown", StringComparison.Ordinal) &&
+           upgradedInstructions.Contains("to execute shell text, write <SH>shell text</SH> anywhere in the reply", StringComparison.Ordinal) &&
            upgradedInstructions.IndexOf("Authoritative runtime protocol", StringComparison.Ordinal) >
            upgradedInstructions.IndexOf("never execute", StringComparison.OrdinalIgnoreCase),
         "Older local instruction examples suppressed or overrode upgraded command semantics.");
@@ -348,7 +351,7 @@ var deniedAction = done.ValidateAction(new PolicyActionContext(
     new PolicyAction(shellDefinition, "echo hello")));
 Assert(!deniedAction.Allowed, "Unconfigured SH action was not denied by default.");
 
-var parser = new Parser();
+var parser = new CommandBatchAdapter();
 // Instructions are not Agent replies. Their inline syntax examples are never
 // dispatched as host actions, even if they are recognizable in isolation.
 Assert(normal.ModelInstructions.Contains("shell text", StringComparison.Ordinal),
@@ -357,6 +360,30 @@ var inlineReply = parser.Parse("before <SH>echo INLINE</SH> after");
 Assert(inlineReply.Commands.SequenceEqual([new Command("SH", "echo INLINE")]) &&
        inlineReply.VisibleContent == "before  after",
     "Inline SH syntax or exact display subtraction failed.");
+// DONE sequencing belongs to Agent, not the canonical display syntax.
+string AgentTag(string name, bool closing = false) =>
+    $"{(char)60}{(closing ? "/" : "")}{name}{(char)62}";
+var agentShell = AgentTag("SH") + "echo CHECK" + AgentTag("SH", true);
+var agentDone = AgentTag("DONE");
+foreach (var invalidSequence in new[]
+{
+    agentDone + agentShell,
+    agentDone + agentDone,
+    agentShell + agentDone + agentShell,
+})
+{
+    var rejected = false;
+    try { _ = parser.Parse(invalidSequence); }
+    catch (CommandParseException) { rejected = true; }
+    Assert(rejected, "Agent adapter accepted a duplicate or non-final DONE marker.");
+}
+var validSequence = parser.Parse("prefix " + agentShell + agentDone + " suffix");
+Assert(validSequence.Commands.Count == 2 &&
+       validSequence.Commands[0] == new Command("SH", "echo CHECK") &&
+       validSequence.Commands[1] == new Command("DONE", null) &&
+       validSequence.VisibleContent == "prefix  suffix",
+    "Agent adapter reordered commands or lost surrounding prose.");
+
 const string standaloneSource = "before\n<SH>\necho one\necho two\n</SH>\n<DONE>\nafter";
 var standaloneDocument = new RichDocumentParser().Parse(standaloneSource);
 Assert(standaloneDocument.Document.Valid,

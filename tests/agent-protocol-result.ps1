@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Net.Http
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -82,14 +82,15 @@ try {
 
     @'
 using Mezhs.Agent.Commands;
-using Mezhs.Common.RichUi;
+using Mezhs.Api.RichUi;
+using Mezhs.Api.Contracts.RichUi;
 
-var parser = new Parser();
+var parser = new CommandBatchAdapter();
 static void Check(bool ok, string message)
 {
     if (!ok) throw new InvalidOperationException(message);
 }
-static void Reject(Parser parser, string content, string message)
+static void Reject(CommandBatchAdapter parser, string content, string message)
 {
     try { parser.Parse(content); }
     catch (CommandParseException) { return; }
@@ -99,20 +100,20 @@ static void Reject(Parser parser, string content, string message)
 // authority; every executable command must have exactly one canonical tag role.
 foreach (var command in Registry.All)
 {
-    Check(RichTagRegistry.TryGet(command.Name, out var tag) &&
+    Check(Registry.RichTags.TryGet(command.Name, out var tag) &&
           tag.Role == (command.Form == CommandForm.Block
-              ? RichTagRole.Command : RichTagRole.Marker),
+              ? RichTagRole.OpaqueLiteral : RichTagRole.Leaf),
           "Canonical rich tags diverged from Agent command definitions.");
 }
-Check(RichTagRegistry.TryGet("box", out var boxTag) &&
+Check(Registry.RichTags.TryGet("box", out var boxTag) &&
       boxTag.Role == RichTagRole.Container, "Box must be a container node.");
-Check(RichTagRegistry.TryGet("CodeBlock", out var codeTag) &&
+Check(Registry.RichTags.TryGet("CodeBlock", out var codeTag) &&
       codeTag.Role == RichTagRole.RawEditor, "CodeBlock must remain literal raw source.");
-Check(RichTagRegistry.TryGet("WritingBlock", out var writingTag) &&
+Check(Registry.RichTags.TryGet("WritingBlock", out var writingTag) &&
       writingTag.Role == RichTagRole.RawEditor, "WritingBlock must remain literal raw source.");
-Check(RichTagRegistry.TryGet("icon", out var iconTag) &&
+Check(Registry.RichTags.TryGet("icon", out var iconTag) &&
       iconTag.Role == RichTagRole.Leaf, "Icon cannot own command descendants.");
-Check(!RichTagRegistry.TryGet("UNKNOWN", out _), "Unknown tags must not be registered.");
+Check(!Registry.RichTags.TryGet("UNKNOWN", out _), "Unknown tags must not be registered.");
 
 // All supported paired tags use source-position matching, not line boundaries.
 var inline = parser.Parse("prefix <SH>echo INLINE</SH> suffix");
@@ -122,7 +123,7 @@ Check(inline.Commands.SequenceEqual([new Command("SH", "echo INLINE")]) &&
 
 // Rich raw editors also use paired-tag matching independent of line position.
 // Their nested command-looking text must stay opaque.
-var sameLineCode = new RichDocumentParser().Parse(
+var sameLineCode = new RichDocumentParser(Registry.RichTags).Parse(
     "before <CodeBlock language=\"text\">raw <SH>INERT</SH></CodeBlock> after");
 Check(sameLineCode.Document.Valid && sameLineCode.Commands.Count == 0 &&
       sameLineCode.Document.Nodes.Any(n => n.Kind == "raw" && n.Name == "CodeBlock" &&
@@ -134,7 +135,7 @@ Check(rawBeforeShell.Commands.SequenceEqual([new Command("SH", "echo OK")]) &&
       rawBeforeShell.VisibleContent == "before <CodeBlock language=\"text\">raw</CodeBlock>",
       "Inline CodeBlock prevented a following root command.");
 
-var sameLineWriting = new RichDocumentParser().Parse(
+var sameLineWriting = new RichDocumentParser(Registry.RichTags).Parse(
     "before <WritingBlock variant=\"document\">raw <SH>INERT</SH></WritingBlock> after");
 Check(sameLineWriting.Document.Valid && sameLineWriting.Commands.Count == 0 &&
       sameLineWriting.Document.Nodes.Any(n => n.Kind == "raw" && n.Name == "WritingBlock" &&
@@ -145,10 +146,12 @@ var writingBeforeShell = parser.Parse(
 Check(writingBeforeShell.Commands.SequenceEqual([new Command("SH", "echo OK")]) &&
       writingBeforeShell.VisibleContent == "before <WritingBlock variant=\"document\">raw</WritingBlock>",
       "Inline WritingBlock prevented a following root command.");
-var sameLineEscape = new RichDocumentParser().Parse(
+var sameLineEscape = new RichDocumentParser(Registry.RichTags).Parse(
     "before <escape>raw <SH>INERT</SH></escape> after");
-Check(sameLineEscape.Document.Valid && sameLineEscape.Commands.Count == 0,
-      "Inline escape must be opaque to nested Agent commands.");
+Check(sameLineEscape.Document.Valid &&
+      sameLineEscape.Commands.Select(c => c.Body).SequenceEqual(["INERT"]) &&
+      sameLineEscape.Document.Nodes.Any(n => n.Kind == "literal" && n.Name == "escape" && n.Text == "raw "),
+      "Inline escape must recognize its direct shell and preserve other literal text.");
 
 var multiline = parser.Parse("before\n<SH>\r\necho first\r\n</SH>\n<DONE>\nafter");
 Check(multiline.Commands.SequenceEqual([
@@ -183,10 +186,23 @@ var acrossContexts = parser.Parse(
     "`<SH>inline-code</SH>`" +
     "<!-- <SH>comment</SH> -->");
 Check(acrossContexts.Commands.Select(c => c.Body).SequenceEqual([
-      "inline-code", "comment"]) &&
-      acrossContexts.VisibleContent.Contains("<SH>escape</SH>", StringComparison.Ordinal) &&
+      "escape", "inline-code", "comment"]) &&
+      !acrossContexts.VisibleContent.Contains("<SH>escape</SH>", StringComparison.Ordinal) &&
       acrossContexts.VisibleContent.Contains("<SH>raw</SH>", StringComparison.Ordinal),
-      "Registered rich elements must keep nested SH inert while root Markdown commands execute.");
+      "Only escape-level commands may execute inside literal escape; other wrappers stay inert.");
+
+var escapedCommands = parser.Parse(
+    "<SH>FIRST</SH><escape>keep <box><SH>NO</SH></box><ATTACH>file.txt</ATTACH><DONE></escape>");
+Check(escapedCommands.Commands.SequenceEqual([
+    new Command("SH", "FIRST"), new Command("ATTACH", "file.txt"),
+    new Command("DONE", null)]) &&
+    escapedCommands.VisibleContent.Contains("<box><SH>NO</SH></box>", StringComparison.Ordinal) &&
+    !escapedCommands.VisibleContent.Contains("<ATTACH>file.txt</ATTACH>", StringComparison.Ordinal),
+    "Escape must interleave direct commands and leave nested noncommand markup literal.");
+var badEscaped = new RichDocumentParser(Registry.RichTags).Parse(
+    "<SH>FIRST</SH><escape><SH invalid=\"bad\">NO</SH></escape>");
+Check(!badEscaped.Document.Valid && badEscaped.Commands.Count == 0,
+    "Invalid nested escape command must reject the entire batch before effects.");
 
 var original = "<SH> cd /d D:\\Projects\\eflex-framework && git status --short --branch && git branch --show-current && type specifications\\planned\\debug-log-files\\plan.md && if exist AGENTS.md type AGENTS.md </SH>";
 Check(parser.Parse(original).Commands.Single() ==
@@ -211,7 +227,7 @@ var malformedUnknown = parser.Parse("prose </unknown bad> tail");
 Check(malformedUnknown.Commands.Count == 0 &&
       malformedUnknown.VisibleContent == "prose </unknown bad> tail",
       "Malformed unknown closing markup must remain ordinary text.");
-var foreignSvg = new RichDocumentParser().Parse("<path d=\"M0 0\"/>");
+var foreignSvg = new RichDocumentParser(Registry.RichTags).Parse("<path d=\"M0 0\"/>");
 Check(foreignSvg.Document.Valid && foreignSvg.Commands.Count == 0 &&
       foreignSvg.Document.Nodes.Any(n => n.Kind == "unknown" && n.Name == "path"),
       "Registered SVG geometry outside SVG must render an inert diagnostic.");
@@ -255,6 +271,7 @@ Console.WriteLine("PASS: Position-independent matching, unknown containment, and
     }
 
     Assert-RejectedBatch 'invalid-command' '<SH bad="evil">echo NEVER</SH>'
+    Assert-RejectedBatch 'invalid-escape-command' '<escape><SH bad="evil">echo NEVER</SH></escape>'
     Assert-RejectedBatch 'empty-shell' "<SH>`n `n</SH>"
     Assert-RejectedBatch 'disallowed' "<ATTACH>`n$($temp.Replace('\', '/'))/nonexistent.txt`n</ATTACH>"
     Assert-RejectedBatch 'done-order' "<DONE>`n<SH>`necho LATER`n</SH>"
@@ -276,6 +293,31 @@ Console.WriteLine("PASS: Position-independent matching, unknown containment, and
     }
     Assert-InlineExecuted 'prose' 'before ' ' after '
     Assert-InlineExecuted 'markdown-fence' ('```text' + "`n") ("`n" + '```')
+    Assert-InlineExecuted 'escape' '<escape>before ' ' after</escape>'
+    function Assert-InlineInert([string]$label, [string]$prefix, [string]$suffix) {
+        $marker = Join-Path $temp "inert-$label.txt"
+        $evidenceMarker = Join-Path $temp "evidence-$label.txt"
+        $shellText = "echo UNEXPECTED>>`"$marker`""
+        $evidenceText = "echo EVIDENCE>>`"$evidenceMarker`""
+        # The test-evidence policy requires one successful SH before DONE. Run
+        # that command at document root, then prove the nested SH never runs.
+        $task = "<SH>$evidenceText</SH>$prefix<SH>$shellText</SH>$suffix<DONE>"
+        $run = Invoke-RestMethod -Method Post -Uri "$base/v1/executions" -ContentType 'application/json' -Body (ConvertTo-Json @{ policyId = 'test-evidence'; input = $task })
+        $outcome = Wait-Execution $run.executionId 20
+        $history = @(Invoke-RestMethod -Uri "$base/v1/agent-chats/$($outcome.chatId)/executions")
+        $shells = @($history | Where-Object { $_.kind -eq 'Shell' })
+        $evidenceLines = @(if (Test-Path -LiteralPath $evidenceMarker) { Get-Content -LiteralPath $evidenceMarker })
+        if ($outcome.status -ne 'Completed' -or $shells.Count -ne 1 -or
+            $shells[0].status -ne 'Completed' -or $evidenceLines.Count -ne 1 -or
+            $evidenceLines[0] -ne 'EVIDENCE' -or (Test-Path -LiteralPath $marker)) {
+            throw "Nested $label activated an inert command or missed root evidence. Status=$($outcome.status); shells=$($shells.Count); evidence=$($evidenceLines.Count)."
+        }
+        Write-Host "PASS: Nested $label command stays inert; only root evidence SH executes."
+    }
+    Assert-InlineInert 'nested-escape' '<box><escape>before ' ' after</escape></box>'
+    Assert-InlineInert 'opaque-escape' '<CodeBlock><escape>before ' ' after</escape></CodeBlock>'
+    Assert-InlineInert 'unknown-escape' '<Widget><escape>before ' ' after</escape></Widget>'
+    Assert-InlineInert 'nested-escapes' '<escape><escape>before ' ' after</escape></escape>'
 
     $orderedFile = Join-Path $temp 'ordered-batch.txt'
     $orderedTask = "<SH>`necho FIRST>>`"$orderedFile`"`n</SH>`n<SH>`necho SECOND>>`"$orderedFile`"`n</SH>`n<DONE>"
