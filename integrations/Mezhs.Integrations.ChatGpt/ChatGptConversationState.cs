@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -241,30 +240,13 @@ internal static class ChatGptConversationState
     {
         var endpoint = new HttpEndpoint<EmptyHttpRequest, JsonElement>(
             HttpMethod.Get, ChatGptAccountProtocol.ConversationPath(conversationId));
-        var rateLimits = 0;
         var inactiveWait = 0;
         string? lastProgressKey = null;
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            JsonElement conversation;
-            try
-            {
-                conversation = await http.CallAsync(endpoint, request: null,
-                    cancellationToken: cancellationToken);
-                rateLimits = 0;
-            }
-            catch (IntegrationHttpException error) when (error.StatusCode ==
-                HttpStatusCode.TooManyRequests)
-            {
-                var fallback = Math.Min(30000, IntervalMs * (1 << Math.Min(rateLimits, 4)));
-                var delay = Math.Max(IntervalMs, error.RetryAfterMs ?? fallback);
-                rateLimits++;
-                progress?.Invoke(new("rate-limited", "ChatGPT rate limited state checks; " +
-                    "retrying in " + Math.Ceiling(delay / 1000d) + "s."));
-                await Task.Delay(delay, cancellationToken);
-                continue;
-            }
+            var conversation = await http.CallAsync(endpoint, request: null,
+                cancellationToken: cancellationToken);
             var turn = Inspect(conversation, requestMessageId);
             if (turn.Reply is not null)
             {

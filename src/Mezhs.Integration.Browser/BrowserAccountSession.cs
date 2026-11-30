@@ -43,18 +43,23 @@ public sealed class BrowserAccountSession : IAsyncDisposable
         CancellationToken cancellationToken = default,
         Action<string>? reportStage = null,
         string? chatId = null) =>
-        UseCoreAsync(action, authorize: true, interactive: true, ephemeral: false,
+        UseCoreAsync((transport, _, token) => action(transport, token), authorize: true, interactive: true, ephemeral: false,
             chatId, cancellationToken, reportStage);
 
     public Task<TResult> UseGuestAsync<TResult>(
         Func<IChatBrowserTransport, CancellationToken, Task<TResult>> action,
         string chatId,
         CancellationToken cancellationToken = default) =>
-        UseCoreAsync(action, authorize: false, interactive: false, ephemeral: true,
+        UseCoreAsync((transport, _, token) => action(transport, token), authorize: false, interactive: false, ephemeral: true,
             chatId, cancellationToken);
 
-    public async Task<TResult> UseAuthorizedAsync<TResult>(
+    public Task<TResult> UseAuthorizedAsync<TResult>(
         Func<IChatBrowserTransport, CancellationToken, Task<TResult>> action,
+        CancellationToken cancellationToken = default) =>
+        UseAuthorizedAsync((transport, _, token) => action(transport, token), cancellationToken);
+
+    public async Task<TResult> UseAuthorizedAsync<TResult>(
+        Func<IChatBrowserTransport, string?, CancellationToken, Task<TResult>> action,
         CancellationToken cancellationToken = default)
     {
         try
@@ -70,13 +75,13 @@ public sealed class BrowserAccountSession : IAsyncDisposable
 
     public async Task LoginAsync(CancellationToken cancellationToken = default) =>
         await UseCoreAsync(
-            static (_, _) => Task.FromResult(0),
+            static (_, _, _) => Task.FromResult(0),
             authorize: true, interactive: true, ephemeral: false,
             chatId: null, cancellationToken);
 
     public async Task OpenBrowserAsync(CancellationToken cancellationToken = default) =>
         await UseCoreAsync(
-            static async (transport, token) =>
+            static async (transport, _, token) =>
             {
                 await transport.ShowAsync(token);
                 return 0;
@@ -139,7 +144,7 @@ public sealed class BrowserAccountSession : IAsyncDisposable
     }
 
     private async Task<TResult> UseCoreAsync<TResult>(
-        Func<IChatBrowserTransport, CancellationToken, Task<TResult>> action,
+        Func<IChatBrowserTransport, string?, CancellationToken, Task<TResult>> action,
         bool authorize,
         bool interactive,
         bool ephemeral,
@@ -174,12 +179,13 @@ public sealed class BrowserAccountSession : IAsyncDisposable
         try
         {
             // Do not hold the shared transport lock while the user signs in.
-            if (authorize)
-                await EnsureAuthorizedForUseAsync(transport, interactive, cancellationToken, reportStage);
+            var accountMarker = authorize
+                ? await EnsureAuthorizedForUseAsync(transport, interactive, cancellationToken, reportStage)
+                : null;
             cancellationToken.ThrowIfCancellationRequested();
             var contextTransport = chatId is null ? transport : transport.ForContext(chatId, ephemeral);
             reportStage?.Invoke("Browser session ready; preparing request.");
-            var result = await action(contextTransport, cancellationToken);
+            var result = await action(contextTransport, accountMarker, cancellationToken);
             succeeded = true;
             return result;
         }
@@ -222,7 +228,7 @@ public sealed class BrowserAccountSession : IAsyncDisposable
         }
     }
 
-    private async Task EnsureAuthorizedForUseAsync(
+    private async Task<string?> EnsureAuthorizedForUseAsync(
         IChatBrowserTransport transport, bool interactive, CancellationToken cancellationToken,
         Action<string>? reportStage)
     {
@@ -237,7 +243,7 @@ public sealed class BrowserAccountSession : IAsyncDisposable
         try
         {
             reportStage?.Invoke("Checking browser account authorization.");
-            await transport.EnsureAuthorizedAsync(interactive && first, cancellationToken);
+            return await transport.EnsureAuthorizedAsync(interactive && first, cancellationToken);
         }
         finally { _loginGate.Release(); }
     }

@@ -187,7 +187,8 @@ test("closing the login window ends the current attempt instead of reopening it"
     {
       managementAuthorizationDismissed: false,
       management: { window: { show() { shown++; }, focus() {} } },
-      browserModule: { name: "Fake", isAuthorized: async () => authorized },
+      browserModule: { name: "Fake", isAuthorized: async () => authorized,
+        authorizedAccountMarker: () => "opaque-marker" },
       authenticatedSession: {
         flushStorageData: async () => {},
         cookies: { flushStore: async () => {} }
@@ -196,6 +197,7 @@ test("closing the login window ends the current attempt instead of reopening it"
   );
   const started = await auth.authorizeRequest(true, true);
   assert.equal(started.authorized, false);
+  assert.equal(started.accountMarker, undefined);
   assert.equal(started.dismissed, false);
   assert.equal(shown, 1);
 
@@ -209,7 +211,9 @@ test("closing the login window ends the current attempt instead of reopening it"
   assert.equal(retried.dismissed, false);
   assert.equal(shown, 2);
   authorized = true;
-  assert.equal((await auth.authorizeRequest(true, false)).authorized, true);
+  const success = await auth.authorizeRequest(true, false);
+  assert.equal(success.authorized, true);
+  assert.equal(success.accountMarker, "opaque-marker");
 });
 
 test("stop preserves the active chat context until its scoped attempt completes", async () => {

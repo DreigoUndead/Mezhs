@@ -1,4 +1,5 @@
-const { ORIGIN, API, accessToken, requireToken, apiFetch, webApiHeaders, nativeAccountTurnHeaders } = require('./account-transport.js');
+const { ORIGIN, API, accessToken, requireToken, apiFetch, webApiHeaders, nativeAccountTurnHeaders,
+  authorizedAccountMarker, forgetRejectedSession } = require('./account-transport.js');
 const { sendPrompt, stopGeneration } = require('./guest.js');
 
 module.exports = {
@@ -21,18 +22,20 @@ module.exports = {
     },
     async sameOriginDownload(session, url, signal) {
       const token = await requireToken(session);
-      return session.fetch(url, {
+      const response = await session.fetch(url, {
         method: "GET", credentials: "include", redirect: "error",
         headers: { Authorization: "Bearer " + token },
         signal
       });
+      if (response.status === 401) forgetRejectedSession(session, token);
+      return response;
     }
   },
   http: {
     origin: ORIGIN,
     pathPrefix: "/backend-api/",
-    async fetch({ session, endpoint, options }) {
-      return apiFetch(session, await requireToken(session), endpoint, options);
+    async fetch({ session, endpoint, options, args }) {
+      return apiFetch(session, await requireToken(session, args?.accountMarker), endpoint, options);
     },
     nativeHooks: {
       chatgptTurn: nativeAccountTurnHeaders,
@@ -47,21 +50,11 @@ module.exports = {
   },
 
   async isAuthorized(window) {
-    const session = window.webContents.session;
-    const token = await accessToken(session).catch(() => null);
-    if (!token) return false;
-    try {
-      const response = await apiFetch(session, token, API.models);
-      // Authorization only needs a successful status; the model catalog is
-      // fetched and parsed separately through the bounded typed HTTP reader.
-      // Cancel the unused body instead of holding its connection open.
-      try { await response.body?.cancel?.(); }
-      catch { /* Do not turn a successful authorization probe into failure. */ }
-      return true;
-    } catch (error) {
-      if (error?.status === 401) return false;
-      throw error;
-    }
+    return Boolean(await accessToken(window.webContents.session));
+  },
+
+  authorizedAccountMarker(window) {
+    return authorizedAccountMarker(window.webContents.session);
   },
 
   operations: {

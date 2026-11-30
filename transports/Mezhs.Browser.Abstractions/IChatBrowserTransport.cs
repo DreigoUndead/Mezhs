@@ -52,7 +52,9 @@ public interface IChatBrowserTransport : IAsyncDisposable
 
     Task ReleaseContextAsync(string chatId, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-    Task EnsureAuthorizedAsync(bool interactive, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    // Returns an opaque account marker when the provider can identify the authorized account.
+    Task<string?> EnsureAuthorizedAsync(bool interactive, CancellationToken cancellationToken = default) =>
+        Task.FromResult<string?>(null);
 }
 
 public sealed record BrowserTransportOptions(

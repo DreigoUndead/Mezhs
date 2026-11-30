@@ -118,12 +118,38 @@ static async Task TestModelDeduplicationAsync(string root)
         ]
     };
     await using var integration = new ChatGptAccountIntegration(Connection(), host);
-    var models = await integration.GetModelsAsync();
+    var releaseCatalog = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    host.CatalogDelay = releaseCatalog.Task;
+    using var firstCancellation = new CancellationTokenSource();
+    var first = integration.GetModelsAsync(firstCancellation.Token);
+    var second = integration.GetModelsAsync();
+    Assert(host.Invocations.Count == 1 && !first.IsCompleted && !second.IsCompleted,
+        "concurrent catalog loads must share an in-flight request");
+    firstCancellation.Cancel();
+    try { await first.WaitAsync(TimeSpan.FromSeconds(5)); throw new InvalidOperationException("First caller ignored cancellation."); }
+    catch (OperationCanceledException) { }
+    Assert(!second.IsCompleted, "Second caller was cancelled by first.");
+    releaseCatalog.SetResult();
+    var models = await second.WaitAsync(TimeSpan.FromSeconds(5));
 
+    await integration.GetModelsAsync();
+    Assert(host.Invocations.Count == 1, "reopening the model picker must reuse the catalog");
     Assert(models.Count == 4, $"expected one Default plus deduplicated native models, got {models.Count} models");
     Assert(models[0].Id == "default" && models[0].Name == "Default", "direct model discovery must expose exactly one Default.");
     Assert(models[1].Id == "gpt-sol-primary", "provider order was not retained for duplicate model names");
     Assert(models[3].Id == "gpt-thinking", "unique model was removed during deduplication");
+
+    host.AccountMarker = "other-account";
+    host.ModelResults = [new IntegrationModel("other", "Other Account")];
+    var switched = await integration.GetModelsAsync();
+    Assert(switched[1].Id == "other" && host.Invocations.Count == 2,
+        "an account switch must fetch a fresh catalog");
+
+    host.ModelResults = [new IntegrationModel("refreshed", "Refreshed")];
+    await integration.ProbeTypedHttpAsync();
+    var refreshed = await integration.GetModelsAsync();
+    Assert(refreshed[1].Id == "refreshed" && host.Invocations.Count == 3,
+        "an explicit refresh must replace the cached catalog");
 }
 
 static async Task TestProjectDiscoveryAsync(string root)
@@ -561,6 +587,8 @@ sealed class FakeHost(string root, bool authorized) : IBrowserIntegrationHost
     public List<(string Operation, string Arguments)> Invocations { get; } = [];
     public List<string> TurnPayloads { get; } = [];
     public IReadOnlyList<IntegrationModel> ModelResults { get; set; } = [];
+    public string? AccountMarker { get; set; } = "initial-account";
+    public Task? CatalogDelay { get; set; }
     public int PromptCount { get; set; }
     public int ActiveTransports { get; set; }
     public int ShowCount { get; set; }
@@ -609,7 +637,7 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         return Task.CompletedTask;
     }
 
-    public async Task EnsureAuthorizedAsync(bool interactive, CancellationToken cancellationToken = default)
+    public async Task<string?> EnsureAuthorizedAsync(bool interactive, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!host.Authorized)
@@ -625,6 +653,7 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
             }
             host.Authorized = true;
         }
+        return host.AccountMarker;
     }
 
     public Task<TResult> InvokeAsync<TResult>(
@@ -652,8 +681,15 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         {
             var catalog = new { models = host.ModelResults.Select(model =>
                 new { slug = model.Id, title = model.Name }).ToArray() };
-            return Result<TResult>(new HttpTransportResponse(200,
-                JsonSerializer.Serialize(catalog, JsonOptions), "application/json"));
+            var response = new HttpTransportResponse(200,
+                JsonSerializer.Serialize(catalog, JsonOptions), "application/json");
+            return host.CatalogDelay is { } delay ? WaitForCatalogAsync(delay) : Result<TResult>(response);
+
+            async Task<TResult> WaitForCatalogAsync(Task pending)
+            {
+                await pending.WaitAsync(cancellationToken);
+                return await Result<TResult>(response);
+            }
         }
         if (request.Path.StartsWith("/backend-api/settings/user_last_used_model_config", StringComparison.Ordinal))
             return Result<TResult>(new HttpTransportResponse(200, "", "application/json"));

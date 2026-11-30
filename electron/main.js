@@ -298,7 +298,7 @@ async function initialize({ profileDirectory, showBrowser, modulePath, requireAu
     const window = await createWindow(authenticatedSession, keepVisible, true);
     management = { window, session: authenticatedSession, busy: 0, closed: false };
     if (requireAuthorization) {
-      while (!(await checkAuthorization(keepVisible))) {
+      while (!(await checkAuthorization(keepVisible)).authorized) {
         if (!keepVisible) {
           const error = new Error(`${browserModule.name} authorization is required.`);
           error.code = "authorization_required";
@@ -322,15 +322,18 @@ async function checkAuthorization(interactive) {
     management.window.show();
     management.window.focus();
   }
-  return authorized;
+  return {
+    authorized,
+    accountMarker: authorized ? browserModule.authorizedAccountMarker?.(management.window) : undefined
+  };
 }
 
 async function authorizeRequest(interactive, first) {
   if (interactive && first) managementAuthorizationDismissed = false;
   if (interactive && managementAuthorizationDismissed)
     return { authorized: false, dismissed: true };
-  const authorized = await checkAuthorization(interactive);
-  return { authorized, dismissed: interactive && managementAuthorizationDismissed };
+  const authorization = await checkAuthorization(interactive);
+  return { ...authorization, dismissed: interactive && managementAuthorizationDismissed };
 }
 
 function invokeProvider(context, { operation, arguments: args }, reportProgress, signal, reportEvent) {

@@ -29,12 +29,15 @@ const turnArgs = {
 
 test("one native-prepared ChatGPT POST emits ordered stream events while active", async () => {
   let count = 0;
+  let sessionReads = 0;
   const events = [];
   let posted;
   const actor = session(async (url, options = {}) => {
     const endpoint = new URL(String(url)).pathname;
-    if (endpoint === "/api/auth/session")
+    if (endpoint === "/api/auth/session") {
+      sessionReads++;
       return json({ accessToken: "private-token" });
+    }
     if (endpoint === "/backend-api/f/conversation/prepare")
       return json({ conduit_token: "prepared-token" });
     if (endpoint === "/backend-api/f/conversation") {
@@ -64,6 +67,7 @@ test("one native-prepared ChatGPT POST emits ordered stream events while active"
   assert.equal(result.statusCode, 200);
   assert.equal(result.body, "");
   assert.equal(count, 1, "an uncertain POST must never be replayed");
+  assert.equal(sessionReads, 1, "native preparation and submission share the session lookup");
   assert.equal(posted.headers.Authorization, "Bearer private-token");
   assert.equal(posted.headers["x-conduit-token"], "prepared-token");
   assert.equal(posted.headers["openai-sentinel-chat-requirements-token"],
@@ -71,6 +75,18 @@ test("one native-prepared ChatGPT POST emits ordered stream events while active"
   assert.equal(posted.body, turnArgs.body);
   assert.deepEqual(events.map(value => value.conversation_id || value.marker),
     ["conv-native", "cot_token"]);
+});
+
+test("a failed session lookup stops the turn before submission", async () => {
+  const requests = [];
+  const actor = session(async url => {
+    requests.push(new URL(String(url)).pathname);
+    return new Response(null, { status: 503 });
+  });
+  await assert.rejects(executeBrowserHttp({ window: nativeWindow,
+    session: actor, args: turnArgs, reportEvent: () => {} }, chatgpt.http),
+    { code: "request_not_submitted" });
+  assert.deepEqual(requests, ["/api/auth/session"]);
 });
 
 test("native preparation failure is classified before conversation submission", async () => {

@@ -172,7 +172,7 @@ async function executeBrowserHttp({ window, session, args, signal, reportProgres
   let response;
   try {
     response = await policy.fetch({
-      session, endpoint: request.endpoint, options: {
+      session, endpoint: request.endpoint, args: args.nativeArgs, options: {
         method: request.method, headers,
         ...(request.body == null ? {} : { body: request.body }),
         signal

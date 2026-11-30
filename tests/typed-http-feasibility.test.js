@@ -95,6 +95,99 @@ test("typed HTTP rejects unsupported methods, origin escapes and invalid request
   assert.equal(contacted, false);
 });
 
+test("opaque account markers survive token renewal and guard model reads after switching accounts", async () => {
+  let account = "first";
+  let authReads = 0;
+  let modelReads = 0;
+  let changed;
+  const authenticated = session(async (url, options) => {
+    const endpoint = new URL(url).pathname;
+    if (endpoint === "/api/auth/session") {
+      authReads++;
+      return json({ account: { id: account }, accessToken: String(authReads) });
+    }
+    if (endpoint === "/backend-api/models") {
+      assert.equal(options.headers["ChatGPT-Account-Id"], account);
+      return json({ models: [{ slug: account, title: String(++modelReads) }] });
+    }
+    return json({}, 401);
+  });
+  authenticated.cookies.on = (_event, listener) => { changed = listener; };
+  const window = { webContents: { session: authenticated } };
+  const models = accountMarker => typedHttp({
+    session: authenticated, args: { method: "GET", path: modelsPath, nativeArgs: { accountMarker } }
+  });
+  assert.equal(await chatgpt.isAuthorized(window), true);
+  const marker = chatgpt.authorizedAccountMarker(window);
+  assert.match(marker, /^[0-9a-f-]{36}$/);
+  assert.equal((await models(marker)).statusCode, 200);
+  assert.equal(authReads, 1);
+
+  const rejected = await typedHttp({
+    session: authenticated, args: { method: "GET", path: "/backend-api/conversation/example" }
+  });
+  assert.equal(rejected.statusCode, 401);
+  assert.equal(authReads, 1, "the failing operation must not refresh and retry");
+  assert.equal(await chatgpt.isAuthorized(window), true);
+  assert.equal(chatgpt.authorizedAccountMarker(window), marker);
+  assert.equal(authReads, 2);
+
+  account = "second";
+  changed(null, { domain: ".chatgpt.com", name: "__Secure-next-auth.session-token" });
+  assert.equal((await models(marker)).statusCode, 401);
+  assert.equal(modelReads, 1, "a stale marker must not dispatch a catalog request");
+  const nextMarker = chatgpt.authorizedAccountMarker(window);
+  assert.notEqual(nextMarker, marker);
+  assert.deepEqual(JSON.parse((await models(nextMarker)).body).models,
+    [{ slug: "second", title: "2" }]);
+  assert.equal(authReads, 3);
+});
+
+test("session reuse honors a provider-supplied expiry", async t => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  let authReads = 0;
+  const authenticated = session(async () => json({
+    accessToken: String(++authReads), expires: new Date(now + 120_000).toISOString()
+  }));
+  const window = { webContents: { session: authenticated } };
+  assert.equal(await chatgpt.isAuthorized(window), true);
+  now += 60_000;
+  assert.equal(await chatgpt.isAuthorized(window), true);
+  assert.equal(authReads, 1);
+  now += 60_000;
+  assert.equal(await chatgpt.isAuthorized(window), true);
+  assert.equal(authReads, 2);
+});
+
+test("an auth cookie renewed by the session lookup does not reopen login", async () => {
+  const cookie = { domain: ".chatgpt.com", name: "__Secure-next-auth.session-token" };
+  let changed;
+  let authReads = 0;
+  const authenticated = session(async () => {
+    authReads++;
+    changed(null, cookie, "overwrite", true);
+    changed(null, cookie, "explicit", false);
+    return json({ accessToken: "current-session" });
+  });
+  authenticated.cookies.on = (_event, listener) => { changed = listener; };
+  const window = { webContents: { session: authenticated } };
+  assert.equal(await chatgpt.isAuthorized(window), true);
+  assert.equal(await chatgpt.isAuthorized(window), true);
+  assert.equal(authReads, 1);
+});
+
+test("explicit logout discards credentials from an in-flight session lookup", async () => {
+  const cookie = { domain: ".chatgpt.com", name: "__Secure-next-auth.session-token" };
+  let changed;
+  const authenticated = session(async () => {
+    changed(null, cookie, "explicit", true);
+    return json({ accessToken: "stale-session" });
+  });
+  authenticated.cookies.on = (_event, listener) => { changed = listener; };
+  assert.equal(await chatgpt.isAuthorized({ webContents: { session: authenticated } }), false);
+});
+
 test("typed feasibility endpoint propagates HTTP authorization errors without replay", async () => {
   let count = 0;
   const authenticated = session(async url => {

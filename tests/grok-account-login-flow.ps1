@@ -207,7 +207,7 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         return Task.CompletedTask;
     }
 
-    public Task EnsureAuthorizedAsync(bool interactive, CancellationToken cancellationToken = default)
+    public Task<string?> EnsureAuthorizedAsync(bool interactive, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!host.Authorized)
@@ -216,7 +216,7 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
                 throw new BrowserAuthorizationRequiredException("Authorization required.");
             host.Authorized = true;
         }
-        return Task.CompletedTask;
+        return Task.FromResult<string?>(null);
     }
 
     public Task<TResult> InvokeAsync<TResult>(

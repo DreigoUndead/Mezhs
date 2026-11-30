@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const { nativeChatRequirementsHeaders: getNativeHeaders } = require(
+const { accessToken, nativeChatRequirementsHeaders: getNativeHeaders } = require(
   path.resolve(__dirname, "../integrations/Mezhs.Integrations.ChatGpt/browser/modules/account-transport.js")
 );
 
@@ -243,6 +243,19 @@ test("native requirements preparation propagates HTTP failures without replay", 
     /requirements prepare failed with HTTP 403/
   );
   assert.equal(calls.length, 1);
+});
+
+test("native preparation clears a rejected token for the next operation", async () => {
+  const { window, calls } = testBrowser({ requirements: {}, status: 401 });
+  let sessionReads = 0;
+  const session = { fetch: async () => Response.json({ accessToken: String(++sessionReads) }) };
+  const token = await accessToken(session);
+
+  await assert.rejects(getNativeHeaders(window, session, token),
+    { status: 401, code: "authorization_required" });
+  assert.equal(calls.length, 1);
+  assert.equal(sessionReads, 1);
+  assert.equal(await accessToken(session), "2");
 });
 
 test("native requirements fail closed for missing final requirements headers", async () => {

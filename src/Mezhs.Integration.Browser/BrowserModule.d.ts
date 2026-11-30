@@ -45,6 +45,7 @@ interface BrowserModule {
   readonly pageOperations?: Record<string, BrowserPageOperation>;
 
   isAuthorized?(window: BrowserWindow): Promise<boolean>;
+  authorizedAccountMarker?(window: BrowserWindow): string | undefined;
   afterInitialize?(context: InitializationContext): Promise<void>;
 }
 

@@ -288,7 +288,7 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
         response.EnsureSuccessStatusCode();
     }
 
-    public async Task EnsureAuthorizedAsync(bool interactive, CancellationToken cancellationToken = default)
+    public async Task<string?> EnsureAuthorizedAsync(bool interactive, CancellationToken cancellationToken = default)
     {
         EnsureRunning();
         var first = true;
@@ -300,7 +300,7 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
             if (!response.IsSuccessStatusCode)
                 throw new InvalidOperationException(await response.Content.ReadAsStringAsync(cancellationToken));
             var state = await response.Content.ReadFromJsonAsync<AuthorizationState>(JsonOptions, cancellationToken);
-            if (state?.Authorized == true) return;
+            if (state?.Authorized == true) return state.AccountMarker;
             if (state?.Dismissed == true)
                 throw new BrowserAuthorizationRequiredException("Browser login was closed before authorization completed.");
             if (!interactive)
@@ -309,7 +309,7 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
         }
     }
 
-    private sealed record AuthorizationState(bool Authorized, bool Dismissed = false);
+    private sealed record AuthorizationState(bool Authorized, bool Dismissed = false, string? AccountMarker = null);
 
     private sealed class ContextView(ElectronBrowserTransport owner, string chatId, bool ephemeral)
         : IChatBrowserTransport

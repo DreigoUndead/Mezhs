@@ -47,22 +47,19 @@ test("browser authorization allows bounded upstream probes and exposes safe sess
     "progress stages must not expose provider secrets");
 });
 
-test("authorization rejects stale backend tokens rather than trusting session cookie", async () => {
-  let backendStatus = 401;
+test("authorization reuses a successful session lookup without fetching models", async () => {
+  let requests = 0;
   const session = mockSession(async url => {
-    const pathname = new URL(String(url)).pathname;
-    if (pathname === "/api/auth/session")
-      return jsonResponse({ accessToken: "stale-token" });
-    if (pathname === "/backend-api/models")
-      return jsonResponse({}, backendStatus);
-    throw new Error("Unexpected URL");
+    requests++;
+    assert.equal(new URL(String(url)).pathname, "/api/auth/session");
+    return jsonResponse({ accessToken: "valid-token" });
   });
-  assert.equal(await chatgpt.isAuthorized({ webContents: { session } }), false);
-  backendStatus = 200;
   assert.equal(await chatgpt.isAuthorized({ webContents: { session } }), true);
+  assert.equal(await chatgpt.isAuthorized({ webContents: { session } }), true);
+  assert.equal(requests, 1);
 });
 
-test("authorization probes release ignored success and failed auth response bodies", async () => {
+test("authorization releases a failed session response body", async () => {
   let cancellations = 0;
   const unreadBody = () => new ReadableStream({
     start(controller) { controller.enqueue(new TextEncoder().encode("{}")); },
@@ -74,17 +71,6 @@ test("authorization probes release ignored success and failed auth response bodi
   });
   assert.equal(await chatgpt.isAuthorized({ webContents: { session: rejected } }), false);
   assert.equal(cancellations, 1, "failed auth response must release its unread body");
-
-  const authorized = mockSession(async url => {
-    const endpoint = new URL(String(url)).pathname;
-    if (endpoint === "/api/auth/session")
-      return jsonResponse({ accessToken: "valid-token" });
-    if (endpoint === "/backend-api/models")
-      return new Response(unreadBody(), { status: 200 });
-    throw new Error("Unexpected URL");
-  });
-  assert.equal(await chatgpt.isAuthorized({ webContents: { session: authorized } }), true);
-  assert.equal(cancellations, 2, "successful model probe must release its unread body");
 });
 
 test("ChatGPT account JavaScript contains only native hook and browser session policy", () => {
