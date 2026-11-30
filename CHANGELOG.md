@@ -2,6 +2,29 @@
 
 This changelog records project releases. One approved implementation merge creates one release version. Earlier work is recorded in Git history.
 
+## [0.11.1] - 2026-11-30
+
+### Added
+- Consolidate rich UI parsing into one registry-driven document pipeline with registered tag handlers, bounded structural matching and versioned typed API contracts.
+- Discover trusted TSX rich controls at build time without manual per-control frontend import maps.
+
+### Changed
+- Allow SH, ATTACH and DONE commands at document root or directly inside a document-root escape, while preserving whole-batch Agent policy and Interpreter authorization.
+- Keep commands inside nested, unknown, malformed and opaque UI wrappers inert; render escaped text without exposing executable command spans.
+- Treat server-side SVG as an opaque control and validate bounded SVG markup in the trusted frontend decoder.
+- Archive the approved task plan and architecture under specifications/implemented.
+
+### Verification and approval
+- Owner explicitly approved merging PR #74 into main on 2026-11-30 (MEZS execution exec_e25bfed853ec491aa0f23b053aaf4685).
+- Independent Step 4 Code Review PASS and Step 5 Testing PASS on the approved implementation, including isolated Agent protocol and Chromium checks.
+- PR #74 hosted CI passed at task head 2a5aa20f; local final reconciliation passed Release solution build, Rich UI parser 163/163 and serial rich UI Node/Chromium batch 74/74.
+- PR #74 merged into main as 9137e126; this version/changelog finalization is metadata-only.
+
+### Known limitations
+- A parallel rich UI browser batch intermittently failed group-deletion focus restoration (73/74), whereas isolated runs and the serial batch passed. The affected group-delete implementation and test are unchanged from prior main; exact cause is not established.
+- Existing npm advisories and an unrelated WhatsApp CS0114 warning remain. Chromium acceptance used isolated profiles, not the owner active profile.
+- Verification on the final release metadata commit is limited to release checks and subsequent hosted CI; earlier application test PASS results must not be misrepresented as final-SHA checks.
+
 ## [0.11.0] - 2026-11-30
 
 ### Added
