@@ -696,3 +696,12 @@ The earlier owner-acceptance blocker (missing generalized registered handler dis
 **Verified on merged working tree:** Codegraph generation and JSON validation PASS (327 files / 893 edges before the final regeneration); git diff --cached --check PASS. C# RichUi parser 163/163 PASS; Node rich UI rendering/registry PASS; Release solution and both frontend builds PASS (one existing WhatsApp CS0114 warning); Agent architecture PASS; policy decoder PASS; shared Agent Web UI 19/19 PASS; ChatStore test PASS after fixture correction; isolated Agent/Executor protocol 16 PASS; isolated Chromium chat/status tests 3/3 PASS. npm audit advisories (3 and 5) and esbuild install-script warning remain unaddressed.
 
 **Boundary:** This integration is only into the task branch. It is not owner approval to merge into main, archive the plan, increment VERSION, change CHANGELOG, tag or deploy a release.
+
+### 2026-11-30 - Owner-approved release finalization
+
+**Authority:** Owner explicitly requested merge into main in MEZS execution exec_e25bfed853ec491aa0f23b053aaf4685. This authorizes PR #74 merge and Deploy finalization.
+**Candidate:** 48c7a8cb660f88c06f932f8d4bb28f71643866a6, including origin/main at f8bf7b16041491ef2857f717af2185665365811e.
+**Archival:** Plan and architecture move together from planned to implemented on the task branch without application changes.
+**Release proposal:** PATCH 0.11.1 from main VERSION 0.11.0; release metadata and tag belong on main after merge.
+**Verification:** Independent Step 4 and Step 5 PASS recorded above; latest reconciliation passed Release build and tests. Chromium group-deletion focus regression passed 3/3 isolated local repetitions (12345). Hosted CI had an initial group-deletion focus failure; a rerun was requested, with outcome not yet established at archival time.
+**Limits:** Existing npm advisories and unrelated WhatsApp warning remain. Do not treat incomplete live profile probe or pending CI as PASS.
