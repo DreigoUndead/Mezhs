@@ -1,40 +1,42 @@
 # Testing
 
-The Tester independently verifies actual application behavior
-when the task plan requires this role.
+Verify actual application behavior when a separate Testing step adds
+value. Use the planned agent boundary.
 
 ## Verification
 
-- Perform live tests of the changed behavior and relevant
-  regression and risk areas.
-- Execute additional verification required by the task plan.
-- Test in the intended environment using real application
-  components and integrations where applicable.
-- Record the tested revision, scenarios, actual results,
-  failures and untested areas.
-- Do not report PASS when required verification was not performed.
-
-If live verification cannot be performed, report BLOCKED
-unless the owner explicitly accepts the limitation.
+- Perform relevant live tests of changed behavior and regression risks.
+- Execute verification selected in the task plan.
+- Test in the intended environment using real application components
+  and integrations where applicable.
+- Record tested revision, scenarios, actual results, failures and
+  untested areas.
+- Do not report PASS for unperformed required verification. Report
+  BLOCKED if verification is unavailable unless the owner accepts
+  the limitation.
 
 ## Corrections
 
-When testing reveals a defect, investigate its cause and
-correct it on the task branch.
-
-Run relevant checks after corrections. Record consequential
-changes in the task plan and commit and push them.
+Investigate the cause of defects and correct them on the task branch.
+Follow [Workflow](workflow.md) for consequential design deviations
+and escalation. Run relevant checks after corrections; record
+consequential changes and commit and push them.
 
 ## Outcome
 
-- **FAIL:** Material corrections require a fresh independent
-  Tester to verify the corrected revision. Repeat until PASS.
-- **PASS:** All required verification passed on the relevant
-  revision, with no unresolved blocking failures. Nonmaterial
-  corrections were verified. Continue to Deploy or the next
-  required role defined by the plan.
-- **BLOCKED:** Report unavailable verification, unresolved
-  obstacles or required owner decisions.
+Follow the recursive-step rules in [Workflow](workflow.md).
+Report Validation: PASS / FAIL / BLOCKED and Recursion required:
+YES / NO, with the reason.
+
+Assess whether your corrections leave a meaningful risk of incorrect
+behavior or regressions, taking into account evidence from verification
+and the affected callers, state and boundaries. If the chance of
+misbehavior is negligible, no recursion is needed. Otherwise require
+fresh Testing. Do not use line count as a proxy for risk.
+
+When validation passes without further recursion, continue to the next
+selected step or present the release candidate for owner confirmation
+as described in [Deploy](deploy.md).
 
 ## Credential access for isolated live testing
 
