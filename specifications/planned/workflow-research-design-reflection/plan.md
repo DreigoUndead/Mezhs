@@ -1,0 +1,106 @@
+# Research & Design and value-driven development workflow
+
+ID: workflow-research-design-reflection
+Branch: workflow-research-design-reflection
+
+## What
+
+Replace task classifications with value-based step selection and agent
+allocation. Add Research & Design, pre-development confirmation,
+role-specific recursion, post-deployment Workflow Reflection and Robin.
+Preserve existing engineering principles, isolation and credential
+procedures, release mechanics and owner authority.
+
+This is a documentation/workflow change only; no application or runtime
+behavior is changed. The owner requested a branch, backup and draft
+followed by review.
+
+## Why
+
+Catch poor architectural decisions before implementation, reduce
+unnecessary execution costs, and learn from completed tasks. Keep
+approval and validation proportional without sacrificing judgment.
+
+## Acceptance criteria
+
+- [ ] Workflow and role instructions consistently describe the agreed
+  value-based process, without Small/Standard/High-risk tiers.
+- [ ] Design is a justified code-level proposal; approval is required
+  before Development and before Deploy by default.
+- [ ] Recursive validation separates outcome from the need for fresh
+  validation, using role-specific criteria.
+- [ ] Reflection evaluates execution costs, justified omissions and
+  improvements; persists valuable reports only, with narrowly scoped
+  authority to commit those reports to main.
+- [ ] Batman and Robin encourage judgment within owner authority.
+- [ ] Planning sanity-checks the request and respects informed owner
+  decisions; no unsolicited follow-up tasks.
+- [ ] Existing environment, testing credential safeguards and release
+  procedures are preserved.
+
+## How
+
+New guidance files:
+- `.agents/research-design.md`: technical discovery, design footprint,
+  signatures, rationale, alternatives and pre-development deliverable.
+- `.agents/robin.md`: execution efficiency and justified omissions.
+- `.agents/reflection.md`: post-deployment analysis and report authority.
+
+Update existing role instructions and their consumers:
+- `.agents/workflow.md`: shared step selection, gates, agent boundaries,
+  recursion and escalation.
+- `.agents/plan.md`, `.agents/plan-review.md`: request sanity, selection,
+  design validation and process review.
+- `.agents/development.md`, `.agents/code-review.md`, `.agents/testing.md`:
+  approved logical design, verification and recursion criteria.
+- `.agents/deploy.md`: approval handoff, archival and Reflection.
+- `.agents/specification.md`, `.agents/next-role-prompt.md`: proportional
+  artifacts, decisions and handoff.
+- `.agents/batman.md`: documented judgment exception, preserve questions.
+- `AGENTS.md`, `.agents/skills/repository-change-workflow/SKILL.md`,
+  `.github/pull_request_template.md`: align entry points and template.
+
+Do not rewrite historical plans or change runtime policies, source,
+VERSION or CHANGELOG on the task branch.
+
+## Steps
+
+1. **Plan / Research & Design / Development** — owner-directed drafting
+   following the Grill Me discussion. Preserve the prior workflow at
+   `backup/workflow-before-research-design` (base
+   `b53bd5054e572172b85e51a188cac806569896d9`). Prepare the review
+   candidate on the task branch in the current chat.
+2. **Review** — owner reviews the draft and decides whether additional
+   independent validation or corrections are valuable. No merge before
+   explicit approval.
+3. **Deploy** — only after owner approval; follow the approved release
+   process.
+4. **Workflow Reflection** — after successful Deploy; assess actual
+   execution and preserve findings if valuable.
+
+Separate runtime Testing is not selected for this documentation-only
+draft; consistency checks and owner review are appropriate. The owner
+may request fresh review or further verification.
+
+## Verification
+
+- Compare the backup against the starting commit.
+- Compare the task branch against its base and check the affected
+  files for obsolete classification references.
+- Preserve the existing credential and isolated testing procedures.
+- Check local Markdown links and approval/recursion continuity across
+  active instructions.
+- Confirm main and release metadata are untouched by drafting.
+
+## Changes
+
+### 2026-12-01 — Owner-directed draft
+
+**Change:** Create the backup and working branches and prepare the
+workflow documents before review.
+**Reason:** Owner requested implementation of the agreed workflow as a
+review candidate.
+**Authority:** Owner's request to create a branch, back up the old
+workflow, write the new one and proceed with review afterward.
+
+The draft is not yet approved for release.
