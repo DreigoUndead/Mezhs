@@ -160,4 +160,17 @@ adding unnecessary roles or process requirements.
 step planning reuse and workflow update guidance, and approved only
 point 5.2 from the additional methodology proposals.
 
+### 2026-12-01 — Instruction responsibility cleanup
+
+**Change:** Define the responsibility of each active workflow instruction.
+Centralize repository authority, approvals, recursion and common evidence
+in Workflow. Keep step planning in Planning and artifact storage in
+Specification. Keep technical and execution judgment in Batman and Robin.
+Move isolated MEŽS test procedures to `.agents/mezhs-testing.md`.
+Preserve dated live observations in [testing-evidence.md](testing-evidence.md).
+Keep release metadata in Versioning and the PR template focused on evidence.
+**Reason:** Remove duplicate rules and mixed responsibilities without
+changing agreed workflow behavior or testing safeguards.
+**Authority:** Owner approved the responsibility cleanup.
+
 The draft is not yet approved for release.
