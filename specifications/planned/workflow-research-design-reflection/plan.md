@@ -132,4 +132,14 @@ explicit planning instructions.
 **Authority:** Owner review points 1–4. ASD-STE100 usage is being evaluated;
 no strict conformance requirement has been introduced.
 
+### 2026-12-01 — Simplified Technical English
+
+**Change:** Apply ASD-STE100-inspired writing principles to the active
+workflow instructions. Define the principles for future instruction
+updates in AGENTS.md. Preserve the detailed credential and browser
+isolation procedures without rewriting them.
+**Reason:** Make instructions clear, direct and consistent without
+introducing a formal compliance requirement or changing behavior.
+**Authority:** Owner approved the proposed use of ASD-STE100 principles.
+
 The draft is not yet approved for release.
