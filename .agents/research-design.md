@@ -36,10 +36,8 @@ For nontrivial changes, provide:
 - Evidence and rationale for introducing each abstraction or method
   change, including why existing mechanisms are insufficient when relevant.
 
-Apply [Batman](batman.md) to challenge the necessity and placement
-of each meaningful change and the design as a whole. Do not write
-complete production method bodies; experiments and code fragments
-may establish feasibility or explain important decisions.
+Do not write complete production method bodies. Use experiments or
+code fragments to establish feasibility or explain important decisions.
 
 Keep the design in the plan or a linked `design.md` when warranted;
 preserve substantial research in a linked `research.md` when useful.
