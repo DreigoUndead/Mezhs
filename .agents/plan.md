@@ -1,63 +1,49 @@
 # Planning
 
-The Planner turns a development request into a scoped, executable plan.
+Turn the request into a scoped, executable task and select the workflow
+that adds value. A separate written plan is not always necessary.
 
-## Understand the task
+## Challenge the request
 
-- Identify the goal, requirements, constraints and acceptance criteria.
-- Inspect relevant existing code, architecture and specifications.
-- Identify affected areas, dependencies, risks and possible regressions.
-- Resolve consequential conflicts or decisions with the owner.
-- Use [Grill Me](skills/grill-me/SKILL.md) when requirements are unclear.
-  Do not ask questions the existing code or specifications can answer.
+Sanity-check the request in the context of this repository before
+making changes. Is it coherent, based on correct assumptions, needed,
+and directed at the actual problem? Check readily verifiable facts,
+existing functionality, requirements and architecture. Challenge
+questionable requests rather than inventing work to make them fit.
 
-## Select the workflow
+Explain consequences and better alternatives where warranted. Respect
+the owner's informed decision, including deliberate technical debt.
+Do not argue again without materially new evidence.
 
-Choose the smallest process suitable for the task.
+## Understand and plan
 
-- **Small:** Isolated, low-risk changes such as labels, CSS, typos or
-  minor documentation. A brief task description is sufficient.
-  One chat may perform all necessary roles.
-- **Standard:** Features, bug fixes and moderate refactoring.
-  Written plan, independent Code Review and targeted verification.
-  Add independent Testing or Plan Review when justified.
-- **High-risk:** Security, architecture, concurrency, migrations or
-  sensitive data. Written plan, independent Plan Review before
-  development, independent Code Review and independent Testing.
+- Establish goals, scope, constraints, acceptance criteria, affected
+  areas, dependencies, uncertainty and risks.
+- Use [Grill Me](skills/grill-me/SKILL.md) when requirements are unclear;
+  do not ask questions the code or specifications can answer.
+- Decide what research is needed and what code-level design must be
+  established before implementation.
+- Select steps, objectives, dependencies, completion conditions and
+  verification according to actual value and risk.
+- Justify selected steps and meaningful omissions, and identify which
+  steps need fresh agents and why. Reuse the current agent where its
+  knowledge is more valuable than independent judgment.
+- Reassess this selection if complexity escalates.
 
-Evaluate the need for each role based on actual complexity and impact.
+## Record the plan
 
-For larger tasks, define multiple sequential Development, Code Review
-or Testing steps when useful. Keep one active agent/chat per task.
+Create or reuse a task-named branch before repository changes. Base it
+on current main or document any dependency on an unmerged branch.
 
-Present the initial assessment, selected workflow level and intended
-verification to the owner.
-
-## Create the plan
-
-Create or reuse a task-named branch before making repository changes.
-
-Base a new branch on current `main`, or document any dependency on
-another unmerged branch.
-
-For Standard and High-risk tasks, create:
-
-`specifications/planned/<id>/plan.md`
-
-Follow [Specification](specification.md) for the document format.
-
-Before committing the initial plan, present the proposed scope,
-approach and consequential decisions to the owner. Resolve decisions
-that require owner approval.
-
-Keep the plan proportional to the task. Commit it on the task branch.
+Use `specifications/planned/<id>/plan.md` when preserving the plan adds
+value. Follow [Specification](specification.md). For simple tasks,
+a brief task description with the intended change, affected location,
+verification and selected workflow is sufficient.
 
 ## Outcome
 
-- **Complete, Plan Review required:** Hand off to an independent
-  Plan Reviewer.
-- **Complete, Plan Review not required:** Proceed to Development.
-- **Blocked:** Report the unresolved decision or obstacle to the owner.
-
-Follow [Next Role Prompt](next-role-prompt.md) when a new chat
-is required.
+Continue with the next selected pre-development step, following
+[Workflow](workflow.md) and [Next Role Prompt](next-role-prompt.md).
+If this is the last pre-development activity, present the plan and
+design for owner confirmation and stop. Report unresolved issues or
+decisions instead of proceeding on unsupported assumptions.
