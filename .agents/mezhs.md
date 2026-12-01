@@ -1,7 +1,8 @@
 # MEŽS
 
-Environment-specific instructions for agents executing the
-development workflow inside MEŽS.
+## Responsibility
+
+Define MEŽS-specific execution procedures and environment constraints.
 
 ## Agent creation
 
@@ -42,21 +43,7 @@ At an owner confirmation gate, finish the assigned execution according to its co
 
 ## Isolated live testing
 
-When live tests require running a separate MEŽS instance:
-
-- Use a temporary worktree at the revision being tested.
-- Use separate API and web ports, storage and databases.
-- Use separate Electron browser profiles.
-- Start with explicit test configuration paths, without
-  changing the owner's active configuration.
-- Authenticate test profiles separately when required.
-  Never directly copy an in-use Chromium profile. An explicitly
-  owner-authorized VSS snapshot clone must follow [Testing](testing.md).
-- Stop test processes and remove temporary resources
-  afterward.
-
-Never run the test instance against the owner's active
-application storage or browser profile.
+Follow [MEŽS Testing](mezhs-testing.md) when you run isolated live tests.
 
 ## Release reference documentation
 
