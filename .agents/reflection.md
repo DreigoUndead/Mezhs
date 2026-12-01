@@ -26,10 +26,8 @@ guidelines. Were the reasons justified? What were the consequences?
 ## Report
 
 Present findings and actionable suggestions to the owner.
-Preserve findings only when this adds value:
-
-- If an archived task plan exists, write `reflection.md` alongside it.
-- If no plan exists, create `specifications/implemented/<id>/reflection.md`.
-- If preservation adds no value, report the conclusion directly.
+Preserve findings only when this adds value.
+Follow [Specification](specification.md) for report storage.
+Otherwise, report the conclusion directly.
 
 Publish preserved reports according to [Workflow](workflow.md#repository-authority).
