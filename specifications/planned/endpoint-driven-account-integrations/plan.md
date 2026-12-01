@@ -227,3 +227,13 @@ The two observed baseline runtime failures remain an unresolved upstream-cause i
 **Cleanup:** isolated processes stopped, junction removed before clone deletion, disposable profile and temporary worktree removed. Owner API remained healthy at each checkpoint. No invalid conduit token matches in inspected live logs; intermittent upstream cause and future recurrence remain unknown. Evidence 12789, 12791-12792.
 
 **Outcome:** ChatGPT live verification PASS with stated cancellation limitation. Overall Step 4 remains BLOCKED pending authorized Grok live verification or explicit owner acceptance of its unavailable coverage. No production corrections required by observed results. Original LOC target remains unmet under prior owner direction to continue. No Deploy handoff or merge approval.
+
+### 2026-12-02 - Step 4 Grok baseline investigation
+
+Owner authorized further Grok live verification. Detached candidate worktree at 85a3936d built successfully in Release with zero warnings/errors; npm ci completed. Evidence 12798, 12801.
+
+The running owner baseline returned three Grok models: default, fast and build. Actual fast-model delivery failed with Grok model picker was not found. Default-model delivery failed with Grok prompt editor was not found at https://grok.com/tos-gate. Evidence 12808, 12814-12815.
+
+The candidate diff changes Grok C# orchestration but not its browser module. Evidence 12819. Live delivery failure is established on the running baseline; its presence does not establish candidate regression or candidate live compatibility. No credential clone created, no provider terms accepted, no owner process stopped.
+
+Outcome: Grok live delivery is BLOCKED by the observed baseline failure. ChatGPT live and automated verification remain PASS with previously recorded limitations. Owner interaction with the provider gate or explicit acceptance of unavailable Grok live coverage is required before overall Step 4 PASS. No production corrections or Deploy handoff.
