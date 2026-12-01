@@ -5,28 +5,17 @@ sequence of separate steps or agents.
 
 ## Starting work
 
-For a new development request, start with [Plan](plan.md). For a
-handoff, read the assigned role instructions, task plan or description,
-design and relevant decisions. Apply [Batman](batman.md) and
-[Robin](robin.md) throughout.
-
-## Select steps and agents
-
-For each step ask:
-
-- Will this step add meaningful value?
-- Will a fresh agent add more value than continuing with the current
-  agent, considering independent judgment, context size and rediscovery?
-
-The Planner justifies selected steps, meaningful omissions, verification
-and agent boundaries. Combine or omit separate steps when justified;
-their underlying responsibilities still need to be satisfied.
-A trivial change may need only a brief description. Honor previously
-agreed task-specific validation requirements.
+Read and apply [Batman](batman.md) and [Robin](robin.md) throughout.
+For a new development request, start with [Plan](plan.md).
+For a handoff, read the assigned role instructions, task plan or
+description, design and relevant decisions.
 
 ## Steps
 
-Follow the selected steps in order.
+Follow the steps in the task plan in the order below.
+Combine or omit separate steps when justified, but satisfy their
+underlying responsibilities. Honor previously agreed task-specific
+validation requirements.
 
 | Step | Type | Purpose |
 | --- | --- | --- |
@@ -49,7 +38,6 @@ or abandoned tasks are reflected on only at the owner's request.
 ## Execution
 
 Only one agent or chat may actively work on a task at a time.
-The plan may define multiple sequential steps of the same role.
 Follow planned agent boundaries; the role name alone does not require
 a fresh agent.
 
