@@ -185,3 +185,15 @@ The two observed baseline runtime failures remain an unresolved upstream-cause i
 **Reduction:** 557 additions and 559 deletions across production source against fixed base; net reduction two lines, ratio 1.004:1. Tests, documentation and generated files excluded. The original 2:1 target remains unmet; owner previously directed stopping reduction and continuing workflow. No further reduction attempted at the expense of diagnostics.
 
 **Outcome:** Material correction to an explicit requirement; fresh independent Step 3 review required before Testing. Live account behavior and recurrence of invalid conduit responses remain unverified. No root cause or release readiness claimed. No merge approval.
+
+### 2026-12-01 - Step 3 independent repeat Code Review (PASS)
+
+**Reviewed revision:** a1a200b8a1d6ae0c1ece073fcc3bc1c229661c13 against fixed base 07981ddadfd60da99d5b47a58466b2b9f6bfb491.
+
+**Findings:** Independently verified restored model-selection, continuation-preflight and restoration diagnostics first. No additional blocking findings. Reviewed shared session ownership, endpoint-bound native hooks, request validation, account-marker cache, turn-local mappings, exact-turn reconciliation, single submission, explicit pre-submission restoration, project validation, file transfers and Grok compatibility. Removed internal metadata fields had no exposed consumers; reasoning detection remains. Codegraph symbol search supplemented direct source and baseline comparison. Second-provider fixture demonstrates direct and polled completion, not live Gemini compatibility.
+
+**Verification:** account-login-flow.ps1; chatgpt-account-protocol-flow.ps1; grok-account-login-flow.ps1; diagnostics-architecture.ps1; all Node tests 145/145; integration contracts probe (Release); architecture.ps1; integration-cancellation-contract.ps1; conversation-restore-prompt.ps1; Release solution build; integration-resources.ps1; browser-admission-wait.ps1; agent-provider-lifetime.ps1; grok-architecture.ps1; fixed-base git diff --check: all PASS. Evidence executions 12626, 12632, 12634-12639. Release build reported one existing WhatsApp CS0114 warning and npm dependency audit warnings; no dependency changes in task. Build-generated line-ending-only change reverted.
+
+**Reduction:** Independently measured 557 added / 559 deleted production lines, 2603 before / 2601 after across changed C# and JS files. Net reduction two lines, ratio 1.004:1. The original 2:1 target remains unmet; owner previously directed continuing workflow. No further production changes made in this review.
+
+**Outcome:** PASS; proceed to independent Step 4 Testing. Live account behavior and recurrence/root cause of intermittent invalid conduit responses remain unverified. No merge approval.
