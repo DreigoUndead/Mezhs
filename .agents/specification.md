@@ -53,14 +53,17 @@ confirmation points, before Development and before Deploy.]
 ```
 
 Use [Research & Design](research-design.md) for the code-level proposal.
-Keep task artifacts in `specifications/planned/<id>/`.
+Before release, keep task artifacts in `specifications/planned/<id>/`.
 Keep the design in the plan or a linked `design.md`. Preserve substantial
 research in a linked `research.md` when useful.
 At archival, move the task folder to `specifications/implemented/<id>/`.
-Preserve the plan and linked artifacts. Keep
-the active design consistent with accepted decisions; document
-consequential deviations. Record owner confirmations and the approved
-plan/design or implementation revision.
+Preserve the plan and linked artifacts. Keep the active design consistent
+with accepted decisions. Document consequential deviations.
+Record owner confirmations and the approved plan or implementation revision.
+
+Store a preserved Reflection report as `reflection.md` in the archived task
+folder. If no task folder exists, create `specifications/implemented/<id>/`.
+Follow [Workflow](workflow.md#repository-authority) for publication authority.
 
 ## Updating the specification
 
