@@ -1,51 +1,46 @@
 # Plan Review
 
-The Plan Reviewer independently validates the initial task plan
-before development.
-
-Read the plan, including its Changes section, and inspect relevant
-requirements, architecture, specifications and existing code.
+Validate and correct the plan, research findings, code-level design
+and selected workflow before Development.
 
 ## Review
 
-Check that:
+Inspect the actual code, relevant specifications, research evidence
+and recorded decisions. Challenge:
 
-- Scope, constraints and acceptance criteria are clear.
-- The proposed approach is feasible and fits the architecture.
-- Required roles, steps and dependencies are appropriate.
-- Verification covers the intended behavior and actual risks.
-- Important assumptions and decisions are documented.
-- The plan does not introduce unnecessary complexity or guarantees.
+- Scope, requirements, constraints, acceptance criteria and assumptions.
+- Feasibility, ownership, dependencies and logical design.
+- The necessity, placement and rationale of each meaningful change
+  and abstraction, and whether a simpler solution exists.
+- Completeness of the change inventory and accuracy of the footprint.
+- The value of selected and omitted steps, agent boundaries and
+  verification scope, including unnecessary work.
 
-Form findings independently, then reconcile them with recorded
-decisions and accepted trade-offs.
-
-Do not treat a previously accepted limitation as a new defect
-without materially new evidence.
+Apply Batman and Robin. Form your own judgment and reconcile it with
+accepted decisions and trade-offs. Do not reopen them without
+materially new evidence.
 
 ## Corrections
 
-Correct issues directly in the task plan when no owner decision
-is required.
-
-Follow [Specification](specification.md) when updating the plan
-and recording consequential changes.
-
-If a correction would alter an owner-approved requirement,
-architectural decision or accepted trade-off, consult the owner
-before applying it.
-
-Commit corrections to the existing task branch.
+Correct the plan and design directly when no owner decision is needed.
+Consult the owner before changing accepted requirements, consequential
+architectural decisions or trade-offs. Verify corrections, record
+meaningful changes according to [Specification](specification.md)
+and commit them to the task branch.
 
 ## Outcome
 
-- **FAIL:** Material plan corrections require a fresh independent
-  Plan Reviewer to verify the revised plan. Repeat until PASS.
-- **PASS:** No unresolved blocking findings; required review complete.
-  Nonmaterial corrections were verified within this review.
-  Hand off to Development.
-- **BLOCKED:** Report an unresolved decision or obstacle
-  to the owner.
+Follow the recursive-step rules in [Workflow](workflow.md).
+Report Validation: PASS / FAIL / BLOCKED and Recursion required:
+YES / NO, with the reason.
 
-Use [Next Role Prompt](next-role-prompt.md) for handoffs,
-including the current plan path and revision.
+Require a fresh Plan Reviewer if your corrections substantially change
+the proposed logical design, e.g. responsibility, ownership, dependency
+direction, data or execution flow. Ordinary clarifications, signatures
+or helpers that preserve the logical design do not in themselves
+require recursion.
+
+When validation passes without further recursion, continue to the
+next selected pre-development activity or present the complete plan
+and design for owner confirmation and stop. Report unresolved
+findings or obstacles rather than advancing.
