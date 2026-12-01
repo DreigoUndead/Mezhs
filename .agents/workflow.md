@@ -115,8 +115,9 @@ corrected candidate. Apply these conditions:
   regressions from the corrections. Consider verification evidence.
   Do not require recursion when the risk is negligible.
 
-See [Research & Design](research-design.md#design) for the definition of logical design. Ordinary helpers, parameters and
-clarifications do not themselves trigger recursion. Do not use line
+See [Research & Design](research-design.md#design) for logical design.
+Ordinary helpers, parameters and clarifications do not themselves trigger
+recursion. Do not use line
 count or number of findings to determine whether a change is substantial.
 
 If recursion is required, hand off the corrected candidate to a fresh
@@ -130,8 +131,8 @@ If progress stalls, reassess the approach. Consult the owner when necessary.
 If new evidence changes task complexity, risk or uncertainty, reconsider
 the design and revise the remaining steps as needed. Follow
 [Planning](plan.md#update-steps) to reassess agent boundaries and verification.
-If repeated fixes originate from the same design, reassess the design before another fix. Reassess the
-design before introducing disproportionate complexity.
+If repeated fixes originate from the same design, reassess it before another fix.
+Reassess the design before introducing disproportionate complexity.
 
 Obtain owner approval for consequential deviations from the approved
 logical design, requirements or guarantees. Obtain approval before
@@ -150,8 +151,9 @@ or authority restrictions. Explicit owner instructions take precedence.
 
 ## Repository authority
 
-Create or reuse a task-named branch before task changes. Base a new branch
-on current `main`, or document its dependency on an unmerged branch.
+Unless an exception below applies, create or reuse a task-named branch
+before repository changes. Base a new branch on current `main`.
+Document any dependency on an unmerged branch.
 Keep implementation on the task branch until the owner approves the merge.
 
 Modify `main` only for approved releases, explicit owner instructions,
