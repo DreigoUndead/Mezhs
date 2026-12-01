@@ -59,7 +59,8 @@ research in a linked `research.md` when useful.
 At archival, move the task folder to `specifications/implemented/<id>/`.
 Preserve the plan and linked artifacts. Keep the active design consistent
 with accepted decisions. Document consequential deviations.
-Record owner confirmations and the approved plan or implementation revision.
+Record owner confirmations and the approved plan, design or implementation
+revision.
 
 Store a preserved Reflection report as `reflection.md` in the archived task
 folder. If no task folder exists, create `specifications/implemented/<id>/`.
