@@ -1,3 +1,7 @@
+Use this template to record evidence. Follow [Workflow](../.agents/workflow.md)
+for execution and approval rules and [Versioning](../.agents/versioning.md)
+for release metadata rules.
+
 ## Change
 
 Type: Planning / Implementation
@@ -21,4 +25,5 @@ Summary:
 
 ## Approval
 
-**Stop before merge.** Owner confirmation of the completed implementation is separate from plan and design confirmation. Follow the workflow for explicit owner instructions.
+- Plan and design approval reference:
+- Completed implementation approval reference:
