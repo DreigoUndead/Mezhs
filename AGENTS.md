@@ -1,5 +1,9 @@
 # Agent Reference
 
+## Responsibility
+
+Define entry points, tool selection and instruction maintenance.
+
 Use Codegraph to search code and analyze dependencies and impact.
 
 Prefer connected Git tools for supported repository operations when
@@ -7,14 +11,14 @@ available and applicable.
 
 For project architecture, read [Architecture](docs/architecture.md).
 
-For software development, follow [Development Workflow](.agents/workflow.md).
-
-**Do not modify `main` without owner authorization. See the workflow for authorized exceptions.**
+For development and repository authority, follow [Development Workflow](.agents/workflow.md).
 
 ## Agent instruction updates
 
 Follow the current development workflow when you change its instructions.
 Check affected instructions and references for consistency.
+Define the responsibility of each instruction file. Check rule ownership
+and remove duplicate rules when you change instructions.
 
 Use the writing principles of [ASD-STE100](https://asd-ste100.org/) when
 you write or update agent instructions.
