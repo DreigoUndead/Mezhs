@@ -413,22 +413,6 @@
       "from": 9,
       "to": {
         "type": "file",
-        "path": 1
-      },
-      "raw": "batman.md"
-    },
-    {
-      "from": 9,
-      "to": {
-        "type": "file",
-        "path": 12
-      },
-      "raw": "robin.md"
-    },
-    {
-      "from": 9,
-      "to": {
-        "type": "file",
         "path": 13
       },
       "raw": "skills/grill-me/SKILL.md"
@@ -453,14 +437,6 @@
       "from": 11,
       "to": {
         "type": "file",
-        "path": 1
-      },
-      "raw": "batman.md"
-    },
-    {
-      "from": 11,
-      "to": {
-        "type": "file",
         "path": 21
       },
       "raw": "specification.md"
@@ -472,22 +448,6 @@
         "path": 9
       },
       "raw": "../../plan.md"
-    },
-    {
-      "from": 14,
-      "to": {
-        "type": "file",
-        "path": 1
-      },
-      "raw": "../../batman.md"
-    },
-    {
-      "from": 14,
-      "to": {
-        "type": "file",
-        "path": 12
-      },
-      "raw": "../../robin.md"
     },
     {
       "from": 14,
@@ -632,22 +592,6 @@
         "path": 9
       },
       "raw": "plan.md"
-    },
-    {
-      "from": 26,
-      "to": {
-        "type": "file",
-        "path": 1
-      },
-      "raw": ".agents/batman.md"
-    },
-    {
-      "from": 26,
-      "to": {
-        "type": "file",
-        "path": 12
-      },
-      "raw": ".agents/robin.md"
     },
     {
       "from": 26,
