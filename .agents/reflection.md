@@ -1,15 +1,12 @@
 # Workflow Reflection
 
-After successful Deploy, evaluate how effectively the task was
-executed. Apply [Robin](robin.md) and [Batman](batman.md).
-Scale the effort to the value of the findings; a simple task may
-need only a brief conclusion. Use a fresh agent only when justified
-by the same rules as other steps.
+Evaluate how effectively the task was executed.
 
 ## Reflect
 
 Gather relevant available evidence from the task artifacts, execution
-history, commands, validation, handoffs and resource usage.
+history, commands, validation, handoffs and resource usage. When
+history is incomplete, state which executions or evidence are missing.
 
 - Where were tokens, time or other resources wasted?
 - What caused the waste, and how could it be avoided?
@@ -39,5 +36,3 @@ release or change version/changelog, code, other task artifacts or
 instructions. Do not take further corrective action without owner
 approval.
 
-Reflection of unsuccessful or abandoned tasks is initiated manually
-by the owner, not automatically by the workflow.
