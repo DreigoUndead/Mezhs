@@ -1,6 +1,8 @@
 # Planning
 
-Turn the request into a task with clear scope and executable steps.
+## Responsibility
+
+Define task scope and create or revise executable steps.
 
 ## Understand the task
 
@@ -27,13 +29,11 @@ and verification. Include the owner confirmation gates.
 
 When new evidence requires reevaluation, apply [Create steps](#create-steps)
 to the remaining work. Consider the need for independent judgment.
-Obtain owner approval before changing agreed workflow obligations.
+Follow the approval rules in [Workflow](workflow.md#escalation-and-judgment).
 Record the revised steps and rationale according to [Specification](specification.md).
 
 ## Record the plan
 
-Create or reuse a task-named branch before repository changes.
-Base a new branch on current `main`, or document its dependency on
-an unmerged branch.
+Follow the [repository authority rules](workflow.md#repository-authority).
 
 Use [Specification](specification.md) for the task record.
