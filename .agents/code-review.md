@@ -10,8 +10,7 @@ approved design, acceptance criteria and developer verification.
 - Check correctness, architecture, ownership, security, regressions
   and maintainability.
 - Inspect affected code and dependencies, not just the diff.
-- Apply Batman to the implemented design and affected code.
-  Identify obsolete code.
+- Identify obsolete code.
 - Check compliance with the approved logical design. Examine deviations
   and their reasons.
 - Check test coverage of changed behavior and meaningful risks.
