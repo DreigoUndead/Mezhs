@@ -1,9 +1,10 @@
 # Development
 
-Implement the owner-approved design and assigned task steps.
+## Responsibility
 
-- Inspect existing responsibilities.
-- Implement the agreed behavior.
+Implement the approved design and perform developer verification.
+
+- Inspect existing responsibilities. Implement the agreed behavior.
 - Write or update tests for changed behavior and meaningful regression
   risks. Follow existing project conventions.
 - Establish the cause of bugs and test failures. Use
@@ -14,6 +15,6 @@ Implement the owner-approved design and assigned task steps.
 
 Run relevant tests, builds and checks.
 Inspect the diff for regressions and unintended changes.
-Record actual results, limitations and checks that you did not perform.
+Identify checks that you did not perform.
 
 Do these checks even if the plan omits separate Code Review or Testing.
