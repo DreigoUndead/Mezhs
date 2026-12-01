@@ -22,6 +22,6 @@ This file describes the **current behavior contract**, not the implementation pl
 - Groups are shared between ordinary and Agent chats in the same API host. The Core `DELETE /v1/categories/{categoryId}` route still only unassigns chats; it never deletes them.
 - The normal API Web UI group-delete dialog offers **Unassign conversations**, **Delete conversations**, and **Cancel** with a refreshed group count, and requires reconfirmation if membership changed since opening. The destructive option uses the existing single/bulk chat deletion endpoint (including Agent host cleanup when applicable) and then category DELETE. Requests are time-bounded, and the UI attempts to reconcile uncertain outcomes and clear a deleted active selection. The dialog is a native keyboard-modal with focus restoration. This is **not an atomic cross-request operation**: chats moved to another category after final preflight may still be deleted by ID, newly assigned chats may instead be unassigned, and a partial failure may leave the category for retry. Agent Web's group delete control remains unassign-only.
 
-See [architecture](../../docs/architecture.md) for how these contracts are implemented.
+See [architecture](../../architecture.md) for how these contracts are implemented.
 
 Update and review this specification whenever an implementation changes these behaviors. Do not duplicate feature-by-feature plans here.

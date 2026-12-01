@@ -3,7 +3,7 @@
 **Assessment date:** 2026-10-14
 **Status:** historical observations and open improvement candidates. The presentation-tag parser issue (B) was addressed in the completed T5 work on `agent-model-presets`; verify the remaining items against current source before acting.
 **Basis:** one unusually long MEŽS agent session involving anonymous ChatGPT debugging, local browser probes, TypeScript changes, Node tests, .NET build, Git commits/pushes, and `.agents` documentation. It is a qualitative case study, **not** an instrumented performance benchmark.
-**Related:** ChatGPT Account and guest incident handoff at [the integration incident notes](../../.agents/chatgpt-private-api-debugging.md) on agent-model-presets; review branch `agent-model-presets`, PR #21.
+**Related:** ChatGPT Account and guest incident handoff at [the integration incident notes](../reference/chatgpt-private-api-debugging.md) on agent-model-presets; review branch `agent-model-presets`, PR #21.
 
 ## Summary
 
@@ -75,10 +75,10 @@ The `<box ...>` / escaped-completion parsing issue was addressed in the architec
 
 MEŽS already exposes useful durable command execution evidence. Keep side effects distinct from subsequent model-response failures. Never blindly resubmit an uncertain accepted prompt or rerun a successful shell command.
 
-The guest `empty_guest_reply` (conversation started but response unreadable), `guest_login_required` (`force_login: true`, no retry), and `guest_submission_timeout` (no detected conversation) are different states. See [the integration incident notes](../../.agents/chatgpt-private-api-debugging.md). The tests validate the implementation paths but do **not** prove the original upstream empty-response cause or restore guest access.
+The guest `empty_guest_reply` (conversation started but response unreadable), `guest_login_required` (`force_login: true`, no retry), and `guest_submission_timeout` (no detected conversation) are different states. See [the integration incident notes](../reference/chatgpt-private-api-debugging.md). The tests validate the implementation paths but do **not** prove the original upstream empty-response cause or restore guest access.
 
 ## How to use this record
 
 This is a historical investigation and list of possible improvements, **not an active task, approved plan or agent instruction file**. Some entries were resolved after the assessment. Verify current source and tests before acting.
 
-To work on an unresolved item, create a separate change plan under `specifications/planned/` and follow [the development workflow](../../AGENTS.md). Do not implement the whole backlog as one task.
+To work on an unresolved item, create a separate change plan under `.docs/specifications/planned/` and follow [the development workflow](../../AGENTS.md). Do not implement the whole backlog as one task.

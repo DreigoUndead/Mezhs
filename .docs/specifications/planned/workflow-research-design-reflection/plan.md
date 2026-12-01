@@ -46,15 +46,17 @@ workflow, roles, Batman, Robin, skills and conventions. Remove the local
 copies. Reference Gotham from root AGENTS.md and active consumers.
 
 Keep project-specific instructions in `.agents/project.md`.
-Preserve `.agents/mezhs-testing.md` and integration diagnostics.
-Use the Gotham MEŽS environment profile for agent creation, history
-and completion policy. Keep the existing documentation and specification
-paths as explicit project overrides. Use Gotham's default repository
-strategy for the existing MEŽS release process.
+Preserve `.agents/mezhs-testing.md`. Move integration diagnostics to
+`.docs/reference/`. Use the Gotham MEŽS environment profile for agent
+creation, history and completion policy. Use Gotham's documentation
+structure and default repository strategy. Retain the current behavior
+specifications in `.docs/specifications/current/`.
 
 Update the README, PR template, agent tool reference, backlog and active
-plans that reference removed instruction files. Preserve historical task
-records and agreed task-specific verification obligations.
+plans that reference removed instruction files. Move documentation and
+specifications into `.docs/`. Update affected links, runtime instruction
+URLs and tests that read documentation. Preserve historical task records
+and agreed task-specific verification obligations.
 
 Do not rewrite historical plans or change runtime policies, source,
 VERSION or CHANGELOG on the task branch.
@@ -180,5 +182,21 @@ overrides to avoid a separate repository-wide relocation. Include release
 reference documentation in the approved implementation candidate.
 **Verification:** Static reference and tree checks; no runtime behavior
 change or live agent execution is claimed.
+
+### 2026-12-01 — Adopt the Gotham documentation structure
+
+**Change:** Move documentation, technical references and all specifications
+to `.docs/`. Remove the project path overrides. Add a documentation index.
+Update active path references, runtime instruction URLs and the rich-UI
+documentation test.
+**Reason:** Owner requested the complete documentation relocation rather
+than retaining the old paths.
+**Authority:** Owner directed the migration on this branch.
+**Trade-off:** Historical path mentions in archived plans and changelog
+entries remain as recorded. Preserve the current specification category.
+The runtime instruction URLs target main and become usable after integration.
+**Verification:** Compare source and destination trees, check local links
+and confirm relocated historical records retain their contents.
+Runtime and test execution are not claimed.
 
 The draft is not yet approved for release.

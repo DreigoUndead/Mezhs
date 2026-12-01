@@ -87,9 +87,9 @@ The Agent host extends the same API composition as the ordinary host. The Agent 
 
 ## Documentation and development
 
-- [Architecture](docs/architecture.md) and [engineering guidelines](https://github.com/DreigoUndead/Gotham/blob/main/wayne/batman.md)
+- [Architecture](.docs/architecture.md) and [engineering guidelines](https://github.com/DreigoUndead/Gotham/blob/main/wayne/batman.md)
 - [Development workflow and agent instructions](AGENTS.md)
-- [Current behavior specifications](specifications/current/)
+- [Current behavior specifications](.docs/specifications/current/)
 - [Current release version](VERSION) and [release history](CHANGELOG.md)
 - [Agent design manifesto](AGENT_MANIFESTO.md) and [Executor design manifesto](EXECUTOR_MANIFESTO.md)
 
