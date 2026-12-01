@@ -1,6 +1,8 @@
 # Deploy
 
-Finalize the owner-approved release.
+## Responsibility
+
+Prepare release candidates and finalize approved releases.
 
 ## Release candidate
 
@@ -18,10 +20,8 @@ After approval:
    Check current `main` for merge conflicts.
    If the base revision changed, assess the impact on previous verification.
    Repeat checks affected by the changes before release.
-2. If the task folder exists, move it from
-   `specifications/planned/<id>/` to `specifications/implemented/<id>/`
-   on the task branch. Preserve the plan, design and research.
-   Do not alter the implementation during archival.
+2. If the task folder exists, archive it on the task branch according to
+   [Specification](specification.md). Do not alter the implementation.
 3. Merge the approved task into `main`.
    Finalize the release according to [Versioning](versioning.md).
 4. Verify the released revision. Clean up the merged task branch.
