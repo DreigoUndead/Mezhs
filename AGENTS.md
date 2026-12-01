@@ -2,6 +2,9 @@
 
 Use Codegraph to search code and analyze dependencies and impact.
 
+Prefer connected Git tools for supported repository operations when
+available and applicable.
+
 For project architecture, read [Architecture](docs/architecture.md).
 
 For software development, follow [Development Workflow](.agents/workflow.md).
@@ -9,6 +12,9 @@ For software development, follow [Development Workflow](.agents/workflow.md).
 **Do not modify `main` without owner authorization. See the workflow for authorized exceptions.**
 
 ## Agent instruction updates
+
+Follow the current development workflow when you change its instructions.
+Check affected instructions and references for consistency.
 
 Use the writing principles of [ASD-STE100](https://asd-ste100.org/) when
 you write or update agent instructions.
