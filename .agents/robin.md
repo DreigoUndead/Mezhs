@@ -1,6 +1,8 @@
 # Robin
 
-Challenge unnecessary execution costs throughout the workflow.
+## Responsibility
+
+Evaluate execution cost, proportionality and expected value.
 Consider the expected value of an action before you perform it.
 
 - Does the request make sense in this project? Is it accidental,
