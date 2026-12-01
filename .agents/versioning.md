@@ -1,13 +1,14 @@
 # Versioning
 
-Versioning defines how an approved release receives its
-version, changelog entry and tag.
+## Responsibility
+
+Define release versions, changelog entries and release tags.
 
 ## Release rules
 
 - One completed, owner-approved task produces one release
   version, regardless of its commits, fixes or review cycles.
-- Planning-only changes do not create a release.
+- Planning-only changes and Reflection reports do not create releases.
 - Do not modify [VERSION](../VERSION) or
   [CHANGELOG.md](../CHANGELOG.md), or create release tags,
   on development branches.
@@ -46,9 +47,8 @@ Omit sections that do not apply.
 Keep entries concise, factual and understandable without
 reading the task plan.
 
-Do not claim tests passed unless they were run and passed.
-Distinguish checks of the final revision from checks of
-earlier revisions. Record accepted verification exceptions
+Summarize actual verification outcomes. Distinguish checks of the final
+revision from checks of earlier revisions. Record accepted verification exceptions
 rather than silently presenting incomplete testing as PASS.
 
 ## Release finalization
