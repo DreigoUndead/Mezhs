@@ -14,6 +14,4 @@ and recorded decisions. Challenge:
 - Value of selected and omitted steps, agent boundaries and
   verification scope, including unnecessary work.
 
-Form your own judgment, then reconcile it with accepted decisions
-and trade-offs. Correct issues in the plan and design and verify
-the corrections within the authority defined in [Workflow](workflow.md).
+Correct issues in the plan and design.
