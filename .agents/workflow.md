@@ -73,16 +73,16 @@ Neither gate requires a separate agent.
 - Before Deploy: present the completed implementation using the
   release candidate information in [Deploy](deploy.md).
 
-Approval of one gate does not authorize the other. Record what was
-approved and its revision where applicable. A consequential change
+Approval of one gate does not authorize the other. A consequential change
 to an approved candidate requires renewed confirmation. If owner
 feedback materially invalidates a completed validation, reassess
 which validation needs repeating; follow the escalation rules.
 
 ## Recursive steps
 
-Validate, correct and verify. Findings must identify a concrete
-problem, impact and supporting evidence. Investigate causes and
+Validate, correct and verify. Form your own judgment, then reconcile
+it with accepted decisions and trade-offs. Findings must identify a
+concrete problem, impact and supporting evidence. Investigate causes and
 related occurrences; correct related defects together without
 expanding into speculative work.
 
