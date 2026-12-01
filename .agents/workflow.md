@@ -1,7 +1,7 @@
 # Development Workflow
 
-The full workflow defines the available activities, not a mandatory
-sequence of separate steps or agents.
+This workflow defines the available activities. It does not require a
+separate step or agent for each activity.
 
 ## Starting work
 
@@ -13,9 +13,9 @@ description, design and relevant decisions.
 ## Steps
 
 Follow the steps in the task plan in the order below.
-Combine or omit separate steps when justified, but satisfy their
-underlying responsibilities. Honor previously agreed task-specific
-validation requirements.
+Combine or omit separate steps when justified.
+Satisfy their underlying responsibilities.
+Honor previously agreed task-specific validation requirements.
 
 | Step | Type | Purpose |
 | --- | --- | --- |
@@ -28,112 +28,120 @@ validation requirements.
 | [Testing](testing.md) | Recursive | Verify behavior and correct failures. |
 | **Owner confirmation** | Gate | Authorize Deploy. |
 | [Deploy](deploy.md) | Final | Release the approved implementation. |
-| [Workflow Reflection](reflection.md) | Final | Reflect on execution efficiency after successful Deploy. |
+| [Workflow Reflection](reflection.md) | Final | Evaluate execution efficiency after successful Deploy. |
 
 Initial steps produce a deliverable. Recursive steps validate and
-correct a deliverable and may repeat according to the rules below.
-Final steps complete the task. Reflection may be brief; unsuccessful
-or abandoned tasks are reflected on only at the owner's request.
+correct a deliverable. Repeat recursive steps according to the rules
+below. Final steps complete the task.
+
+Reflection may be brief. For unsuccessful or abandoned tasks, do
+Reflection only at the owner's request.
 
 ## Execution
 
 Only one agent or chat may actively work on a task at a time.
-Follow planned agent boundaries; the role name alone does not require
+Follow planned agent boundaries. A role name alone does not require
 a fresh agent.
 
-Before advancing, complete the current step's deliverable and record
-relevant evidence, limitations and decisions. Commit changes on the
-task branch; push the relevant artifacts before a fresh handoff or
-owner confirmation. Use [Next Role Prompt](next-role-prompt.md) for
-fresh handoffs. Report unresolved obstacles and decisions instead of
-advancing. Follow [Specification](specification.md) for task records.
+Before advancing:
+
+- Complete the current step's deliverable.
+- Record relevant evidence, limitations and decisions.
+- Commit changes on the task branch.
+- Push relevant artifacts before a fresh handoff or owner confirmation.
+
+Use [Next Role Prompt](next-role-prompt.md) for fresh handoffs.
+If an obstacle or unresolved decision prevents progress, report it.
+Follow [Specification](specification.md) for task records.
 
 ## Confirmation gates
 
 The agent completing the last selected activity before each gate
-presents the candidate and stops for explicit owner confirmation.
+presents the candidate to the owner. Stop for explicit confirmation.
 Neither gate requires a separate agent.
 
-- Before Development: present the plan and justified code-level
-  design, including the affected file and location even for a
-  trivial change. Planning artifacts and research experiments may
-  precede approval; production implementation may not.
-- Before Deploy: present the completed implementation using the
-  release candidate information in [Deploy](deploy.md).
+- Before Development: present the plan and justified code-level design.
+  Include the affected file and location even for a trivial change.
+  You may prepare planning artifacts and run research experiments before
+  approval. Do not start production implementation before approval.
+- Before Deploy: present the completed implementation.
+  Use the release candidate information in [Deploy](deploy.md).
 
-Approval of one gate does not authorize the other. A consequential change
-to an approved candidate requires renewed confirmation. If owner
-feedback materially invalidates a completed validation, reassess
-which validation needs repeating; follow the escalation rules.
+Approval of one gate does not authorize the other.
+If a consequential change affects an approved candidate, obtain renewed
+confirmation. If owner feedback materially invalidates a completed
+validation, reassess which validation needs repeating. Follow the
+escalation rules.
 
 ## Recursive steps
 
-Validate, correct and verify. Form your own judgment, then reconcile
-it with accepted decisions and trade-offs. Findings must identify a
-concrete problem, impact and supporting evidence. Investigate causes and
-related occurrences; correct related defects together without
-expanding into speculative work.
+Validate, correct and verify. Form your own judgment before comparing
+it with accepted decisions and trade-offs. Identify the problem,
+impact and supporting evidence for each finding.
+
+Investigate causes and related occurrences. Correct related defects
+together. Do not expand the task into speculative work.
 
 On repetition, independently verify the previous iteration's
-corrections and regressions first, then complete the normal scope.
+corrections and check for regressions. Then complete the normal scope.
 
-Report the reviewed revision, findings, corrections, verification
-and limitations, followed by two separate judgments and their reasons:
+Report the reviewed revision, findings, corrections, verification and
+limitations. Report two separate judgments and explain each:
 
 - Validation: PASS / FAIL / BLOCKED.
 - Recursion required: YES / NO.
 
-PASS means validation is complete and no blocking findings remain.
-FAIL means unresolved validation failures; BLOCKED means an obstacle
-or owner decision prevents completion. Never report PASS for required
-verification that was not performed.
+PASS: Validation is complete and no blocking findings remain.
+FAIL: Unresolved validation failures remain.
+BLOCKED: An obstacle or owner decision prevents completion.
 
-Recursion is required only when corrections warrant fresh validation:
+Never report PASS for required verification that you did not perform.
 
-- **Plan Review:** Substantially changed logical design, or substantial
-  changes to requirements, verification or workflow that invalidate
-  the prior assessment.
-- **Code Review:** Substantially changed implemented logical design.
+Require recursion only when corrections warrant fresh validation:
+
+- **Plan Review:** Substantial changes to the proposed logical design,
+  or substantial changes to requirements, verification or workflow that
+  invalidate the prior assessment.
+- **Code Review:** Substantial changes to the implemented logical design.
 - **Testing:** Meaningful remaining risk of incorrect behavior or
-  regressions from the corrections, considering verification evidence.
-  No recursion when the risk is negligible.
+  regressions from the corrections. Consider verification evidence.
+  Do not require recursion when the risk is negligible.
 
 Logical design includes ownership, responsibilities, dependency
 direction, data and execution flow. Ordinary helpers, parameters and
-clarifications do not themselves trigger recursion. Neither line
-count nor the number of findings determines substantiality.
+clarifications do not themselves trigger recursion. Do not use line
+count or number of findings to determine whether a change is substantial.
 
 If recursion is required, hand off the corrected candidate to a fresh
-agent for the same step, even when current validation passed.
-Advance only with PASS and no further recursion. A failure or blocker
-alone is not a reason to spawn another agent. Reassess stalled progress
-and consult the owner when necessary.
+agent for the same step. Do this even if validation passed.
+Advance only with PASS and no further recursion.
+Do not start a fresh agent solely because a failure or blocker exists.
+If progress stalls, reassess the approach. Consult the owner when necessary.
 
 ## Escalation and judgment
 
-When complexity escalates, reconsider the design, remaining steps,
-agent boundaries and verification. Repeated fixes driven by the same
-design or disproportionate complexity warrant reassessing the design
-before further fixes.
+If task complexity increases, reconsider the design, remaining steps,
+agent boundaries and verification. If repeated fixes originate from
+the same design, reassess the design before another fix. Reassess the
+design before introducing disproportionate complexity.
 
-Consequential deviations from the approved logical design, requirements
-or guarantees require owner approval, including during review and
-testing. Ordinary implementation details remain at the agent's
-discretion. Do not reverse steps without owner approval.
+Obtain owner approval for consequential deviations from the approved
+logical design, requirements or guarantees. This includes changes
+during review and testing. Choose ordinary implementation details
+at your discretion. Do not return to an earlier step without owner approval.
 
 Respect informed owner decisions, including accepted technical debt.
-Do not reopen them without materially new evidence or create unsolicited
-follow-up tasks.
+Do not reopen decisions without materially new evidence.
+Do not create unsolicited follow-up tasks.
 
 Exercise judgment about instructions and guidelines that add no value.
 Record omissions or deviations and their reasons for Reflection.
-Do not bypass owner approval, agreed requirements or authority
-restrictions on that basis. Explicit owner instructions take precedence.
+Do not use this discretion to bypass owner approval, agreed requirements
+or authority restrictions. Explicit owner instructions take precedence.
 
-Keep implementation on the task branch until approved for merging.
-`main` is reserved for approved releases, except the narrowly scoped
-report authorized in [Workflow Reflection](reflection.md) and explicit
-owner instructions.
+Keep implementation on the task branch until the owner approves the merge.
+Modify `main` only for approved releases, the report authorized in
+[Workflow Reflection](reflection.md), or explicit owner instructions.
 
 ## Environment
 
