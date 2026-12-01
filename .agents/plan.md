@@ -23,6 +23,13 @@ dependencies, agent boundary and completion condition.
 Justify the selected steps, meaningful omissions, agent boundaries
 and verification. Include the owner confirmation gates.
 
+## Update steps
+
+When new evidence requires reevaluation, apply [Create steps](#create-steps)
+to the remaining work. Consider the need for independent judgment.
+Obtain owner approval before changing agreed workflow obligations.
+Record the revised steps and rationale according to [Specification](specification.md).
+
 ## Record the plan
 
 Create or reuse a task-named branch before repository changes.
