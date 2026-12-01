@@ -13,7 +13,7 @@ when useful. Distinguish verified evidence from assumptions.
 Report environment limitations and unresolved unknowns.
 
 If a feature requires changes in many places, investigate the underlying
-design. Apply Batman to the existing architecture and proposed feature.
+design. Consider whether prerequisite refactoring is necessary.
 Present meaningful alternatives and trade-offs.
 
 ## Design
