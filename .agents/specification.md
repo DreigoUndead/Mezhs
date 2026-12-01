@@ -1,12 +1,12 @@
 # Specification
 
-Defines the format and maintenance rules for task plans and specifications.
+Use this format to create and maintain task plans and specifications.
 
 ## Task plan format
 
-Keep the record proportional to the task. Use a written plan when
-preserving it adds value. Otherwise, use a brief task description with
-the proposed change, affected locations, steps and verification.
+Keep the record proportional to the task. If preserving the plan adds value, write a plan.
+Otherwise, use a brief task description with the proposed change,
+affected locations, steps and verification.
 
 ```markdown
 # [Task title]
@@ -50,9 +50,7 @@ confirmation points, before Development and before Deploy.]
 [Changes and new decisions made after the initial plan.]
 ```
 
-Use
-[Research & Design](research-design.md) for the code-level proposal,
-including affected files and symbols, footprint and rationale.
+Use [Research & Design](research-design.md) for the code-level proposal.
 Leave ordinary implementation details to the Developer.
 
 Keep the plan and design in the task folder. Preserve linked design
@@ -96,6 +94,6 @@ Omit fields that do not apply.
 - Reconsider a decision when materially new evidence or requirements
   justify it. Identify what changed.
 
-The plan remains the source of truth for its task. Avoid duplicating
-its decisions across multiple documents or turning its Changes
-section into a transcript of ordinary implementation work.
+The plan is the source of truth for its task.
+Do not duplicate its decisions in multiple documents.
+Do not record ordinary implementation work in the Changes section.
