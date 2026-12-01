@@ -596,6 +596,14 @@
     {
       "from": 26,
       "to": {
+        "type": "external",
+        "name": "https://asd-ste100.org/"
+      },
+      "raw": "https://asd-ste100.org/"
+    },
+    {
+      "from": 26,
+      "to": {
         "type": "file",
         "path": 24
       },
