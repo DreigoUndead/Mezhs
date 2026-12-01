@@ -10,9 +10,11 @@ Identify the next role and assigned task-plan step.
     Repository: <repository, if needed>
     Branch: <task branch or main for post-deployment reflection>
     Plan: <plan path>
+    Revision: <relevant commit SHA>
 
-Use the step number defined in the task plan. The same role may
-appear in multiple sequential steps.
+Use the step number and stable task identity defined in the plan.
+Pin the revision of versioned artifacts the next agent must inspect.
+The same role may appear in multiple sequential steps.
 
 For a task without a written plan, use the assigned step number
 (or step 1 when no numbering exists) and replace the Plan field
