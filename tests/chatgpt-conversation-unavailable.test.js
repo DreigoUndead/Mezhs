@@ -43,7 +43,9 @@ test("preflight preserves safe conversation_inaccessible code for C# restoration
   const typedProtocol = fs.readFileSync(path.join(directory,
     "ChatGptAccountProtocol.cs"), "utf8");
   assert.match(typedProtocol, /error\.ProviderCode == "conversation_inaccessible"/);
-  assert.match(typedProtocol, /ConversationUnavailable: true/);
+  const httpBase = fs.readFileSync(path.resolve(__dirname,
+    "../src/Mezhs.Integration.Browser/HttpAccountIntegrationBase.cs"), "utf8");
+  assert.match(httpBase, /catch \(IntegrationHttpException error\) when \(turn\.IsUnavailable\(error\)\) \{ return null; \}/);
 });
 
 test("unrelated conversation 404 is not treated as inaccessible-remote recovery", async () => {
@@ -85,9 +87,11 @@ test("401 after session validation preserves status for C# reauthorization", asy
 test("C# stream reconciliation is never a hidden replay after an uncertain POST", () => {
   const typedProtocol = fs.readFileSync(path.join(directory,
     "ChatGptAccountProtocol.cs"), "utf8");
-  assert.match(typedProtocol, /must not be resent/);
-  assert.match(typedProtocol, /ChatGptConversationState\.WaitAsync/);
-  assert.doesNotMatch(typedProtocol, /RetryIfSafe|while\s*\([^)]*post/i);
+  const httpBase = fs.readFileSync(path.resolve(__dirname,
+    "../src/Mezhs.Integration.Browser/HttpAccountIntegrationBase.cs"), "utf8");
+  assert.match(httpBase, /must not be resent/);
+  assert.match(httpBase, /http\.PollAsync\(/);
+  assert.doesNotMatch(typedProtocol + httpBase, /RetryIfSafe|while\s*\([^)]*post/i);
   const entry = require(path.join(directory, "browser/modules/entry.js"));
   assert.equal(entry.operations.newChat, undefined);
   assert.equal(entry.operations.send, undefined);

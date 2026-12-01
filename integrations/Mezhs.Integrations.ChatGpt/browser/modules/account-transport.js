@@ -459,8 +459,15 @@ async function nativeAccountTurnHeaders({ window, session, args, endpoint, signa
     body: JSON.stringify(args.prepare), signal
   });
   const conduit = String(prepared?.conduit_token || "").trim();
-  if (!conduit || conduit.length > 8192 || /[\r\n]/.test(conduit))
+  if (!conduit || conduit.length > 8192 || /[\r\n]/.test(conduit)) {
+    const reason = prepared == null ? "empty_response"
+      : !Object.hasOwn(prepared, "conduit_token") ? "missing_field"
+      : !conduit ? "empty_value"
+      : conduit.length > 8192 ? "excessive_length" : "invalid_line_break";
+    reportProgress?.({ state: "preparing",
+      detail: "ChatGPT conversation prepare returned an invalid token (" + reason + ")." });
     throw new Error("ChatGPT conversation prepare did not return a valid conduit token.");
+  }
 
   signal?.throwIfAborted();
   reportProgress?.({ state: "preparing", detail: "Preparing ChatGPT native requirements." });

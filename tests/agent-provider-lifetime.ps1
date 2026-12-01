@@ -8,6 +8,7 @@ function Read-Source([string] $relativePath) {
 
 $chatGpt = Read-Source 'integrations\Mezhs.Integrations.ChatGpt\ChatGptAccountProtocol.cs'
 $integration = Read-Source 'integrations\Mezhs.Integrations.ChatGpt\ChatGptIntegration.cs'
+$httpBase = Read-Source 'src\Mezhs.Integration.Browser\HttpAccountIntegrationBase.cs'
 $entry = Read-Source 'integrations\Mezhs.Integrations.ChatGpt\browser\modules\entry.js'
 if ($chatGpt.Contains('sendNativeAccountMessage') -or
     $chatGpt.Contains('observeNativeConversationRequest') -or
@@ -16,8 +17,9 @@ if ($chatGpt.Contains('sendNativeAccountMessage') -or
     $entry.Contains('send(context)')) {
     throw 'ChatGPT Account must not retain a parallel JavaScript send protocol.'
 }
-if (-not $chatGpt.Contains('http.CallStreamAsync(') -or
-    -not $integration.Contains('ChatGptAccountProtocol.SendAsync(')) {
+if (-not $httpBase.Contains('http.CallStreamAsync(') -or
+    -not $integration.Contains('HttpAccountIntegrationBase<ChatGptEndpoints>') -or
+    -not $chatGpt.Contains('NativeHook: "chatgptTurn"')) {
     throw 'ChatGPT Account sending must use the C# typed semantic streaming API.'
 }
 

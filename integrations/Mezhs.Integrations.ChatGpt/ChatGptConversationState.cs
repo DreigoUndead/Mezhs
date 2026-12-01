@@ -62,12 +62,8 @@ internal sealed class ChatGptExecution
 {
     public string? RequestedModel { get; set; }
     public string? RequestedThinkingEffort { get; set; }
-    public string? InitializedDefaultModel { get; set; }
     public string? Model { get; set; }
     public string? ThinkingEffort { get; set; }
-    public string? ReasoningStatus { get; set; }
-    public string? RequestedModelExperience { get; set; }
-    public double? ServerTtfvtMs { get; set; }
     public double? ReasoningStart { get; set; }
     public double? ReasoningEnd { get; set; }
     public bool ReasoningObserved { get; set; }
@@ -88,15 +84,12 @@ internal sealed class ChatGptExecution
             if (model is not null) Model ??= model;
             ThinkingEffort ??= ChatGptJson.String(metadata, "thinking_effort");
         }
-        ReasoningStatus ??= ChatGptJson.String(metadata, "reasoning_status");
         var start = ChatGptJson.Number(metadata, "reasoning_start_time");
         var end = ChatGptJson.Number(metadata, "reasoning_end_time");
-        if (ReasoningStatus is not null || start is not null || end is not null)
+        if (ChatGptJson.String(metadata, "reasoning_status") is not null || start is not null || end is not null)
             ReasoningObserved = true;
-        if (start is not null) ReasoningStart = ReasoningStart is null
-            ? start : Math.Min(ReasoningStart.Value, start.Value);
-        if (end is not null) ReasoningEnd = ReasoningEnd is null
-            ? end : Math.Max(ReasoningEnd.Value, end.Value);
+        if (start is double first) ReasoningStart = Math.Min(ReasoningStart ?? first, first);
+        if (end is double last) ReasoningEnd = Math.Max(ReasoningEnd ?? last, last);
     }
 
     public void ObserveMessage(JsonElement message)
@@ -120,8 +113,9 @@ internal sealed class ChatGptExecution
         }
     }
 
-    public void ObserveStream(JsonElement value)
+    public string? ObserveStream(JsonElement value)
     {
+        var conversationId = ChatGptJson.String(value, "conversation_id");
         var metadata = ChatGptJson.Get(value, "metadata");
         // Message metadata must pass through ObserveMessage so hidden/zero-weight
         // assistant nodes cannot contribute served-model or thinking-effort metadata.
@@ -129,14 +123,13 @@ internal sealed class ChatGptExecution
             ChatGptJson.Get(value, "author").ValueKind != JsonValueKind.Object)
             ObserveMetadata(metadata);
         ObserveMessage(value);
-        if (ChatGptJson.String(value, "type") == "server_ste_metadata")
-        {
-            RequestedModelExperience ??= ChatGptJson.String(metadata, "requested_model_experience");
-            ServerTtfvtMs ??= ChatGptJson.Number(metadata, "server_ttfvt_ms");
-        }
         foreach (var child in ChatGptJson.Children(value))
             if (child.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
-                ObserveStream(child);
+            {
+                var childId = ObserveStream(child);
+                conversationId ??= childId;
+            }
+        return conversationId;
     }
 
     public void MergeFinal(ChatGptExecution other)
@@ -144,14 +137,9 @@ internal sealed class ChatGptExecution
         // Final conversation state is authoritative for the served model/effort.
         if (other.Model is not null) { Model = other.Model; ThinkingEffort = other.ThinkingEffort; }
         else ThinkingEffort ??= other.ThinkingEffort;
-        ReasoningStatus ??= other.ReasoningStatus;
-        RequestedModelExperience ??= other.RequestedModelExperience;
-        ServerTtfvtMs ??= other.ServerTtfvtMs;
         ReasoningObserved |= other.ReasoningObserved;
-        if (other.ReasoningStart is not null) ReasoningStart = ReasoningStart is null
-            ? other.ReasoningStart : Math.Min(ReasoningStart.Value, other.ReasoningStart.Value);
-        if (other.ReasoningEnd is not null) ReasoningEnd = ReasoningEnd is null
-            ? other.ReasoningEnd : Math.Max(ReasoningEnd.Value, other.ReasoningEnd.Value);
+        if (other.ReasoningStart is double first) ReasoningStart = Math.Min(ReasoningStart ?? first, first);
+        if (other.ReasoningEnd is double last) ReasoningEnd = Math.Max(ReasoningEnd ?? last, last);
         foreach (var tool in other.Tools) AddTool(tool);
     }
 
@@ -195,8 +183,8 @@ internal sealed class ChatGptStreamState(
         using (document)
         {
         var value = document.RootElement;
-        if (ConversationId is null) ConversationId = FindConversationId(value);
-        execution.ObserveStream(value);
+        var observedId = execution.ObserveStream(value);
+        ConversationId ??= observedId;
         if (ChatGptJson.String(value, "type") != "message_marker") return;
         switch (ChatGptJson.String(value, "marker"))
         {
@@ -212,16 +200,6 @@ internal sealed class ChatGptStreamState(
         }
         }
     }
-
-    private static string? FindConversationId(JsonElement value)
-    {
-        var id = ChatGptJson.String(value, "conversation_id");
-        if (id is not null) return id;
-        foreach (var child in ChatGptJson.Children(value))
-            if (child.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
-                if (FindConversationId(child) is { } found) return found;
-        return null;
-    }
 }
 
 internal sealed record ChatGptConversationResult(
@@ -230,44 +208,21 @@ internal sealed record ChatGptConversationResult(
 
 internal static class ChatGptConversationState
 {
-    private const int IntervalMs = 2000;
-    private const int WatchdogMs = 20000;
-
-    public static async Task<ChatGptConversationResult> WaitAsync(
-        BrowserHttpExecutor http, string conversationId, string requestMessageId,
-        ChatGptExecution execution, Action<BrowserOperationProgress>? progress,
-        CancellationToken cancellationToken)
+    public static (ChatGptConversationResult? Result, bool Active, string? ProgressKey) Observe(
+        JsonElement conversation, string requestMessageId, ChatGptExecution execution,
+        Action<BrowserOperationProgress>? progress)
     {
-        var endpoint = new HttpEndpoint<EmptyHttpRequest, JsonElement>(
-            HttpMethod.Get, ChatGptAccountProtocol.ConversationPath(conversationId));
-        var inactiveWait = 0;
-        string? lastProgressKey = null;
-        while (true)
+        var turn = Inspect(conversation, requestMessageId);
+        if (turn.Reply is not null)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var conversation = await http.CallAsync(endpoint, request: null,
-                cancellationToken: cancellationToken);
-            var turn = Inspect(conversation, requestMessageId);
-            if (turn.Reply is not null)
-            {
-                execution.MergeFinal(turn.Execution);
-                var model = execution.Model is null ? turn.Reply.Model
-                    : ChatGptModelSelection.Id(execution.Model, execution.ThinkingEffort);
-                progress?.Invoke(new("completed", execution.CompletionDetail(), turn.Analysis));
-                return turn.Reply with { Model = model };
-            }
-
-            progress?.Invoke(new(turn.State, turn.Detail, turn.Analysis));
-            var progressed = turn.ProgressKey is not null &&
-                turn.ProgressKey != lastProgressKey;
-            if (progressed) lastProgressKey = turn.ProgressKey;
-            if (turn.Active || progressed) inactiveWait = 0;
-            else if (inactiveWait >= WatchdogMs)
-                throw new InvalidOperationException(
-                    "ChatGPT showed no active generation for 20s after the native request completed.");
-            await Task.Delay(IntervalMs, cancellationToken);
-            if (!turn.Active) inactiveWait += IntervalMs;
+            execution.MergeFinal(turn.Execution);
+            var model = execution.Model is null ? turn.Reply.Model
+                : ChatGptModelSelection.Id(execution.Model, execution.ThinkingEffort);
+            progress?.Invoke(new("completed", execution.CompletionDetail(), turn.Analysis));
+            return (turn.Reply with { Model = model }, false, turn.ProgressKey);
         }
+        progress?.Invoke(new(turn.State, turn.Detail, turn.Analysis));
+        return (null, turn.Active, turn.ProgressKey);
     }
 
     private sealed record TurnInspection(ChatGptConversationResult? Reply,
@@ -313,24 +268,19 @@ internal static class ChatGptConversationState
             return new(null, resultExecution, false, null, "waiting",
                 "Waiting for the submitted prompt to become the active ChatGPT turn.", null);
 
-        var assistant = messages.Take(messages.Count - 1)
-            .FirstOrDefault(IsVisibleFinal);
+        var replies = messages.Take(messages.Count - 1);
+        var assistant = replies.FirstOrDefault(IsVisibleFinal);
         if (assistant.ValueKind == JsonValueKind.Object)
         {
             // The visible final reply is authoritative; hidden or tool activity must not
             // determine its reported model or thinking effort.
             var finalMetadata = ChatGptJson.Get(assistant, "metadata");
-            var finalModel = ChatGptJson.String(finalMetadata, "resolved_model_slug", "model_slug");
-            if (finalModel is not null)
-            {
-                resultExecution.Model = finalModel;
-                if (ChatGptJson.String(finalMetadata, "thinking_effort") is { } finalEffort)
-                    resultExecution.ThinkingEffort = finalEffort;
-            }
-            else if (ChatGptJson.String(finalMetadata, "thinking_effort") is { } finalEffort)
-                resultExecution.ThinkingEffort = finalEffort;
+            resultExecution.Model = ChatGptJson.String(finalMetadata, "resolved_model_slug", "model_slug")
+                ?? resultExecution.Model;
+            resultExecution.ThinkingEffort = ChatGptJson.String(finalMetadata, "thinking_effort")
+                ?? resultExecution.ThinkingEffort;
             var files = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var message in messages.Take(messages.Count - 1))
+            foreach (var message in replies)
                 CollectFileRefs(message, files);
             var request = messages[^1];
             var resolved = resultExecution.Model ??
@@ -347,9 +297,9 @@ internal static class ChatGptConversationState
                 "Model response completed.", analysisText);
         }
 
-        var inProgress = messages.Take(messages.Count - 1)
-            .Where(m => ChatGptJson.String(ChatGptJson.Get(m, "author"), "role") == "assistant")
-            .FirstOrDefault(m => ChatGptJson.String(m, "status") == "in_progress");
+        var assistants = replies.Where(m =>
+            ChatGptJson.String(ChatGptJson.Get(m, "author"), "role") == "assistant");
+        var inProgress = assistants.FirstOrDefault(m => ChatGptJson.String(m, "status") == "in_progress");
         if (inProgress.ValueKind == JsonValueKind.Object)
         {
             var meta = ChatGptJson.Get(inProgress, "metadata");
@@ -364,8 +314,7 @@ internal static class ChatGptConversationState
                 thinking ? "Model is thinking." : "Model is generating a response.", analysisText);
         }
 
-        var assistantSeen = messages.Take(messages.Count - 1).Any(m =>
-            ChatGptJson.String(ChatGptJson.Get(m, "author"), "role") == "assistant");
+        var assistantSeen = assistants.Any();
         return new(null, resultExecution, false, progressKey, "waiting",
             assistantSeen
                 ? "Model activity was observed, but no active generation is currently detected."

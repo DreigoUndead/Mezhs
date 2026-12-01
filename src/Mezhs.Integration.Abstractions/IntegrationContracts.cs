@@ -17,7 +17,17 @@ public sealed record IntegrationConnection(
         Settings.TryGetValue(name, out var value) ? value : null;
 }
 
-public sealed record IntegrationModel(string? Id, string Name);
+public sealed record IntegrationModel(string? Id, string Name)
+{
+    public static IEnumerable<IntegrationModel> Normalize(IEnumerable<IntegrationModel> models) =>
+        models.Where(model => !string.IsNullOrWhiteSpace(model.Id) &&
+                              !string.IsNullOrWhiteSpace(model.Name))
+            .DistinctBy(model => model.Id, StringComparer.OrdinalIgnoreCase);
+
+    public static IReadOnlyList<IntegrationModel> Selectable(IEnumerable<IntegrationModel> models) =>
+        [new("default", "Default"), ..Normalize(models)
+            .Where(model => !string.Equals(model.Id, "default", StringComparison.OrdinalIgnoreCase))];
+}
 
 public sealed class IntegrationAuthorizationRequiredException(string message)
     : InvalidOperationException(message);

@@ -85,9 +85,12 @@ test("ChatGPT account JavaScript contains only native hook and browser session p
   assert.doesNotMatch(entry, /sendAccountMessage|require\(['"].*account-messages/);
   const protocol = fs.readFileSync(path.join(root,
     "integrations/Mezhs.Integrations.ChatGpt/ChatGptAccountProtocol.cs"), "utf8");
-  assert.match(protocol, /CallStreamAsync/);
-  assert.match(protocol, /ChatGptConversationState\.WaitAsync/);
-  assert.match(protocol, /turnMessageId: request\.MessageId/);
+  const httpBase = fs.readFileSync(path.join(root,
+    "src/Mezhs.Integration.Browser/HttpAccountIntegrationBase.cs"), "utf8");
+  assert.match(httpBase, /CallStreamAsync/);
+  assert.match(httpBase, /http\.PollAsync\(/);
+  assert.match(httpBase, /request\.MessageId, Report, cancellationToken/);
+  assert.match(protocol, /ChatGptConversationState\.Observe/);
   assert.match(protocol, /ChatGptAccountFiles\.UploadAsync/);
 });
 

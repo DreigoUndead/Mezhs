@@ -45,6 +45,7 @@ try
     await TestExpiredOperationLoginAsync(Path.Combine(root, "expired-operation"));
     await TestExplicitLoginAsync(Path.Combine(root, "explicit"));
     await TestModelIdentityPreservationAsync(Path.Combine(root, "models"));
+    await TestGenericHttpProviderAsync(Path.Combine(root, "generic-http"));
     await TestProjectDiscoveryAsync(Path.Combine(root, "projects"));
     await TestStaleConversationRecoveryAsync(Path.Combine(root, "stale"));
     Console.WriteLine("PASS: ChatGPT account login, model discovery, served-model propagation, and stale conversation recovery are correct.");
@@ -150,6 +151,26 @@ static async Task TestModelIdentityPreservationAsync(string root)
     var refreshed = await integration.GetModelsAsync();
     Assert(refreshed[1].Id == "refreshed" && host.Invocations.Count == 3,
         "an explicit refresh must replace the cached catalog");
+}
+
+static async Task TestGenericHttpProviderAsync(string root)
+{
+    var host = new FakeHost(root, authorized: true);
+    await using var integration = new ExampleIntegration(Connection(), host);
+    var models = await integration.GetModelsAsync();
+    Assert(models.Count == 2 && models[1].Id == "example", "Generic model mapping failed.");
+    var direct = await Send(integration, model: "example");
+    Assert(direct.Text == "direct" && direct.Model == "example" && direct.MessageId == "direct-answer",
+        "Direct HTTP provider did not return its mapped response.");
+    var polled = await Send(integration, chatId: "poll", model: "example-poll");
+    Assert(polled.Text == "polled" && polled.Model == "example-poll" && polled.MessageId == "poll-answer",
+        "HTTP provider did not return its polled response.");
+    var paths = host.Invocations.Where(x => x.Operation == "typedHttp")
+        .Select(x => JsonDocument.Parse(x.Arguments).RootElement.GetProperty("path").GetString()).ToArray();
+    Assert(paths.SequenceEqual(["/example/models", "/example/send", "/example/stream", "/example/result"]),
+        "Generic HTTP base did not dispatch exactly the declared operations.");
+    Assert(host.Initializations.Count == 1, "Generic HTTP provider did not reuse the account session.");
+    Console.WriteLine("PASS: endpoint-only example HTTP account provider, direct and polled turns.");
 }
 
 static async Task TestProjectDiscoveryAsync(string root)
@@ -580,6 +601,40 @@ sealed class ManualLifetimeClock : TimeProvider
     }
 }
 
+sealed class ExampleIntegration(IntegrationConnection connection, IIntegrationHost host)
+    : HttpAccountIntegrationBase<ExampleEndpoints>(connection, host)
+{
+    protected override System.Reflection.Assembly BrowserModuleAssembly => typeof(ChatGptAccountIntegration).Assembly;
+    protected override string BrowserModuleResourceName => "Mezhs.Integrations.ChatGpt.BrowserModule";
+    protected override string BrowserModuleEntryFileName => "entry.js";
+}
+
+sealed class ExampleEndpoints : BrowserEndpoints
+{
+    public override HttpEndpoint<object, ModelCatalog> Models { get; } =
+        new(System.Net.Http.HttpMethod.Get, "/example/models");
+
+    public override Task<BrowserTurnEndpoints> CreateTurnAsync(BrowserHttpExecutor http,
+        IntegrationConnection connection, ChatContext chat, PromptRequest request, bool isNew, CancellationToken cancellationToken) =>
+        Task.FromResult<BrowserTurnEndpoints>(new ExampleTurn(request));
+
+    private sealed class ExampleTurn(PromptRequest request) : BrowserTurnEndpoints
+    {
+        private string? resultPath;
+        public override BrowserCall<PromptResult> Send =>
+            new(new(System.Net.Http.HttpMethod.Post,
+                request.Model == "example-poll" ? "/example/stream" : "/example/send",
+                request.Model == "example-poll" ? HttpResultFormat.ServerSentEvents : HttpResultFormat.Json),
+                new { prompt = request.Text, model = request.Model, id = request.MessageId });
+
+        public override void ObserveEvent(string data) => resultPath = data;
+        public override HttpEndpoint<object, JsonElement>? Conversation =>
+            resultPath is null ? null : new(System.Net.Http.HttpMethod.Get, resultPath);
+        public override (PromptResult? Result, bool Active, string? ProgressKey) ObserveConversation(JsonElement value) =>
+            (value.Deserialize<PromptResult>(new JsonSerializerOptions(JsonSerializerDefaults.Web)), false, null);
+    }
+}
+
 sealed class FakeHost(string root, bool authorized) : IBrowserIntegrationHost
 {
     public int BrowserIdleMinutes { get; set; }
@@ -670,6 +725,15 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
             throw new InvalidOperationException($"Unexpected fake operation '{operation}'.");
 
         var request = (HttpTransportRequest)(arguments ?? throw new InvalidOperationException());
+        if (request.Path == "/example/models")
+            return Result<TResult>(new HttpTransportResponse(200,
+                JsonSerializer.Serialize(new { models = new[] { new IntegrationModel("example", "Example") } }, JsonOptions), "application/json"));
+        if (request.Path == "/example/send")
+            return Result<TResult>(new HttpTransportResponse(200,
+                JsonSerializer.Serialize(new PromptResult("direct", "direct-answer", "example"), JsonOptions), "application/json"));
+        if (request.Path == "/example/result")
+            return Result<TResult>(new HttpTransportResponse(200,
+                JsonSerializer.Serialize(new PromptResult("polled", "poll-answer", "example-poll"), JsonOptions), "application/json"));
         if (request.Path.StartsWith("/backend-api/gizmos/snorlax/sidebar?", StringComparison.Ordinal))
         {
             var projects = request.Path.Contains("cursor=next", StringComparison.Ordinal)
@@ -745,6 +809,11 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         if (operation != "typedHttp")
             throw new InvalidOperationException("Expected a typed HTTP stream.");
         var request = (HttpTransportRequest)(arguments ?? throw new InvalidOperationException());
+        if (request.Stream && request.Path == "/example/stream")
+        {
+            reportEvent(JsonSerializer.SerializeToElement("/example/result"));
+            return await Result<TResult>(new HttpTransportResponse(200, "", "text/event-stream"));
+        }
         if (!request.Stream || request.Path != "/backend-api/f/conversation" ||
             request.NativeHook != "chatgptTurn")
             throw new InvalidOperationException("Unexpected ChatGPT stream operation.");

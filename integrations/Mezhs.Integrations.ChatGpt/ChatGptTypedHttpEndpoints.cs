@@ -1,10 +1,9 @@
+using System.Text.Json;
 using System.Net.Http;
 using System.Text.Json.Serialization;
 using Mezhs.Integrations.Browser;
 
 namespace Mezhs.Integrations.ChatGpt;
-
-public sealed record EmptyHttpRequest;
 
 public sealed record ChatGptModelCatalogProbe(
     IReadOnlyList<ChatGptModelVersionProbe>? Versions,
@@ -15,14 +14,8 @@ public sealed record ChatGptModelCatalogProbe(
     public IReadOnlyList<IntegrationModel> ToModels()
     {
         var result = new List<IntegrationModel>();
-        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        void Add(string? id, string? name)
-        {
-            id = id?.Trim();
-            name = name?.Trim();
-            if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(name) || !ids.Add(id)) return;
-            result.Add(new IntegrationModel(id, name));
-        }
+        void Add(string? id, string? name) =>
+            result.Add(new IntegrationModel(id?.Trim(), name?.Trim() ?? ""));
 
         foreach (var version in Versions ?? [])
         {
@@ -35,7 +28,7 @@ public sealed record ChatGptModelCatalogProbe(
                     if (preset.PresetType != "available" || preset.Enabled == false) continue;
                     var model = preset.ModelSlug?.Trim();
                     var effort = preset.ThinkingEffort?.Trim();
-                    var id = string.IsNullOrEmpty(effort) ? model : model + "::thinking-effort=" + effort;
+                    var id = string.IsNullOrEmpty(effort) ? model : ChatGptModelSelection.Id(model ?? "", effort);
                     var title = FirstNonempty(preset.SelectedDisplayTitle, preset.Title);
                     Add(id, string.Join(" · ", new[] { versionName, title }
                         .Where(name => !string.IsNullOrEmpty(name))));
@@ -48,19 +41,18 @@ public sealed record ChatGptModelCatalogProbe(
                 Add(model, string.IsNullOrEmpty(versionName) ? model : versionName);
             }
         }
-        if (result.Count > 0) return result;
+        var versions = IntegrationModel.Normalize(result).ToArray();
+        if (versions.Length > 0) return versions;
 
+        result.Clear();
         foreach (var model in Models ?? [])
             Add(FirstNonempty(model.Slug, model.Id),
                 FirstNonempty(model.Title, model.DisplayName, model.Name, model.Slug, model.Id));
-        return result;
+        return IntegrationModel.Normalize(result).ToArray();
     }
 
     public IReadOnlyList<IntegrationModel> ToSelectableModels() =>
-        [new IntegrationModel("default", "Default"), ..ToModels()
-            .Where(model => !string.IsNullOrWhiteSpace(model.Id) &&
-                            !string.IsNullOrWhiteSpace(model.Name) &&
-                            !string.Equals(model.Id, "default", StringComparison.OrdinalIgnoreCase))];
+        IntegrationModel.Selectable(ToModels());
 
     private static string FirstNonempty(params string?[] values) =>
         values.Select(value => value?.Trim())
@@ -103,12 +95,70 @@ public sealed record ChatGptProjectNode(
 
 public sealed record ChatGptProjectDisplay(string? Name);
 
-internal static class ChatGptTypedHttpEndpoints
+public sealed class ChatGptEndpoints : BrowserEndpoints
 {
-    internal static readonly HttpEndpoint<EmptyHttpRequest, ChatGptModelCatalogProbe> Models =
-        new(HttpMethod.Get, "/backend-api/models?history_and_training_disabled=false");
+    public override bool CacheModels => true;
+    public override bool AllowFiles => true;
+    public override bool CanContinue(ChatContext chat) => base.CanContinue(chat) && !string.IsNullOrWhiteSpace(chat.RemoteParentMessageId);
 
-    internal static HttpEndpoint<EmptyHttpRequest, ChatGptProjectsPage> Projects(string? cursor) =>
+    public override HttpEndpoint<object, ModelCatalog> Models { get; } = new(HttpMethod.Get,
+        "/backend-api/models?history_and_training_disabled=false", Interpret: body =>
+        {
+            var catalog = JsonSerializer.Deserialize<ChatGptModelCatalogProbe>(body, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                ?? throw new InvalidOperationException("HTTP response was empty or could not be decoded.");
+            return new(catalog.ToModels(), catalog);
+        });
+
+    public override HttpEndpoint<object, ModelCatalog> BindModels(string? accountMarker) => Models with
+    {
+        NativeArgs = accountMarker is null ? null : new { AccountMarker = accountMarker }
+    };
+
+    public override async Task<BrowserTurnEndpoints> CreateTurnAsync(BrowserHttpExecutor http,
+        IntegrationConnection connection, ChatContext chat, PromptRequest request, bool isNew, CancellationToken cancellationToken)
+    {
+        var workspace = connection.GetSetting("workspace");
+        if (isNew && !string.IsNullOrWhiteSpace(workspace))
+            chat.ReportActivity?.Invoke(new("preparing", "Resolving ChatGPT project."));
+        var project = isNew ? await ResolveProjectIdAsync(http, workspace, cancellationToken) : null;
+        return new ChatGptAccountProtocol(chat, request, isNew, project, workspace);
+    }
+
+    internal static HttpEndpoint<object, ChatGptProjectsPage> Projects(string? cursor) =>
         new(HttpMethod.Get, "/backend-api/gizmos/snorlax/sidebar?conversations_per_gizmo=0" +
             (cursor is null ? "" : "&cursor=" + Uri.EscapeDataString(cursor)));
+
+    private static async Task<string?> ResolveProjectIdAsync(
+        BrowserHttpExecutor executor,
+        string? projectName,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(projectName))
+            return null;
+
+        var matches = new List<string>();
+        string? cursor = null;
+        do
+        {
+            var page = await executor.CallAsync(
+                Projects(cursor), request: null,
+                cancellationToken: cancellationToken);
+            foreach (var item in page.Items ?? [])
+            {
+                var project = item.Gizmo?.Gizmo ?? item.Gizmo;
+                var id = project?.Id ?? "";
+                var name = project?.Display?.Name?.Trim() ?? "";
+                if (id.StartsWith("g-p-", StringComparison.Ordinal) &&
+                    name.Equals(projectName.Trim(), StringComparison.OrdinalIgnoreCase))
+                    matches.Add(id);
+            }
+            cursor = string.IsNullOrEmpty(page.Cursor) ? null : page.Cursor;
+        } while (cursor is not null);
+        if (matches.Count == 1)
+            return matches[0];
+
+        throw new InvalidOperationException(matches.Count == 0
+            ? $"ChatGPT project '{projectName}' was not found."
+            : $"ChatGPT project '{projectName}' is ambiguous.");
+    }
 }

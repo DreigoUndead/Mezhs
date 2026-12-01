@@ -144,7 +144,7 @@ public abstract class BrowserIntegrationBase(
             }
 
             Signal(null);
-            if (!string.IsNullOrWhiteSpace(request.Model))
+            if (!SupportsModelSelection && !string.IsNullOrWhiteSpace(request.Model))
                 await SetModelAsync(chat, request.Model, cancellationToken);
             return await SendCoreAsync(chat, request, cancellationToken);
         }
@@ -155,6 +155,8 @@ public abstract class BrowserIntegrationBase(
                 _parallelGate!.Release();
         }
     }
+
+    protected virtual bool SupportsModelSelection => false;
 
     protected abstract Task<PromptResult> SendCoreAsync(
         ChatContext chat,

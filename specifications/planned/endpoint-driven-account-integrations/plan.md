@@ -25,7 +25,7 @@ The previous typed HTTP refactoring generalized request transport, but the ChatG
 
 ## How
 
-Prefer ordinary virtual methods and existing typed contracts over new operation descriptor hierarchies. Keep one browser/session owner. Review actual callers before removing or changing hooks. Design shared operations around normalized integration inputs/results, not ChatGPT JSON. Distinguish generic sequencing from provider protocol sequencing.
+Use the owner-approved generic HttpAccountIntegrationBase<TEndpoints> with provider BrowserEndpoints definitions. Reuse HttpEndpoint<TRequest,TResponse> and ordinary typed mappings; do not create a workflow engine or a separate class per endpoint. Endpoint properties use operation names without the Endpoint suffix. Keep one browser/session owner. Review actual callers before removing or changing hooks. Design shared operations around normalized integration inputs/results, not ChatGPT JSON. Distinguish generic sequencing from provider protocol sequencing.
 
 Inventory to investigate: BrowserAccountIntegrationBase and BrowserIntegrationBase for authorized execution and default operations; IntegrationRuntimeModels and IntegrationHttpClient for existing contracts, redundant hooks and endpoint consistency; ChatGptIntegration and GrokIntegration for duplicate model and send wrappers; ChatGptTypedHttpEndpoints, ChatGptAccountProtocol, ChatGptConversationState and ChatGptAccountFiles for endpoint consolidation and extraction/removal of generic mechanics. Consider BrowserHttpExecutor and shared Electron modules only where demonstrated duplication can be eliminated without weakening trust boundaries. No broad changes to Core storage, public API or guest behavior.
 
@@ -66,3 +66,108 @@ Live isolated ChatGPT tests: model discovery, new and continued turns, selected 
 **Feasibility:** The five ChatGPT C# files total 1,348 physical lines, Grok integration 60 lines, and the existing account base 30 lines at this revision. A 2:1 deletion/addition ratio has not been demonstrated; moving code alone cannot achieve it. The existing pre-implementation design and owner escalation requirements remain essential. No production changes or live tests were performed in this review.
 
 **Authority:** Independent Plan Reviewer; clarification of existing acceptance criteria and tests only. No material correction requiring another independent Plan Review. Proceed to Step 2.
+
+### 2026-12-01 - Step 2 pre-implementation design
+
+**Change:** Proposed implementation inventory (production paths relative to their existing projects; no new production files).
+
+| File | Structural changes and justification |
+| --- | --- |
+| BrowserAccountIntegrationBase.cs | Seal SendCoreAsync(ChatContext, PromptRequest, CancellationToken) around the existing AccountSession.UseAsync; add SendAccountTurnAsync(IChatBrowserTransport, ChatContext, PromptRequest, bool newChat, CancellationToken) returning Task of nullable PromptResult (null exclusively means explicit pre-submission continuation rejection); CanContinue(ChatContext) and RestoreHistoryForNewConversation(ChatContext) are provider overrides only where needed. Own history restoration and one safe recreation. Add GetModelsAsync and DiscoverModelsAsync(IChatBrowserTransport, string? accountMarker, CancellationToken), with optional typed ModelEndpoint and native override. |
+| BrowserIntegrationBase.cs | Opt-in SupportsModelSelection property to bypass the old separate model mutation hook for per-turn model providers; retain existing validation for all other providers and leave guest behavior unchanged. |
+| IntegrationContracts.cs | Put selectable-model filtering/deduplication/default insertion in IntegrationModel.Selectable(IEnumerable of IntegrationModel); preserve native IDs, order and labels. |
+| IntegrationHttpClient.cs / BrowserHttpExecutor.cs | Remove parallel native hook/args parameters from CallStreamAsync; endpoint metadata owns them for either dispatch; share request validation/encoding where simpler. BrowserHttpExecutor.PollAsync consumes a typed endpoint and provider observation (result, active, progress key), preserving the existing inactivity policy without interpreting provider data. |
+| ChatGptIntegration.cs | Replace GetModelsAsync, SetModelAsync and SendCoreAsync wrappers with discovery and turn overrides. Keep raw catalog cache/refresh/account-marker behavior unchanged. Simplify project lookup to retain only matching IDs. Remove output-file mapping and filename helper once files return normalized results. |
+| GrokIntegration.cs | Replace model normalization and account/session wrappers with native discovery and turn overrides. Always restore history as before; keep native send and workspace validation. |
+| ChatGptAccountProtocol.cs | Remove ChatGptInputFile, ChatGptSendRequest and ChatGptSendResponse wrappers; SendAsync uses ChatContext, PromptRequest, new-chat flag, resolved project ID and workspace, returns nullable PromptResult; validate project and assistant ID here. BuildPayload uses existing input contracts. Keep exact preflight rejection, native security, one submission and reconciliation. |
+| ChatGptTypedHttpEndpoints.cs | Consolidate ordinary typed endpoint declarations for models, projects, preference, conversation, initialization, stream and files; keep dynamic paths provider-owned. Native JS endpoint checks remain independent allowlist safeguards rather than runtime configuration. Share selectable model normalization and model-effort ID formatting. |
+| ChatGptAccountFiles.cs | UploadAsync consumes IntegrationInputFile directly; DownloadAsync produces IntegrationOutputFile directly, with existing file existence/name/content-type handling. Keep registration, image parsing, processing verification and signed-transfer rules provider-specific. |
+| ChatGptConversationState.cs | WaitAsync maps provider observations into shared polling; keep exact message identity, progress and model mapping. Remove only execution metadata fields with no readers or observable effects (initialized default model, requested model experience, server TTFVT). |
+
+**Batman:** Existing session, transport, history builder and typed HTTP contracts are reused rather than replaced. No generic cache hierarchy: only ChatGPT currently needs raw-catalog caching and diagnostics. No generic upload pipeline, model preference mutation, mandatory polling, or conversation-parent convention. A second provider declares ModelEndpoint and implements SendAccountTurnAsync returning PromptResult directly, or opts into PollAsync with its own observation mapping; a native provider overrides discovery and send like Grok. No Gemini production code or endpoints. Explicit nullable continuation rejection is confined to the new account contract; exceptions never trigger recreation.
+
+**Verification design:** Extend the existing account-login fake-host harness with a fixture provider declaring typed model/turn endpoints, direct completion and optional polling; preserve existing ChatGPT and Grok assertions. Adapt structural checks to verify base-owned session invocation rather than requiring duplicate wrappers. Extend contract probe for endpoint-native arguments and validation. Run the full plan developer checks.
+
+**Expected LOC balance:** Current five ChatGPT C# files 1348 lines, Grok C# 60, account base 30, browser base 275, HTTP client 239, executor 84, integration contracts 60. Estimate 150-230 deleted and 110-180 added production lines including moved endpoint declarations; 2:1 is not established by this inventory. Measure actual git numstat against fixed base and before/after physical counts after implementing the smallest coherent change. If target is not met, do not proceed to Code Review without owner decision; do not remove meaningful provider behavior or compress formatting for the metric.
+
+**Authority:** Step 2 developer proposal under the reviewed plan; no change to acceptance criteria.
+
+### 2026-12-01 - Step 2 owner decision required
+
+Status: BLOCKED on reduction acceptance. Candidate implementation remains in the task worktree; not accepted or handed to Code Review.
+
+| Changed production area | Added | Deleted | Before LOC | After LOC |
+| --- | ---: | ---: | ---: | ---: |
+| ChatGPT | 87 | 200 | 1348 | 1235 |
+| Grok | 18 | 29 | 60 | 49 |
+| Integration abstractions | 57 | 48 | 299 | 308 |
+| Browser integration | 73 | 5 | 389 | 457 |
+| Total | 235 | 282 | 2096 | 2049 |
+
+Fixed-base git numstat includes moved code; physical LOC measured over changed production files. Ratio 1.20:1, net reduction 47 lines. Required 2:1 not met. At current additions, 188 further deletions would be necessary without any additional lines. The reusable session and polling abstractions incur real shared code; most remaining provider logic has distinct protocol semantics. No claim that a better architecture is impossible.
+
+Verified: Release builds of ChatGPT and Grok projects (zero warnings/errors); account-login-flow.ps1; grok-account-login-flow.ps1; grok-architecture.ps1; chatgpt-conversation-unavailable.test.js (7/7); chatgpt-account-protocol-flow.ps1; git diff --check. PowerShell scripts used process-scoped ExecutionPolicy Bypass after signing-policy rejection.
+
+Outstanding: full endpoint inventory consolidation, representative second-provider fixture, remaining developer verification and independent review/testing. Candidate design changes include base-owned account operations, model normalization, restoration, endpoint-owned streaming native hooks, optional polling, and direct integration file/result contracts. No full behavior-preservation or release-readiness claim. Owner decision required before proceeding with a weaker reduction target.
+
+### 2026-12-01 - Owner-approved endpoint definition redesign
+
+**Change:** Replace provider-owned HTTP turn orchestration with HttpAccountIntegrationBase<TEndpoints>. Keep the native BrowserAccountIntegrationBase path for Grok. Provider definitions describe typed calls and mappings; shared code executes them. Property names are Models, Send, Conversation, Prepare, Projects, Upload, Download or other operation names without Endpoint suffix. Preserve fixed baseline, 2:1 reduction target and existing behavior; no approval to remove reasoning or tool metadata.
+
+**Authority:** Owner approved the generic design and property naming in execution exec_6f637e2b41854820a110e2a82d9ab3fe. Supersedes the earlier virtual SendAccountTurnAsync design for HTTP providers only.
+
+**Structural inventory:**
+
+| Production file | Changes |
+| --- | --- |
+| BrowserAccountIntegrationBase.cs | Remove unused ModelEndpoint default; retain native DiscoverModelsAsync and common authorized restoration lifecycle. |
+| HttpAccountIntegrationBase.cs (new) | Generic HTTP account implementation with TEndpoints constraint. Shared DiscoverModelsAsync, LoadModelsAsync, SendAccountTurnAsync and turn submission/reconciliation. Connection-local optional model cache, operation-local endpoint bindings. |
+| BrowserEndpoints.cs (new) | Define normalized endpoint contracts using existing HttpEndpoint and one bound call record to carry request values. Optional operations have null/default implementations; define per-turn state/mapping contract only as needed for direct and polled responses. |
+| ChatGptIntegration.cs | Reduce account integration to generic base registration, required constructor and typed diagnostics adapter. Preserve guest. |
+| ChatGptTypedHttpEndpoints.cs | Implement ChatGptEndpoints with Models, project pagination, provider settings and typed endpoint declarations. Retain model catalog DTOs and mapping. |
+| ChatGptAccountProtocol.cs | Replace SendAsync orchestration with turn-specific endpoint bindings and request/response mappings; remove redundant endpoint and payload construction. |
+| ChatGptConversationState.cs | Provide observation mapping for shared polling and preserve exact turn, served model/effort, analysis, citations and tool metadata. Consolidate duplicate traversal only where verified. |
+| ChatGptAccountFiles.cs | Reuse endpoint definitions and file contracts; retain provider-specific processing and validation. |
+| BrowserHttpExecutor.cs / IntegrationHttpClient.cs | Reuse existing typed ordinary/stream dispatch and polling; change only to support concrete missing common operation semantics. |
+
+**Ownership:** Provider definition has no browser/session owner; mutable turn bindings are isolated per send. Shared base owns authorization, pre-submission stale-conversation recovery, one submission, optional polling, result retrieval and cache isolation. Provider owns protocol mappings and explicit deviations. No speculative API or Gemini production endpoints, no guest redesign.
+
+**Expected balance:** Previous candidate measured 235 added / 282 deleted. This redesign must demonstrate net simplification against the original fixed base, including all new types. No numerical savings assumed before measurement. If the target remains infeasible, report actual evidence; do not silently lower it.
+
+**Verification:** Preserve existing behavioral tests; update architecture assertions to verify generic base ownership. Add test-only HTTP provider with typed model and direct send declarations plus optional polling. Verify overlapping turns, authorization, cache refresh, exact IDs and no replay. Independent review remains required.
+
+### 2026-12-01 - Generic redesign development result
+
+**Status: BLOCKED - owner decision required.** The generic implementation and second-provider fixture are working, but the agreed reduction target is not met.
+
+Fixed-base production diff, including both new source files: 500 added, 504 deleted, 2096 before and 2092 after. Deletion/addition ratio 1.008:1 (required 2:1). Net reduction four lines. No test or documentation lines included.
+
+Verified: ChatGPT and Grok Release project builds; chatgpt-account-protocol-flow.ps1; account-login-flow.ps1 including a second HTTP provider with direct and stream/poll completion; grok-account-login-flow.ps1; grok-architecture.ps1; agent-provider-lifetime.ps1; diagnostics-architecture.ps1; browser-provider-operations.test.js and chatgpt-conversation-unavailable.test.js (14/14 combined); architecture.ps1; git diff --check. Independent review, full developer verification and live testing remain outstanding.
+
+The ChatGPT account integration inherits HttpAccountIntegrationBase<ChatGptEndpoints>; shared code owns HTTP dispatch, model cache and turn reconciliation. Endpoint properties use operation names without the Endpoint suffix. Provider-specific project lookup, file handling, native preparation and response interpretation remain necessary in this candidate. The example provider proves the tested reuse paths, not compatibility with live Gemini. The extra shared abstractions are not justified by immediate LOC savings alone.
+
+No commit, push, deployment or review handoff authorized under the existing reduction gate. Retain candidate in the task worktree for owner decision. Do not weaken behavior or compress formatting to satisfy the ratio.
+
+### 2026-12-01 - Owner-requested additional simplification pass
+
+**Authority:** Owner requests another pass and explicitly requires retention of diagnostics (execution exec_59ba4c4a5e23489c87124fa6f9d57763). Keep the original reduction gate, generic design and all existing behavior.
+
+**Design:** No new production abstractions, dependencies or files. ChatGptAccountFiles.ReadImageDimensions uses the existing .NET bounded stream read and span signature comparisons; preserve accepted formats, size limits and dimension checks. UploadAsync computes the image use case once. ChatGptModelCatalogProbe.ToModels reuses IntegrationModel.Normalize for existing deduplication and fallback behavior. ChatGptConversationState.Inspect reuses the current-turn assistant sequence and simplifies identical final-metadata branches. ChatGptExecution uses the same min/max calculations without repeated nullable branches. Remove the empty request marker type in favor of the already-used object request type for GET endpoints. Preserve all diagnostic strings and emission points. Add coverage of image header formats and unchanged diagnostics where applicable. Do not move provider-specific logic into a shared file merely to reduce provider LOC. No payload field removals or changes to native runtime discovery/security.
+
+**Expected effect:** A modest real reduction; 2:1 is not predicted. Measure from both fixed base and previous candidate; report limitations and stop if gate remains unmet.
+
+**Additional pass result:** 534 production additions, 564 deletions; net reduction 30 lines against the fixed baseline. Ratio 1.056:1. Expanded protocol, integration contracts, account login and diagnostics architecture tests passed. No diagnostic messages or native browser preparation removed. Original 2:1 gate remains unmet; no commit, push or handoff.
+
+### 2026-12-01 - Owner stop and runtime failure investigation
+
+Owner requested stopping LOC reduction at the current result and continuing the workflow after investigating two errors. The 2:1 target was not achieved; retain actual measurements. Both failed agent messages (20:31 and 21:33 local time) failed in the running baseline before submission with BrowserRequestNotSubmittedException: invalid conduit token. Successful turns intervened; one failure was on a fresh host and one on a warm host. No contemporary response capture was available, so the upstream cause is not established.
+
+Design: repair the diagnostic gap only in account-transport.js nativeAccountTurnHeaders. Report fixed categories for empty response, missing field, empty value, excessive length or invalid line break. Preserve current validation, authorization, no-replay behavior and existing error message. Extend chatgpt-account-api.test.js to verify failure classification, diagnostic redaction and zero submissions. No retries, security changes or speculative provider protocol changes. Independent live testing must assess recurrence; do not represent diagnostics as a root-cause fix.
+
+### 2026-12-01 - Step 2 developer verification and owner direction
+
+Owner instruction: stop the simplification pass and follow workflow (exec_66d2de4f392c4d1aa20550574e582a0d). Interpreted as acceptance of the measured reduction for this revision, not achievement of 2:1, waiver of independent verification or approval to merge. Final production diff: 542 added, 565 deleted, 23 net reduction, 1.042:1. The diagnostic addition is included. Generated artifacts, tests and documentation excluded.
+
+Verification: Release solution build PASS (one unrelated WhatsApp CS0114 warning); integration contracts probe PASS; chatgpt-account-protocol-flow.ps1, account-login-flow.ps1, grok-account-login-flow.ps1, integration-cancellation-contract.ps1, integration-resources.ps1, browser-admission-wait.ps1, conversation-restore-prompt.ps1 all PASS; node --test tests/*.test.js 145/145 PASS; architecture.ps1, grok-architecture.ps1, agent-provider-lifetime.ps1 and diagnostics-architecture.ps1 all PASS. Evidence: executions 12569-12572. Build-generated line-ending-only change excluded.
+
+The two observed baseline runtime failures remain an unresolved upstream-cause investigation. Safe invalid-response diagnostics added and tested; no claim that recurrence has been fixed. Independent reviewer must assess the changes and live testing must assess provider behavior. Proceed to Step 3 under the owner direction; retain explicit merge approval stop.

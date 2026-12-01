@@ -1,4 +1,5 @@
 using System.Reflection;
+using Mezhs.Browser;
 using Mezhs.Integrations.Browser;
 
 namespace Mezhs.Integrations.Grok;
@@ -17,35 +18,23 @@ public sealed class GrokAccountIntegration : BrowserAccountIntegrationBase
     protected override Assembly BrowserModuleAssembly => typeof(GrokAccountIntegration).Assembly;
     protected override string BrowserModuleResourceName => "Mezhs.Integrations.Grok.BrowserModule";
 
-    public override Task<IReadOnlyList<IntegrationModel>> GetModelsAsync(
-        CancellationToken cancellationToken = default) =>
-        AccountSession.UseAuthorizedAsync<IReadOnlyList<IntegrationModel>>(async (transport, token) =>
-        {
-            var discovered = await transport.InvokeAsync<IntegrationModel[]>(
-                "getModels", cancellationToken: token);
-            return [new IntegrationModel("default", "Default"), ..discovered
-                .Where(model => !string.IsNullOrWhiteSpace(model.Id) &&
-                                !string.IsNullOrWhiteSpace(model.Name) &&
-                                !string.Equals(model.Id, "default", StringComparison.OrdinalIgnoreCase))
-                .DistinctBy(model => model.Id, StringComparer.OrdinalIgnoreCase)];
-        }, cancellationToken);
+    protected override bool SupportsModelSelection => true;
+    protected override bool CanContinue(ChatContext chat) => false;
+    protected override bool RestoreHistoryForNewConversation(ChatContext chat) => true;
 
-    // Native browser module selects the model within the isolated chat operation.
-    protected override Task SetModelAsync(ChatContext chat, string model,
-        CancellationToken cancellationToken = default) => Task.CompletedTask;
+    protected override async Task<IReadOnlyList<IntegrationModel>> DiscoverModelsAsync(
+        IChatBrowserTransport transport, string? accountMarker, CancellationToken cancellationToken) =>
+        await transport.InvokeAsync<IntegrationModel[]>("getModels", cancellationToken: cancellationToken);
 
-    protected override Task<PromptResult> SendCoreAsync(
-        ChatContext chat, PromptRequest request,
-        CancellationToken cancellationToken = default) =>
-        AccountSession.UseAsync(async (transport, token) =>
-        {
-            var prompt = await BuildRestorePromptAsync(chat, request.Text, token);
-            var response = await transport.InvokeAsync<GrokSendResponse>(
-                "newChat", new GrokSendRequest(prompt, request.Model, request.MessageId), token);
-            return new PromptResult(
-                response.Text, CreateMessageId(), request.Model ?? "default",
-                RemoteChatUrl: response.ChatUrl);
-        }, cancellationToken, chatId: chat.Id);
+    protected override async Task<PromptResult?> SendAccountTurnAsync(
+        IChatBrowserTransport transport, ChatContext chat, PromptRequest request,
+        bool newChat, CancellationToken cancellationToken)
+    {
+        var response = await transport.InvokeAsync<GrokSendResponse>(
+            "newChat", new GrokSendRequest(request.Text, request.Model, request.MessageId), cancellationToken);
+        return new PromptResult(response.Text, CreateMessageId(), request.Model ?? "default",
+            RemoteChatUrl: response.ChatUrl);
+    }
 
     private static IntegrationConnection Validate(IntegrationConnection connection)
     {
