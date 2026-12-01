@@ -1,7 +1,9 @@
 # Development Workflow
 
-This workflow defines the available activities. It does not require a
-separate step or agent for each activity.
+## Responsibility
+
+Define activity order, transitions, execution authority, approval,
+recursion and escalation. Role instructions define activity procedures.
 
 ## Starting work
 
@@ -34,8 +36,6 @@ Initial steps produce a deliverable. Recursive steps validate and
 correct a deliverable. Repeat recursive steps according to the rules
 below. Final steps complete the task.
 
-Reflection may be brief.
-
 ## Execution
 
 Only one agent or chat may actively work on a task at a time.
@@ -45,7 +45,7 @@ a fresh agent.
 Before advancing:
 
 - Complete the current step's deliverable.
-- Record relevant evidence, limitations and decisions.
+- Record the relevant revision, actions, results, limitations and decisions.
 - Commit changes on the task branch.
 - Push relevant artifacts before a fresh handoff or owner confirmation.
 
@@ -60,7 +60,7 @@ presents the candidate to the owner. Stop for explicit confirmation.
 Neither gate requires a separate agent.
 
 - Before Development: present the plan and justified code-level design.
-  Include the affected file and location even for a trivial change.
+  Follow [Research & Design](research-design.md) for the design deliverable.
   You may prepare planning artifacts and run research experiments before
   approval. Do not start production implementation before approval.
 - Before Deploy: present the completed implementation.
@@ -84,8 +84,8 @@ together. Do not expand the task into speculative work.
 On repetition, independently verify the previous iteration's
 corrections and check for regressions. Then complete the normal scope.
 
-Report the reviewed revision, findings, corrections, verification and
-limitations. Report two separate judgments and explain each:
+Record findings, corrections and verification. Report two separate
+judgments and explain each:
 
 - Validation: PASS / FAIL / BLOCKED.
 - Recursion required: YES / NO.
@@ -98,7 +98,8 @@ Evaluate acceptance criteria relevant to the current step.
 Record unmet and unverified criteria.
 Never report PASS for required verification that you did not perform.
 
-Require recursion only when corrections warrant fresh validation:
+Require recursion only when a fresh agent can meaningfully validate a
+corrected candidate. Apply these conditions:
 
 - **Plan Review:** Substantial changes to the proposed logical design,
   or substantial changes to requirements, verification or workflow that
@@ -114,16 +115,14 @@ Require recursion only when corrections warrant fresh validation:
   regressions from the corrections. Consider verification evidence.
   Do not require recursion when the risk is negligible.
 
-Logical design includes ownership, responsibilities, dependency
-direction, data and execution flow. Ordinary helpers, parameters and
+See [Research & Design](research-design.md#design) for the definition of logical design. Ordinary helpers, parameters and
 clarifications do not themselves trigger recursion. Do not use line
 count or number of findings to determine whether a change is substantial.
 
 If recursion is required, hand off the corrected candidate to a fresh
 agent for the same step. Do this even if validation passed.
 Advance only with PASS and no further recursion.
-Require recursion only when a fresh agent can meaningfully validate a
-corrected candidate. Do not use recursion to transfer unresolved blockers.
+Do not use recursion to transfer unresolved blockers.
 If progress stalls, reassess the approach. Consult the owner when necessary.
 
 ## Escalation and judgment
@@ -131,12 +130,12 @@ If progress stalls, reassess the approach. Consult the owner when necessary.
 If new evidence changes task complexity, risk or uncertainty, reconsider
 the design and revise the remaining steps as needed. Follow
 [Planning](plan.md#update-steps) to reassess agent boundaries and verification.
-If repeated fixes originate from
-the same design, reassess the design before another fix. Reassess the
+If repeated fixes originate from the same design, reassess the design before another fix. Reassess the
 design before introducing disproportionate complexity.
 
 Obtain owner approval for consequential deviations from the approved
-logical design, requirements or guarantees. This includes changes
+logical design, requirements or guarantees. Obtain approval before
+changing agreed workflow obligations. This includes changes
 during review and testing. Choose ordinary implementation details
 at your discretion. Do not return to an earlier step without owner approval.
 
@@ -149,9 +148,17 @@ Record omissions or deviations and their reasons for Reflection.
 Do not use this discretion to bypass owner approval, agreed requirements
 or authority restrictions. Explicit owner instructions take precedence.
 
+## Repository authority
+
+Create or reuse a task-named branch before task changes. Base a new branch
+on current `main`, or document its dependency on an unmerged branch.
 Keep implementation on the task branch until the owner approves the merge.
-Modify `main` only for approved releases, the report authorized in
-[Workflow Reflection](reflection.md), or explicit owner instructions.
+
+Modify `main` only for approved releases, explicit owner instructions,
+or a report from [Workflow Reflection](reflection.md).
+For the Reflection exception, commit and push only the report. Do not
+change the version, changelog, code, other task records or instructions.
+Obtain owner approval before further corrective action.
 
 ## Environment
 
