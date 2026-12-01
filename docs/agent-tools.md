@@ -1,5 +1,9 @@
 # Agent tools and command protocol
 
+## Responsibility
+
+Describe tool availability, command syntax and runtime protocol.
+
 MEŽS Agent exposes a small built-in command protocol. The **active policy** determines which commands are allowed. Other software and connected tools depend on the current host and available integrations; do not assume a particular CLI or provider is installed.
 
 ## Executable Agent commands
