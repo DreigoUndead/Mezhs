@@ -152,8 +152,8 @@ or authority restrictions. Explicit owner instructions take precedence.
 ## Repository authority
 
 Unless an exception below applies, create or reuse a task-named branch
-before repository changes. Base a new branch on current `main`.
-Document any dependency on an unmerged branch.
+before repository changes. Base a new branch on current `main`, or
+record its dependency on an unmerged branch.
 Keep implementation on the task branch until the owner approves the merge.
 
 Modify `main` only for approved releases, explicit owner instructions,
