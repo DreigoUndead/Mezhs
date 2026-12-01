@@ -34,8 +34,7 @@ Initial steps produce a deliverable. Recursive steps validate and
 correct a deliverable. Repeat recursive steps according to the rules
 below. Final steps complete the task.
 
-Reflection may be brief. For unsuccessful or abandoned tasks, do
-Reflection only at the owner's request.
+Reflection may be brief.
 
 ## Execution
 
@@ -95,6 +94,8 @@ PASS: Validation is complete and no blocking findings remain.
 FAIL: Unresolved validation failures remain.
 BLOCKED: An obstacle or owner decision prevents completion.
 
+Evaluate acceptance criteria relevant to the current step.
+Record unmet and unverified criteria.
 Never report PASS for required verification that you did not perform.
 
 Require recursion only when corrections warrant fresh validation:
@@ -102,7 +103,13 @@ Require recursion only when corrections warrant fresh validation:
 - **Plan Review:** Substantial changes to the proposed logical design,
   or substantial changes to requirements, verification or workflow that
   invalidate the prior assessment.
-- **Code Review:** Substantial changes to the implemented logical design.
+- **Code Review:** Require recursion when a correction meets one or
+  more of these conditions:
+  - Substantially changes the implemented logical design.
+  - Substantially changes behavior or guarantees.
+  - Introduces meaningful security or regression risks.
+  - Invalidates significant previous verification.
+  - Requires independent judgment that the current verification cannot provide.
 - **Testing:** Meaningful remaining risk of incorrect behavior or
   regressions from the corrections. Consider verification evidence.
   Do not require recursion when the risk is negligible.
@@ -115,13 +122,16 @@ count or number of findings to determine whether a change is substantial.
 If recursion is required, hand off the corrected candidate to a fresh
 agent for the same step. Do this even if validation passed.
 Advance only with PASS and no further recursion.
-Do not start a fresh agent solely because a failure or blocker exists.
+Require recursion only when a fresh agent can meaningfully validate a
+corrected candidate. Do not use recursion to transfer unresolved blockers.
 If progress stalls, reassess the approach. Consult the owner when necessary.
 
 ## Escalation and judgment
 
-If task complexity increases, reconsider the design, remaining steps,
-agent boundaries and verification. If repeated fixes originate from
+If new evidence changes task complexity, risk or uncertainty, reconsider
+the design and revise the remaining steps as needed. Follow
+[Planning](plan.md#update-steps) to reassess agent boundaries and verification.
+If repeated fixes originate from
 the same design, reassess the design before another fix. Reassess the
 design before introducing disproportionate complexity.
 
