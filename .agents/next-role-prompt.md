@@ -1,7 +1,9 @@
 # Next Role Prompt
 
-If a fresh agent is required, use a minimal, neutral handoff.
-Identify the next role and assigned task-plan step.
+## Responsibility
+
+Define the content and independence of fresh-agent handoffs.
+Use a minimal, neutral handoff. Identify the next role and assigned step.
 
 ## Template
 
