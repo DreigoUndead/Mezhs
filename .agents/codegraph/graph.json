@@ -378,44 +378,12 @@
       "raw": "https://github.com/openai/skills"
     },
     {
-      "from": 1,
-      "to": {
-        "type": "file",
-        "path": 24
-      },
-      "raw": "workflow.md"
-    },
-    {
       "from": 2,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/pull/21"
       },
       "raw": "https://github.com/DreigoUndead/Mezhs/pull/21"
-    },
-    {
-      "from": 3,
-      "to": {
-        "type": "file",
-        "path": 24
-      },
-      "raw": "workflow.md"
-    },
-    {
-      "from": 3,
-      "to": {
-        "type": "file",
-        "path": 4
-      },
-      "raw": "deploy.md"
-    },
-    {
-      "from": 4,
-      "to": {
-        "type": "file",
-        "path": 10
-      },
-      "raw": "reflection.md"
     },
     {
       "from": 4,
@@ -426,36 +394,12 @@
       "raw": "versioning.md"
     },
     {
-      "from": 4,
-      "to": {
-        "type": "file",
-        "path": 24
-      },
-      "raw": "workflow.md"
-    },
-    {
       "from": 5,
       "to": {
         "type": "file",
         "path": 20
       },
       "raw": "skills/systematic-debugging/SKILL.md"
-    },
-    {
-      "from": 5,
-      "to": {
-        "type": "file",
-        "path": 24
-      },
-      "raw": "workflow.md"
-    },
-    {
-      "from": 5,
-      "to": {
-        "type": "file",
-        "path": 4
-      },
-      "raw": "deploy.md"
     },
     {
       "from": 6,
@@ -466,20 +410,20 @@
       "raw": "testing.md"
     },
     {
-      "from": 8,
+      "from": 9,
       "to": {
         "type": "file",
-        "path": 21
+        "path": 1
       },
-      "raw": "specification.md"
+      "raw": "batman.md"
     },
     {
-      "from": 8,
+      "from": 9,
       "to": {
         "type": "file",
-        "path": 24
+        "path": 12
       },
-      "raw": "workflow.md"
+      "raw": "robin.md"
     },
     {
       "from": 9,
@@ -506,30 +450,6 @@
       "raw": "workflow.md"
     },
     {
-      "from": 9,
-      "to": {
-        "type": "file",
-        "path": 7
-      },
-      "raw": "next-role-prompt.md"
-    },
-    {
-      "from": 10,
-      "to": {
-        "type": "file",
-        "path": 1
-      },
-      "raw": "batman.md"
-    },
-    {
-      "from": 10,
-      "to": {
-        "type": "file",
-        "path": 12
-      },
-      "raw": "robin.md"
-    },
-    {
       "from": 11,
       "to": {
         "type": "file",
@@ -544,14 +464,6 @@
         "path": 21
       },
       "raw": "specification.md"
-    },
-    {
-      "from": 12,
-      "to": {
-        "type": "file",
-        "path": 24
-      },
-      "raw": "workflow.md"
     },
     {
       "from": 13,
@@ -600,14 +512,6 @@
         "path": 24
       },
       "raw": "workflow.md"
-    },
-    {
-      "from": 22,
-      "to": {
-        "type": "file",
-        "path": 4
-      },
-      "raw": "deploy.md"
     },
     {
       "from": 23,
