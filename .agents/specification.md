@@ -1,6 +1,8 @@
 # Specification
 
-Use this format to create and maintain task plans and specifications.
+## Responsibility
+
+Define the format, storage and decision history of task records.
 
 ## Task plan format
 
@@ -51,10 +53,11 @@ confirmation points, before Development and before Deploy.]
 ```
 
 Use [Research & Design](research-design.md) for the code-level proposal.
-Leave ordinary implementation details to the Developer.
-
-Keep the plan and design in the task folder. Preserve linked design
-and research artifacts with the archived plan at deployment. Keep
+Keep task artifacts in `specifications/planned/<id>/`.
+Keep the design in the plan or a linked `design.md`. Preserve substantial
+research in a linked `research.md` when useful.
+At archival, move the task folder to `specifications/implemented/<id>/`.
+Preserve the plan and linked artifacts. Keep
 the active design consistent with accepted decisions; document
 consequential deviations. Record owner confirmations and the approved
 plan/design or implementation revision.
@@ -89,10 +92,8 @@ Omit fields that do not apply.
 - Keep the active requirements in the main sections of the plan.
 - Preserve the rationale for superseded decisions in `Changes`.
 - Distinguish proposed changes from accepted decisions.
-- Do not silently reverse an accepted decision or reintroduce a
-  previously rejected approach.
-- Reconsider a decision when materially new evidence or requirements
-  justify it. Identify what changed.
+- Follow [Workflow](workflow.md#escalation-and-judgment) when you reconsider
+  an accepted decision. Record what changed.
 
 The plan is the source of truth for its task.
 Do not duplicate its decisions in multiple documents.
