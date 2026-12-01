@@ -1,21 +1,14 @@
 # Deploy
 
-Finalize the owner-approved release. The last selected implementation
-or validation step is responsible for presenting the candidate for
-approval; a separate Deploy agent is not required.
+Finalize the owner-approved release.
 
-## Before approval
+## Release candidate
 
-- Present the task branch, PR or commit and a summary of delivered
-  behavior, code changes and consequential design deviations.
-- Report actual validation outcomes, verification evidence, known
+- Task branch, PR or commit and a summary of delivered behavior,
+  code changes and consequential design deviations.
+- Actual validation outcomes, verification evidence, known
   limitations and remaining risks.
-- Propose release notes and a version change when applicable.
-
-Request explicit owner approval to merge the completed change into
-`main` and stop. Follow the owner authority rules in
-[Workflow](workflow.md). Plan and design confirmation is not merge
-approval.
+- Proposed release notes and version change when applicable.
 
 ## Finalization
 
@@ -32,9 +25,5 @@ After approval:
    following [Versioning](versioning.md).
 4. Verify the released revision and clean up the merged task branch.
 
-If the implementation changes materially after approval, obtain renewed
-owner approval before merging. If finalization fails, report the
-actual state rather than claiming release success.
-
-After successful deployment, continue to
-[Workflow Reflection](reflection.md) using the planned agent boundary.
+If finalization fails, report the actual state rather than claiming
+release success.
