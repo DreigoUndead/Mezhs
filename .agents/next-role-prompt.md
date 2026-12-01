@@ -1,21 +1,24 @@
 # Next Role Prompt
 
-Use a minimal, neutral handoff that identifies the next
-agent's role and assigned task-plan step.
+Use a minimal, neutral handoff when a fresh agent is required.
+Identify the next role and assigned task-plan step.
 
 ## Template
 
     <Role> — <Step number> — <Task title>
 
     Repository: <repository, if needed>
-    Branch: <task branch>
+    Branch: <task branch or main for post-deployment reflection>
     Plan: <plan path>
 
-Use the step number defined in the task plan.
-The same role may appear in multiple sequential steps.
+Use the step number defined in the task plan. The same role may
+appear in multiple sequential steps.
 
-For a Small task without a written plan, use step 1
-and replace the Plan field with a brief task description.
+For a task without a written plan, use the assigned step number
+(or step 1 when no numbering exists) and replace the Plan field
+with a brief task description including the approved change and
+verification requirements when needed. For Reflection, use the
+archived plan path or task identity and released revision.
 
 ## Independence
 
@@ -24,8 +27,10 @@ Do not include:
 - Previous agent's actions or explanations.
 - Earlier findings, fixes, suspicions or recommendations.
 - Suggested conclusions or areas to investigate.
-- Copied requirements, decisions or verification reports.
+- Copied requirements, decisions or verification reports when they
+  are available in the repository.
 - Extra instructions unrelated to locating the assignment.
 
-The next agent must obtain its context from the repository
-and task plan, not from the caller's narrative.
+The next agent must obtain its context from the repository and task
+plan, not from the caller's narrative. Reflection may also inspect
+the actual execution history.
