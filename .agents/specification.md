@@ -94,8 +94,6 @@ Omit fields that do not apply.
   previously rejected approach.
 - Reconsider a decision when materially new evidence or requirements
   justify it. Identify what changed.
-- Obtain owner approval before changing an owner-approved requirement,
-  guarantee or consequential architectural decision.
 
 The plan remains the source of truth for its task. Avoid duplicating
 its decisions across multiple documents or turning its Changes
