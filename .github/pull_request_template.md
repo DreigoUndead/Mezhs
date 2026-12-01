@@ -1,5 +1,5 @@
-Use this template to record evidence. Follow [Workflow](../.agents/workflow.md)
-for execution and approval rules and [Versioning](../.agents/versioning.md)
+Use this template to record evidence. Follow [Workflow](https://github.com/DreigoUndead/Gotham/blob/main/workflow.md)
+for execution and approval rules and [Repository strategy](https://github.com/DreigoUndead/Gotham/blob/main/conventions/repository.md)
 for release metadata rules.
 
 ## Change
@@ -19,7 +19,7 @@ Summary:
 - [ ] Owner confirmed plan and design before implementation
 - [ ] Developer verification and selected validation steps completed
 - [ ] Evidence records exact revision, design deviations and known limitations
-- [ ] Task folder, if present, remains in planned/ until owner-approved Deploy
+- [ ] Task folder, if present, remains in planned/ until owner-approved Finalization
 - [ ] Release summary and suggested bump type documented; current specs updated if needed
 - [ ] VERSION and CHANGELOG.md unchanged on this branch
 

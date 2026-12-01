@@ -81,4 +81,4 @@ The guest `empty_guest_reply` (conversation started but response unreadable), `g
 
 This is a historical investigation and list of possible improvements, **not an active task, approved plan or agent instruction file**. Some entries were resolved after the assessment. Verify current source and tests before acting.
 
-To work on an unresolved item, create a separate change plan under `specifications/planned/` and follow [the development workflow](../../.agents/workflow.md). Do not implement the whole backlog as one task.
+To work on an unresolved item, create a separate change plan under `specifications/planned/` and follow [the development workflow](../../AGENTS.md). Do not implement the whole backlog as one task.

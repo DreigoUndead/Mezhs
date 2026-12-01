@@ -7,7 +7,8 @@ Branch: workflow-research-design-reflection
 
 Replace task classifications with value-based step selection and agent
 allocation. Add Research & Design, pre-development confirmation,
-role-specific recursion, post-deployment Workflow Reflection and Robin.
+role-specific recursion, post-finalization Workflow Reflection and Robin.
+Use Gotham as the shared workflow source instead of hosting generic instructions in MEŽS.
 Preserve existing engineering principles, isolation and credential
 procedures, release mechanics and owner authority.
 
@@ -26,7 +27,7 @@ approval and validation proportional without sacrificing judgment.
 - [ ] Workflow and role instructions consistently describe the agreed
   value-based process, without Small/Standard/High-risk tiers.
 - [ ] Design is a justified code-level proposal; approval is required
-  before Development and before Deploy by default.
+  before Development and before Finalization by default.
 - [ ] Recursive validation separates outcome from the need for fresh
   validation, using role-specific criteria.
 - [ ] Reflection evaluates execution costs, justified omissions and
@@ -40,28 +41,20 @@ approval and validation proportional without sacrificing judgment.
 
 ## How
 
-New guidance files:
-- `.agents/research-design.md`: technical discovery, design footprint,
-  signatures, rationale, alternatives and pre-development deliverable.
-- `.agents/robin.md`: execution efficiency and justified omissions.
-- `.agents/reflection.md`: post-deployment analysis and report authority.
+Use [Gotham](https://github.com/DreigoUndead/Gotham/blob/main/AGENTS.md) as the authoritative source of shared
+workflow, roles, Batman, Robin, skills and conventions. Remove the local
+copies. Reference Gotham from root AGENTS.md and active consumers.
 
-Update existing role instructions and their consumers:
-- `.agents/workflow.md`: shared step selection, gates, agent boundaries,
-  recursion and escalation.
-- `.agents/plan.md`, `.agents/plan-review.md`: request sanity, selection,
-  design validation and process review.
-- `.agents/development.md`, `.agents/code-review.md`, `.agents/testing.md`:
-  approved logical design and verification. Recursion criteria live
-  exclusively in workflow.md.
-- `.agents/deploy.md`: approval handoff, archival and Reflection.
-- `.agents/specification.md`, `.agents/next-role-prompt.md`: proportional
-  artifacts, decisions and handoff.
-- `.agents/batman.md`: technical challenge of requests and decisions.
-- `.agents/mezhs.md`: execution-history references for Reflection and
-  a reminder about the existing completion policy.
-- `AGENTS.md`, `.agents/skills/repository-change-workflow/SKILL.md`,
-  `.github/pull_request_template.md`: align entry points and template.
+Keep project-specific instructions in `.agents/project.md`.
+Preserve `.agents/mezhs-testing.md` and integration diagnostics.
+Use the Gotham MEŽS environment profile for agent creation, history
+and completion policy. Keep the existing documentation and specification
+paths as explicit project overrides. Use Gotham's default repository
+strategy for the existing MEŽS release process.
+
+Update the README, PR template, agent tool reference, backlog and active
+plans that reference removed instruction files. Preserve historical task
+records and agreed task-specific verification obligations.
 
 Do not rewrite historical plans or change runtime policies, source,
 VERSION or CHANGELOG on the task branch.
@@ -76,9 +69,9 @@ VERSION or CHANGELOG on the task branch.
 2. **Review** — owner reviews the draft and decides whether additional
    independent validation or corrections are valuable. No merge before
    explicit approval.
-3. **Deploy** — only after owner approval; follow the approved release
+3. **Finalize** — only after owner approval; follow the approved release
    process.
-4. **Workflow Reflection** — after successful Deploy; assess actual
+4. **Workflow Reflection** — after successful Finalization; assess actual
    execution and preserve findings if valuable.
 
 Separate runtime Testing is not selected for this documentation-only
@@ -91,7 +84,7 @@ may request fresh review or further verification.
 - Compare the task branch against its base and check the affected
   files for obsolete classification references.
 - Preserve the existing credential and isolated testing procedures.
-- Check local Markdown links and approval/recursion continuity across
+- Check local Markdown links, shared Gotham references and approval/recursion continuity across
   active instructions.
 - Confirm main and release metadata are untouched by drafting.
 
@@ -172,5 +165,20 @@ Keep release metadata in Versioning and the PR template focused on evidence.
 **Reason:** Remove duplicate rules and mixed responsibilities without
 changing agreed workflow behavior or testing safeguards.
 **Authority:** Owner approved the responsibility cleanup.
+
+### 2026-12-01 — Adopt Gotham
+
+**Change:** Move shared instruction ownership to Gotham. Replace local
+generic instructions with a reference from AGENTS.md. Keep MEŽS product
+testing, diagnostics, current specifications and release conventions.
+Update active instruction references. Keep historical records unchanged.
+**Reason:** Reuse one workflow across projects and avoid maintaining
+duplicate instructions.
+**Authority:** Owner requested the Gotham migration on this branch.
+**Trade-off:** Keep existing docs and specifications paths as explicit
+overrides to avoid a separate repository-wide relocation. Include release
+reference documentation in the approved implementation candidate.
+**Verification:** Static reference and tree checks; no runtime behavior
+change or live agent execution is claimed.
 
 The draft is not yet approved for release.
