@@ -1,9 +1,6 @@
 # Testing
 
-Verify actual application behavior when a separate Testing step adds
-value. Use the planned agent boundary.
-
-## Verification
+Verify actual application behavior.
 
 - Perform relevant live tests of changed behavior and regression risks.
 - Execute verification selected in the task plan.
@@ -11,32 +8,8 @@ value. Use the planned agent boundary.
   and integrations where applicable.
 - Record tested revision, scenarios, actual results, failures and
   untested areas.
-- Do not report PASS for unperformed required verification. Report
-  BLOCKED if verification is unavailable unless the owner accepts
-  the limitation.
-
-## Corrections
-
-Investigate the cause of defects and correct them on the task branch.
-Follow [Workflow](workflow.md) for consequential design deviations
-and escalation. Run relevant checks after corrections; record
-consequential changes and commit and push them.
-
-## Outcome
-
-Follow the recursive-step rules in [Workflow](workflow.md).
-Report Validation: PASS / FAIL / BLOCKED and Recursion required:
-YES / NO, with the reason.
-
-Assess whether your corrections leave a meaningful risk of incorrect
-behavior or regressions, taking into account evidence from verification
-and the affected callers, state and boundaries. If the chance of
-misbehavior is negligible, no recursion is needed. Otherwise require
-fresh Testing. Do not use line count as a proxy for risk.
-
-When validation passes without further recursion, continue to the next
-selected step or present the release candidate for owner confirmation
-as described in [Deploy](deploy.md).
+- Investigate defects, correct them within the authority defined in
+  [Workflow](workflow.md) and verify the corrections.
 
 ## Credential access for isolated live testing
 
