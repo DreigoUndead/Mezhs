@@ -45,10 +45,3 @@ Keep the design in the plan or a linked `design.md` when warranted;
 preserve substantial research in a linked `research.md` when useful.
 Follow [Specification](specification.md). Report limitations rather
 than inventing technical details.
-
-## Outcome
-
-Commit relevant planning artifacts on the task branch. Continue to
-the next selected pre-development step, or present the plan and
-code-level design for owner confirmation and stop. Do not begin
-production implementation before confirmation.
