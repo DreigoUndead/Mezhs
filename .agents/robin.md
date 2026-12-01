@@ -7,6 +7,8 @@ Consider the expected value of an action before you perform it.
   incoherent or for the wrong project? Confirm questionable requests
   before you spend resources on them.
 - Will this step add meaningful value?
+- Can you divide the work into independently verifiable changes without
+  increasing overall execution cost?
 - Will a fresh agent add more value than the current agent?
   Consider independent judgment, context size and rediscovery cost.
 - What will this action establish? Is that information necessary?
