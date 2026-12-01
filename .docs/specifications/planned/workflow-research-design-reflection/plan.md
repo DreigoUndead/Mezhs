@@ -46,7 +46,8 @@ workflow, roles, Batman, Robin, skills and conventions. Remove the local
 copies. Reference Gotham from root AGENTS.md and active consumers.
 
 Keep project-specific instructions in `.agents/project.md`.
-Preserve `.agents/mezhs-testing.md`. Move integration diagnostics to
+Keep `.agents/mezhs-testing.md` for isolation and `.agents/credentials.md`
+for authorized credential sharing. Move integration diagnostics to
 `.docs/reference/`. Use the Gotham MEŽS environment profile for agent
 creation, history and completion policy. Use Gotham's documentation
 structure and default repository strategy. Retain the current behavior
@@ -198,5 +199,20 @@ The runtime instruction URLs target main and become usable after integration.
 **Verification:** Compare source and destination trees, check local links
 and confirm relocated historical records retain their contents.
 Runtime and test execution are not claimed.
+
+### 2026-12-01 — Credential sharing across worktrees
+
+**Change:** Move credential and browser-profile procedures from
+`.agents/mezhs-testing.md` to `.agents/credentials.md`. Reference the new
+file from project and testing instructions. Define how to locate, verify,
+reference and clean up authorized credential sources in new worktrees.
+Preserve inactive-profile exclusivity and the explicit one-use VSS
+authorization requirement.
+**Reason:** Ignored files do not appear in new worktrees automatically.
+Credential access must have one discoverable owner independent of Testing.
+**Authority:** Owner requested a workflow file for sharing credentials in
+new worktrees.
+**Verification:** Static documentation and reference checks only. No
+credential values accessed, linked or copied; no live authentication claimed.
 
 The draft is not yet approved for release.

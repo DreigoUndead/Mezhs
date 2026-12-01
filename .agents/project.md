@@ -18,6 +18,11 @@ MEŽS also keeps current requirements and behavior in
 `.docs/specifications/current/`. Keep these specifications aligned
 with accepted requirements.
 
+## Credentials
+
+Follow [MEŽS Credentials](credentials.md) when a task needs credentials
+in a new worktree or isolated environment.
+
 ## Isolated live testing
 
 Follow [MEŽS Testing](mezhs-testing.md) when running isolated live tests
