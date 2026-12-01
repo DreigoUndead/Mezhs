@@ -5,4 +5,4 @@ description: Follow the repository's value-driven development, validation, owner
 
 # Repository Change Workflow
 
-**Read [the authoritative workflow](../../workflow.md).** It defines step selection, agent boundaries, recursion, escalation, approval and reflection. Apply [Batman](../../batman.md) and [Robin](../../robin.md). Do not duplicate those rules here.
+**Read [the authoritative workflow](../../workflow.md).** It defines step selection, agent boundaries, recursion, escalation, approval and reflection. Do not duplicate those rules here.
