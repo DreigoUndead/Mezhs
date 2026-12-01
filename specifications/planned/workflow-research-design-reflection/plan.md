@@ -122,4 +122,14 @@ rules and improve maintainability.
 completion-policy interaction is only a reminder, and requested
 centralization and deduplication.
 
+### 2026-12-01 — Rule ownership and executable steps
+
+**Change:** Require Batman and Robin through workflow.md only. Move
+step-value and fresh-agent questions to Robin. Require the Planner to
+create and justify an ordered sequence of executable task steps.
+**Reason:** Owner review identified duplicated references and insufficiently
+explicit planning instructions.
+**Authority:** Owner review points 1–4. ASD-STE100 usage is being evaluated;
+no strict conformance requirement has been introduced.
+
 The draft is not yet approved for release.
