@@ -442,6 +442,14 @@
       "raw": "specification.md"
     },
     {
+      "from": 11,
+      "to": {
+        "type": "file",
+        "path": 24
+      },
+      "raw": "workflow.md#escalation-and-judgment"
+    },
+    {
       "from": 13,
       "to": {
         "type": "file",
@@ -720,6 +728,14 @@
         "path": 69
       },
       "raw": "mezhs.yaml"
+    },
+    {
+      "from": 34,
+      "to": {
+        "type": "file",
+        "path": 26
+      },
+      "raw": "../AGENTS.md"
     },
     {
       "from": 34,
