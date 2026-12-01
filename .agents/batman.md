@@ -56,3 +56,7 @@ one source of truth.
 
 Do not invent problems or build machinery merely to
 protect against hypothetical failures.
+
+Exercise judgment if a guideline is counterproductive for the task.
+Record the deviation and reason for review and Reflection, within
+the authority and approval boundaries in [Workflow](workflow.md).
