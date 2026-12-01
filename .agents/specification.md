@@ -5,7 +5,8 @@ Defines the format and maintenance rules for task plans and specifications.
 ## Task plan format
 
 Keep the record proportional to the task. Use a written plan when
-preserving it adds value; otherwise use a brief task description.
+preserving it adds value. Otherwise, use a brief task description with
+the proposed change, affected locations, steps and verification.
 
 ```markdown
 # [Task title]
@@ -49,7 +50,7 @@ confirmation points, before Development and before Deploy.]
 [Changes and new decisions made after the initial plan.]
 ```
 
-Include only the roles and steps that add value. Use
+Use
 [Research & Design](research-design.md) for the code-level proposal,
 including affected files and symbols, footprint and rationale.
 Leave ordinary implementation details to the Developer.
