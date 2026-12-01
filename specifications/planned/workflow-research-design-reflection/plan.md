@@ -142,4 +142,22 @@ isolation procedures without rewriting them.
 introducing a formal compliance requirement or changing behavior.
 **Authority:** Owner approved the proposed use of ASD-STE100 principles.
 
+### 2026-12-01 — Established workflow review
+
+**Change:** Prefer applicable connected Git tools. Expand Code Review
+recursion criteria and reject blocker transfers. Reevaluate remaining
+steps through Planning when risk, complexity or uncertainty changes.
+Record revised steps and obtain approval for changes to agreed workflow
+obligations. Evaluate acceptance criteria during validation and report
+all dispositions before Deploy. Treat design signatures as logical
+structure, not exact implementation contracts. Reassess verification
+when the release base changes. Remove guidance for unsuccessful-task
+Reflection. Ask Robin whether independently verifiable subdivisions
+reduce execution cost. Define how to update workflow instructions.
+**Reason:** Preserve verification guarantees and adaptability without
+adding unnecessary roles or process requirements.
+**Authority:** Owner accepted review points 1 and 4.1–4.7, requested
+step planning reuse and workflow update guidance, and approved only
+point 5.2 from the additional methodology proposals.
+
 The draft is not yet approved for release.
