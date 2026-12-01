@@ -237,3 +237,11 @@ The running owner baseline returned three Grok models: default, fast and build. 
 The candidate diff changes Grok C# orchestration but not its browser module. Evidence 12819. Live delivery failure is established on the running baseline; its presence does not establish candidate regression or candidate live compatibility. No credential clone created, no provider terms accepted, no owner process stopped.
 
 Outcome: Grok live delivery is BLOCKED by the observed baseline failure. ChatGPT live and automated verification remain PASS with previously recorded limitations. Owner interaction with the provider gate or explicit acceptance of unavailable Grok live coverage is required before overall Step 4 PASS. No production corrections or Deploy handoff.
+
+### 2026-12-02 - Grok verification after owner interaction
+
+Owner opened Grok and reported resolving the provider gate. Subsequent baseline Fast delivery still failed with model picker was not found. A new Default-model test remained Running after 201 seconds, without activity or error. Evidence 12824-12829. No duplicate submission attempted.
+
+Source inspection confirms an unbounded response-detection loop in the unchanged Grok browser module. The page-operation timeout defaults to zero and the provider-operation transport does not impose an overall generation timeout. This permits indefinite waiting when response detection fails, but the cause of the observed stalled request is not established.
+
+Outcome: Step 4 remains BLOCKED by pre-existing Grok live behavior. Candidate live compatibility remains unverified. Recommend separate Grok repair task or explicit owner acceptance of unavailable coverage. No production corrections, owner runtime restart or Deploy handoff.
