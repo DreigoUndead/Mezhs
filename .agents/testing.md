@@ -4,12 +4,11 @@ Verify actual application behavior.
 
 - Perform relevant live tests of changed behavior and regression risks.
 - Execute verification selected in the task plan.
-- Test in the intended environment using real application components
+- Test in the intended environment. Use real application components
   and integrations where applicable.
-- Record tested revision, scenarios, actual results, failures and
-  untested areas.
-- Investigate defects, correct them within the authority defined in
-  [Workflow](workflow.md) and verify the corrections.
+- Record the tested revision, scenarios, results, failures and untested areas.
+- Investigate defects. Correct them within the authority defined in
+  [Workflow](workflow.md). Verify the corrections.
 
 ## Credential access for isolated live testing
 
