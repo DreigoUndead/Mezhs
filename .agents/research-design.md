@@ -36,6 +36,10 @@ For nontrivial changes, provide:
 - Evidence and rationale for each new abstraction or method change.
   Explain why existing mechanisms are insufficient when relevant.
 
+Use signatures to communicate the proposed logical design, not an exact
+implementation contract. They show responsibilities, dependencies and
+flow. See [Workflow](workflow.md#escalation-and-judgment) for deviations.
+
 Do not write complete production method bodies.
 Use experiments or code fragments to establish feasibility or explain
 important decisions.
