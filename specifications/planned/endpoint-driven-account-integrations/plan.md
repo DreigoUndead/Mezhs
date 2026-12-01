@@ -209,3 +209,21 @@ The two observed baseline runtime failures remain an unresolved upstream-cause i
 **Live authorization blocker:** The main-checkout auth export records access-token expiry 2026-08-04 and browser-session expiry 2026-10-29. No currently authorized dedicated inactive test profile was established for ChatGPT or Grok. No active owner profile was opened, copied or modified; no VSS clone was attempted without explicit authorization. No authenticated provider messages were submitted. Live models, continuation, served model/effort, workspace, input/output attachments, overlapping chats, cancellation, restoration and Grok delivery remain unverified. Recurrence and root cause of intermittent invalid conduit responses remain unknown.
 
 **Outcome:** BLOCKED, not PASS. Obtain separate interactive authentication or an authorized inactive test profile, or explicit owner acceptance of the live-verification limitations. An owner-authorized one-use VSS clone is another documented option. No production defect established by performed tests. No Deploy handoff or merge authorization. The owner previously accepted continuing despite the original LOC target; final measured reduction remains two production lines.
+
+### 2026-12-02 - Step 4 independent Testing continuation
+
+**Revision:** dc08cf45aa82572c86c26f9afd637b8e283b0214; production code unchanged from the previously tested revision. Previous automated and Electron verification results remain valid.
+
+**Isolation:** Owner-authorized disposable ChatGPT profile clone using the documented VSS procedure. Separate detached worktree, API port 5384, storage, databases and Electron processes. Both temporary snapshots removed. Initial Robocopy attempt preserved a symbolic link; corrected copy verified as a physical directory, 5066 files, SQLite integrity check PASS. No credential values exposed. Evidence 12691-12699.
+
+**Live ChatGPT:** model discovery returned 10 models; new turn and same-chat continuation PASS; exact requested/reported Instant, Medium and High model IDs matched; simultaneous Running messages in distinct chats returned their independent markers; input file content and downloaded output file content verified exactly. Workspace Mezhs configured and successful project-validated turn completed. Evidence 12700, 12704, 12707, 12709-12710, 12718.
+
+**Cancellation:** isolated Agent API Release build PASS, zero warnings/errors. Live cancellation during retrieving activity acknowledged CancelRequested; execution and message both reached Cancelled. Subsequent exact-marker delivery succeeded without restarting Agent API. Remote generation interruption itself was not independently established. Automated scoped Stop and cancellation contract PASS. Evidence 12721, 12780-12782.
+
+**Restoration:** replaced only the isolated test conversation remote reference with a random nonexistent UUID, preserving four local history messages. Explicit pre-submission conversation-unavailable diagnostic observed; restored turn completed with original marker and persisted a replacement remote reference. No existing remote conversation deleted. Evidence 12784-12786.
+
+**Grok:** automated login-flow, architecture and relevant shared contract checks PASS. Isolated live models request returned HTTP 401 with unauthenticated test profile. Live Grok delivery remains unverified; no regression established. Evidence 12713.
+
+**Cleanup:** isolated processes stopped, junction removed before clone deletion, disposable profile and temporary worktree removed. Owner API remained healthy at each checkpoint. No invalid conduit token matches in inspected live logs; intermittent upstream cause and future recurrence remain unknown. Evidence 12789, 12791-12792.
+
+**Outcome:** ChatGPT live verification PASS with stated cancellation limitation. Overall Step 4 remains BLOCKED pending authorized Grok live verification or explicit owner acceptance of its unavailable coverage. No production corrections required by observed results. Original LOC target remains unmet under prior owner direction to continue. No Deploy handoff or merge approval.
