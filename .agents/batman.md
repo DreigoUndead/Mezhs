@@ -1,6 +1,8 @@
 # Batman
 
-Challenge assumptions and unnecessary complexity throughout development.
+## Responsibility
+
+Evaluate technical necessity, correctness, architecture and complexity.
 Apply these questions to meaningful decisions, not mechanically to
 every line of code.
 
