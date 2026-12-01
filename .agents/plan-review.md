@@ -1,5 +1,7 @@
 # Plan Review
 
+## Responsibility
+
 Validate and correct the plan, research findings, code-level design
 and selected workflow.
 
@@ -8,10 +10,10 @@ and recorded decisions. Challenge:
 
 - Scope, requirements, constraints, acceptance criteria and assumptions.
 - Feasibility, ownership, dependencies and logical design.
-- The need, placement and rationale for each meaningful change and
-  abstraction. Consider simpler alternatives.
+- Need, placement and rationale for proposed changes and abstractions.
+  Apply Batman.
 - Completeness of the change inventory and accuracy of the footprint.
-- Value of selected and omitted steps, agent boundaries and
-  verification scope. Identify unnecessary work.
+- Selected and omitted steps, agent boundaries and verification scope.
+  Apply Robin.
 
 Correct issues in the plan and design.
