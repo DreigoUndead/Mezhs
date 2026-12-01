@@ -5,8 +5,8 @@ development workflow inside MEŽS.
 
 ## Agent creation
 
-When a new agent is required, create it through the local
-MEŽS Agent API instead of asking the owner to start it.
+If a new agent is required, create it through the local MEŽS Agent API.
+Do not ask the owner to start it.
 
 1. Read the Agent API address from `agent.yaml`
    (`server.listen`).
@@ -33,14 +33,12 @@ Use a manual handoff only when direct creation is unavailable.
 ## Execution history
 
 Separate agent starts have separate execution and correlation IDs.
-Use the same task identity in handoffs; when a task spans agents,
-retain the relevant execution IDs in its existing task record for
-Reflection. Use recorded IDs and available execution/chat history;
-do not assume a correlation ID links separately created agents.
+Use the same task identity in handoffs.
+If a task spans agents, record the relevant execution IDs in its task record.
+For Reflection, use recorded IDs and available execution and chat history.
+Do not assume a correlation ID links separately created agents.
 
-At an owner confirmation gate, finish the assigned execution in
-accordance with its completion policy. Awaiting input is not owner
-approval to advance the workflow.
+At an owner confirmation gate, finish the assigned execution according to its completion policy.
 
 ## Isolated live testing
 
