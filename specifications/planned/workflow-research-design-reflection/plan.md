@@ -52,11 +52,14 @@ Update existing role instructions and their consumers:
 - `.agents/plan.md`, `.agents/plan-review.md`: request sanity, selection,
   design validation and process review.
 - `.agents/development.md`, `.agents/code-review.md`, `.agents/testing.md`:
-  approved logical design, verification and recursion criteria.
+  approved logical design and verification. Recursion criteria live
+  exclusively in workflow.md.
 - `.agents/deploy.md`: approval handoff, archival and Reflection.
 - `.agents/specification.md`, `.agents/next-role-prompt.md`: proportional
   artifacts, decisions and handoff.
-- `.agents/batman.md`: documented judgment exception, preserve questions.
+- `.agents/batman.md`: technical challenge of requests and decisions.
+- `.agents/mezhs.md`: execution-history references for Reflection and
+  a reminder about the existing completion policy.
 - `AGENTS.md`, `.agents/skills/repository-change-workflow/SKILL.md`,
   `.github/pull_request_template.md`: align entry points and template.
 
@@ -102,5 +105,21 @@ workflow documents before review.
 review candidate.
 **Authority:** Owner's request to create a branch, back up the old
 workflow, write the new one and proceed with review afterward.
+
+### 2026-12-01 — Review corrections
+
+**Change:** Consolidate common workflow rules, step types, outcomes,
+recursion criteria and gates into workflow.md. Keep role files focused
+on their deliverables. Put request sanity-checking in Robin and the
+technical merits of requests in Batman. Restore artifact persistence,
+revision-pinned handoffs and repeated-design-failure reassessment.
+Reassess materially invalidated reviews and preserve existing agreed
+validation requirements. Use existing execution IDs for Reflection;
+add no runtime tracking mechanism or completion-policy change.
+**Reason:** Owner review and static regression findings; avoid duplicated
+rules and improve maintainability.
+**Authority:** Owner accepted regression findings except that the
+completion-policy interaction is only a reminder, and requested
+centralization and deduplication.
 
 The draft is not yet approved for release.
