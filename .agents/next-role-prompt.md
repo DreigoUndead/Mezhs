@@ -1,6 +1,6 @@
 # Next Role Prompt
 
-Use a minimal, neutral handoff when a fresh agent is required.
+If a fresh agent is required, use a minimal, neutral handoff.
 Identify the next role and assigned task-plan step.
 
 ## Template
@@ -16,11 +16,11 @@ Use the step number and stable task identity defined in the plan.
 Pin the revision of versioned artifacts the next agent must inspect.
 The same role may appear in multiple sequential steps.
 
-For a task without a written plan, use the assigned step number
-(or step 1 when no numbering exists) and replace the Plan field
-with a brief task description including the approved change and
-verification requirements when needed. For Reflection, use the
-archived plan path or task identity and released revision.
+If no written plan exists, use the assigned step number.
+If no numbering exists, use step 1.
+Replace the Plan field with a brief task description.
+Include the approved change and verification requirements when needed.
+For Reflection, use the archived plan path or task identity and released revision.
 
 ## Independence
 
