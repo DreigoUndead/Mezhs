@@ -197,3 +197,15 @@ The two observed baseline runtime failures remain an unresolved upstream-cause i
 **Reduction:** Independently measured 557 added / 559 deleted production lines, 2603 before / 2601 after across changed C# and JS files. Net reduction two lines, ratio 1.004:1. The original 2:1 target remains unmet; owner previously directed continuing workflow. No further production changes made in this review.
 
 **Outcome:** PASS; proceed to independent Step 4 Testing. Live account behavior and recurrence/root cause of intermittent invalid conduit responses remain unverified. No merge approval.
+
+### 2026-12-01 - Step 4 independent Testing (BLOCKED)
+
+**Revision:** 2cadfba5c9d8cb5d45a18c90acf21553e80fad93, tested in a separate detached worktree. No production corrections.
+
+**Automated verification:** dotnet build Mezhs.sln -c Release PASS (existing WhatsApp CS0114 warning); node --test tests/*.test.js 145/145 PASS; dotnet run --project tests/Mezhs.Integration.Contracts.Probe -c Release PASS. PowerShell tests account-login-flow, chatgpt-account-protocol-flow, grok-account-login-flow, integration-cancellation-contract, conversation-restore-prompt, integration-resources, browser-admission-wait, architecture, grok-architecture, agent-provider-lifetime and diagnostics-architecture all PASS. Scripts were run with process-scoped ExecutionPolicy Bypass after the initial unsigned-script launch rejection. Fixed-base git diff --check PASS. Evidence: executions 12655, 12658-12664.
+
+**Electron verification:** npm ci --prefix electron --no-audit --no-fund; electron-provider-operations.ps1 7/7 PASS; electron-hidden-authorization.ps1 PASS using a disposable browser profile. Evidence: 12667-12668. These tests do not establish live provider delivery.
+
+**Live authorization blocker:** The main-checkout auth export records access-token expiry 2026-08-04 and browser-session expiry 2026-10-29. No currently authorized dedicated inactive test profile was established for ChatGPT or Grok. No active owner profile was opened, copied or modified; no VSS clone was attempted without explicit authorization. No authenticated provider messages were submitted. Live models, continuation, served model/effort, workspace, input/output attachments, overlapping chats, cancellation, restoration and Grok delivery remain unverified. Recurrence and root cause of intermittent invalid conduit responses remain unknown.
+
+**Outcome:** BLOCKED, not PASS. Obtain separate interactive authentication or an authorized inactive test profile, or explicit owner acceptance of the live-verification limitations. An owner-authorized one-use VSS clone is another documented option. No production defect established by performed tests. No Deploy handoff or merge authorization. The owner previously accepted continuing despite the original LOC target; final measured reduction remains two production lines.
