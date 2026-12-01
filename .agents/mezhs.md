@@ -30,6 +30,18 @@ the server state before retrying.
 
 Use a manual handoff only when direct creation is unavailable.
 
+## Execution history
+
+Separate agent starts have separate execution and correlation IDs.
+Use the same task identity in handoffs; when a task spans agents,
+retain the relevant execution IDs in its existing task record for
+Reflection. Use recorded IDs and available execution/chat history;
+do not assume a correlation ID links separately created agents.
+
+At an owner confirmation gate, finish the assigned execution in
+accordance with its completion policy. Awaiting input is not owner
+approval to advance the workflow.
+
 ## Isolated live testing
 
 When live tests require running a separate MEŽS instance:
