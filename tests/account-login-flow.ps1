@@ -204,6 +204,7 @@ static async Task TestStaleConversationRecoveryAsync(string root)
         new("old-user", "account", "user", "old question", true, now.AddMinutes(-2)),
         new("old-assistant", "account", "assistant", "old answer", true, now.AddMinutes(-1))
     };
+    var stages = new List<IntegrationActivity>();
     var chat = new ChatContext(
         "chat", "account", "stale-conversation",
         (_, _, _, token) =>
@@ -211,9 +212,23 @@ static async Task TestStaleConversationRecoveryAsync(string root)
             token.ThrowIfCancellationRequested();
             return Task.FromResult<IReadOnlyList<ChatMessage>>(history);
         },
-        remoteParentMessageId: "old-parent", restoreConversation: true);
-    var result = await integration.PromptAsync(
-        chat, new PromptRequest(integration.CreateMessageId(), "new question", null, []));
+        remoteParentMessageId: "old-parent", restoreConversation: true, reportActivity: stages.Add);
+    using var diagnostics = new StringWriter();
+    var previousError = Console.Error;
+    PromptResult result;
+    try
+    {
+        Console.SetError(diagnostics);
+        result = await integration.PromptAsync(
+            chat, new PromptRequest(integration.CreateMessageId(), "new question", "served-test", []));
+    }
+    finally { Console.SetError(previousError); }
+    Assert(stages.Count(stage => stage.Detail == "Applying ChatGPT model selection.") == 2,
+        "Model selection diagnostics must be preserved for both attempts.");
+    Assert(stages.Count(stage => stage.Detail == "Checking existing ChatGPT conversation.") == 1,
+        "Continuation preflight diagnostics must be preserved exactly once.");
+    Assert(diagnostics.ToString().Contains("ChatGPT conversation 'stale-conversation' was unavailable before submission; restoring the new remote conversation from local history.", StringComparison.Ordinal),
+        "Safe restoration must retain its diagnostic log.");
 
     Assert(result.Text == "ok", "stale conversation retry did not complete");
     Assert(host.PromptCount == 1, $"inaccessible continuation must not POST before one restored new-chat attempt; got {host.PromptCount} calls");

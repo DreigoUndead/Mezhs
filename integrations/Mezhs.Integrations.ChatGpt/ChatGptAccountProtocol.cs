@@ -59,17 +59,38 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
     private void Report(BrowserOperationProgress progress) =>
         chat.ReportActivity?.Invoke(new(progress.State, progress.Detail, progress.Analysis));
 
-    public override BrowserCall<JsonElement>? Preference => selection.Model == "auto" ? null : new(
-        new(HttpMethod.Patch, "/backend-api/settings/user_last_used_model_config?model_slug=" +
-            Uri.EscapeDataString(selection.Model) + (selection.ThinkingEffort is null ? "" :
-                "&thinking_effort=" + Uri.EscapeDataString(selection.ThinkingEffort)), Interpret: _ => default));
+    public override BrowserCall<JsonElement>? Preference
+    {
+        get
+        {
+            if (selection.Model == "auto") return null;
+            Report(new("preparing", "Applying ChatGPT model selection."));
+            return new(new(HttpMethod.Patch, "/backend-api/settings/user_last_used_model_config?model_slug=" +
+                Uri.EscapeDataString(selection.Model) + (selection.ThinkingEffort is null ? "" :
+                    "&thinking_effort=" + Uri.EscapeDataString(selection.ThinkingEffort)), Interpret: _ => default));
+        }
+    }
 
-    public override HttpEndpoint<object, JsonElement>? CheckConversation => isNew ? null :
-        new(HttpMethod.Get, ConversationPath(chat.ProviderId!), HttpResultFormat.HeadersOnly,
-            Interpret: _ => default);
+    public override HttpEndpoint<object, JsonElement>? CheckConversation
+    {
+        get
+        {
+            if (isNew) return null;
+            Report(new("preparing", "Checking existing ChatGPT conversation."));
+            return new(HttpMethod.Get, ConversationPath(chat.ProviderId!), HttpResultFormat.HeadersOnly,
+                Interpret: _ => default);
+        }
+    }
 
-    public override bool IsUnavailable(IntegrationHttpException error) =>
-        error.StatusCode == HttpStatusCode.NotFound && error.ProviderCode == "conversation_inaccessible";
+    public override bool IsUnavailable(IntegrationHttpException error)
+    {
+        if (error.StatusCode == HttpStatusCode.NotFound && error.ProviderCode == "conversation_inaccessible")
+        {
+            Console.Error.WriteLine($"ChatGPT conversation '{chat.ProviderId}' was unavailable before submission; restoring the new remote conversation from local history.");
+            return true;
+        }
+        return false;
+    }
 
     public override async Task UploadAsync(BrowserHttpExecutor http, CancellationToken token)
     {
