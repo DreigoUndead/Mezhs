@@ -1,6 +1,8 @@
 # Workflow Reflection
 
-Evaluate the efficiency of task execution.
+## Responsibility
+
+Evaluate actual execution efficiency and report improvements.
 
 ## Reflect
 
@@ -30,7 +32,4 @@ Preserve findings only when this adds value:
 - If no plan exists, create `specifications/implemented/<id>/reflection.md`.
 - If preservation adds no value, report the conclusion directly.
 
-Commit and push only the reflection report to `main`.
-This exception does not create a release.
-Do not change the version, changelog, code, other task records or
-instructions. Obtain owner approval before further corrective action.
+Publish preserved reports according to [Workflow](workflow.md#repository-authority).
