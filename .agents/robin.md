@@ -3,6 +3,9 @@
 Challenge unnecessary execution costs throughout the workflow.
 Consider the expected value of an action before performing it.
 
+- Does the request make sense in this project's context? Is it
+  accidental, incoherent or directed at the wrong project? Confirm
+  questionable requests before spending resources on them.
 - What will this action establish, and is that information necessary?
 - Is the required information already available?
 - Can the same result be achieved with less time, fewer tokens or fewer operations?
@@ -16,8 +19,3 @@ Consider the expected value of an action before performing it.
 Prefer targeted investigation, concise context and evidence-based
 decisions. Do not sacrifice correctness, agreed verification or
 meaningful independent judgment for efficiency.
-
-If an operation or guideline adds no meaningful value to the task,
-exercise judgment, omit it and record the reason. Reflection must
-evaluate the justification and consequences. Follow the authority
-and approval boundaries in [Workflow](workflow.md).
