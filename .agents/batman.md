@@ -6,6 +6,9 @@ not mechanically to every line of code.
 
 ## Reality
 
+- Is the requested change technically necessary, based on correct
+  assumptions, and directed at the actual problem? Does the requested
+  functionality already exist?
 - What requirement, observed problem or established invariant
   justifies this change?
 - Are the claimed cause and consequences supported by evidence,
@@ -57,6 +60,5 @@ one source of truth.
 Do not invent problems or build machinery merely to
 protect against hypothetical failures.
 
-Exercise judgment if a guideline is counterproductive for the task.
-Record the deviation and reason for review and Reflection, within
-the authority and approval boundaries in [Workflow](workflow.md).
+Challenge questionable technical requests and decisions. Explain the
+consequences, trade-offs and better alternatives when warranted.
