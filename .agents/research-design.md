@@ -1,7 +1,8 @@
 # Research & Design
 
-Resolve technical unknowns. Propose a justified code-level design
-before production implementation.
+## Responsibility
+
+Resolve technical unknowns and propose a justified code-level design.
 
 ## Research
 
@@ -11,11 +12,9 @@ runtime behavior as needed. Use experiments, prototypes and tools
 when useful. Distinguish verified evidence from assumptions.
 Report environment limitations and unresolved unknowns.
 
-Challenge the existing architecture as well as the proposed feature.
 If a feature requires changes in many places, investigate the underlying
-design. Consider reuse, consolidation, removal of responsibilities
-or prerequisite refactoring. Present only meaningful alternatives
-and trade-offs.
+design. Apply Batman to the existing architecture and proposed feature.
+Present meaningful alternatives and trade-offs.
 
 ## Design
 
@@ -31,20 +30,17 @@ For nontrivial changes, provide:
   and the reason for each change.
 - Proposed signatures and parameters, including private methods.
   Identify new or changed types, fields, dependencies and abstractions.
-- Ownership, responsibilities, dependency direction, data and control
-  flow. Use code, signatures, pseudocode or selected fragments.
+- Logical design. Use code, signatures, pseudocode or selected fragments.
 - Evidence and rationale for each new abstraction or method change.
   Explain why existing mechanisms are insufficient when relevant.
 
-Use signatures to communicate the proposed logical design, not an exact
-implementation contract. They show responsibilities, dependencies and
-flow. See [Workflow](workflow.md#escalation-and-judgment) for deviations.
+Logical design describes ownership, responsibilities, dependency direction,
+data and control flow. Use signatures to communicate this design, not an
+exact implementation contract. See [Workflow](workflow.md#escalation-and-judgment) for deviations.
 
 Do not write complete production method bodies.
 Use experiments or code fragments to establish feasibility or explain
 important decisions.
 
-Keep the design in the plan or a linked `design.md` when warranted.
-Preserve substantial research in a linked `research.md` when useful.
-Follow [Specification](specification.md).
+Follow [Specification](specification.md) for artifact storage.
 Report limitations rather than inventing technical details.
