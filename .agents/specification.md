@@ -4,15 +4,14 @@ Defines the format and maintenance rules for task plans and specifications.
 
 ## Task plan format
 
-Keep the document proportional to the task. Include the information
-the next role needs to understand and execute the work.
+Keep the record proportional to the task. Use a written plan when
+preserving it adds value; otherwise use a brief task description.
 
 ```markdown
 # [Task title]
 
 ID: [task-id]
 Branch: [task-branch]
-Level: [Small / Standard / High-risk]
 
 ## What
 
@@ -28,31 +27,38 @@ Level: [Small / Standard / High-risk]
 
 ## How
 
-[Approach, important architectural decisions and responsibilities.]
+[Code-level design and rationale, or link to design.md.
+Link research.md when substantial research is worth preserving.]
 
 ## Steps
 
-1. **[Role]** — [Work and expected deliverable]
+1. **[Role]** — [Objective, expected deliverable and value]
    - Dependencies: [If any]
+   - Agent: [Current or fresh; reason for boundary]
    - Done when: [Observable completion condition]
+
+[Justification for meaningful omissions. Identify both owner
+confirmation points, before Development and before Deploy.]
 
 ## Verification
 
-[Required checks, including live testing where applicable.]
+[Selected checks, including live testing where applicable, and why.]
 
 ## Changes
 
 [Changes and new decisions made after the initial plan.]
 ```
 
-Include only the roles and steps required for the task.
+Include only the roles and steps that add value. Use
+[Research & Design](research-design.md) for the code-level proposal,
+including affected files and symbols, footprint and rationale.
+Leave ordinary implementation details to the Developer.
 
-Include affected files, interfaces, assumptions, risks, migration steps,
-rollback instructions or exact verification commands only when necessary
-for correct execution.
-
-Define important decisions; leave ordinary implementation details
-to the Developer.
+Keep the plan and design in the task folder. Preserve linked design
+and research artifacts with the archived plan at deployment. Keep
+the active design consistent with accepted decisions; document
+consequential deviations. Record owner confirmations and the approved
+plan/design or implementation revision.
 
 ## Updating the specification
 
