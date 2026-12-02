@@ -1,27 +1,29 @@
+Use this template to record evidence. Follow [Workflow](https://github.com/DreigoUndead/Gotham/blob/main/workflow.md)
+for execution and approval rules and [Repository strategy](https://github.com/DreigoUndead/Gotham/blob/main/conventions/repository.md)
+for release metadata rules.
+
 ## Change
 
 Type: Planning / Implementation
-Level: Small / Standard / High-risk
-Reason for level or owner override:
 Task ID:
-Plan: `specifications/planned/<id>/plan.md` (Standard/High-risk until approved Deploy) / brief PR summary (Small)
+Plan and design: link to task artifacts or concise description
 Summary:
 
 ## Planning-only PR
 
-- [ ] Plan is clear and ready for review
-- [ ] No implementation release/version bump
+- [ ] Proposed scope, design, selected steps and verification are ready for confirmation
+- [ ] No production implementation or release/version bump
 
 ## Implementation PR
 
-- [ ] Code self-checks completed
-- [ ] Code review completed at the selected level (or Small self-review)
-- [ ] Final tests/checks completed at the selected level
-- [ ] Evidence links record exact commit and known limitations
-- [ ] Plan remains in `planned/` until owner-approved Deploy (Standard/High-risk)
-- [ ] Release summary and suggested bump type documented; current spec/README updated **if needed**
-- [ ] `VERSION` and `CHANGELOG.md` unchanged on this branch (updated once when merging into `main`)
+- [ ] Owner confirmed plan and design before implementation
+- [ ] Developer verification and selected validation steps completed
+- [ ] Evidence records exact revision, design deviations and known limitations
+- [ ] Task folder, if present, remains in planned/ until owner-approved Finalization
+- [ ] Release summary and suggested bump type documented; current specs updated if needed
+- [ ] VERSION and CHANGELOG.md unchanged on this branch
 
 ## Approval
 
-**Stop before merge.** Project owner must explicitly approve the completed implementation, regardless of level. Planning approval is not implementation merge approval.
+- Plan and design approval reference:
+- Completed implementation approval reference:

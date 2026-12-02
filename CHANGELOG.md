@@ -2,6 +2,25 @@
 
 This changelog records project releases. One approved implementation merge creates one release version. Earlier work is recorded in Git history.
 
+## [0.11.3] - 2026-12-02
+
+### Changed
+- Adopt Gotham as the shared source for MEŽS agent workflow, role, skill and repository conventions.
+- Add value-driven planning, code-level Research & Design, owner confirmation before Development and Finalization, role-specific recursive validation, and post-finalization Workflow Reflection.
+- Keep MEŽS-specific project, credential and isolated-testing instructions; move documentation and specifications under `.docs/`.
+- No application runtime behavior changed.
+
+### Verification and approval
+- The owner explicitly authorized deployment. PR #76 merged into `main` as `918f5aa0d49ae1ec1bd2970a9907494c96f0ce3b`.
+- Backup branch `backup/workflow-before-research-design` is identical to starting commit `b53bd5054e572172b85e51a188cac806569896d9`.
+- Windows MEŽS Core run [46857064552](https://github.com/DreigoUndead/Mezhs/actions/runs/46857064552) on the merge commit passed JavaScript/provider tests, the Release solution build, V2 integration/admission contracts, SQLite migration, Core API lifecycle, rich-UI/Chromium regressions, Agent protocol/Executor smoke, and Agent API model/policy checks.
+- The run failed at `tests/agent-web-shared-ui.ps1:142` in Agent Web UI/proxy regression. The same assertion failed on pre-task `main` SHA `07981ddadfd60da99d5b47a58466b2b9f6bfb491` in run [46628974707](https://github.com/DreigoUndead/Mezhs/actions/runs/46628974707), and on the PR candidate in run [46856010426](https://github.com/DreigoUndead/Mezhs/actions/runs/46856010426). The test script and relevant UI source files are identical across main and the task branch. This is a pre-existing main failure, not introduced by this task. Later CI stages were skipped.
+- No task-specific live-provider test was selected or performed.
+
+### Known limitations
+- The pre-existing Agent Web UI assertion failure remains unresolved and outside this workflow/documentation task.
+- A full local Markdown-link scan was not independently established.
+
 ## [0.11.2] - 2026-11-30
 
 ### Fixed
