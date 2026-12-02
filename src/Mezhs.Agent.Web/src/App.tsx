@@ -523,7 +523,7 @@ export default function App() {
   const openChatMenuRef = useRef<HTMLDivElement | null>(null);
 
   const selectedChat = chats.find((chat) => chat.chatId === selectedChatId) ?? null;
-  const draftKey = selectedChatId && !creating ? `chat:${selectedChatId}` : `new:${newChatSequence}:${policyId}:${connectionId}`;
+  const draftKey = selectedChatId && !creating ? `chat:${selectedChatId}` : `new:${newChatSequence}`;
   const draftStore = useConversationDraftStore();
   const { pending: sending, start: startSend, transfer: transferSend, finish: finishSend } = useConversationPending(draftKey);
   const selectedPolicy = policies.find((policy) =>
@@ -1169,8 +1169,6 @@ useEffect(() => {
   }
 
   async function deleteCategory(category: AgentCategory) {
-    if (!window.confirm(`Delete group '${category.name}'? All chats in this group, including normal MEŽS chats, will be unassigned. Conversations are kept.`))
-      return;
     try {
       await apiJsonOrEmpty("", `/v1/categories/${encodeURIComponent(category.categoryId)}`, {
         method: "DELETE",
@@ -1247,11 +1245,9 @@ useEffect(() => {
     });
   }
 
-  async function deleteConversations(targets: AgentChat[], description: string) {
+  async function deleteConversations(targets: AgentChat[]) {
     const ids = [...new Set(targets.map((chat) => chat.chatId))];
     if (ids.length === 0 || deletingChats) return;
-    if (!window.confirm(`Delete ${description} (${ids.length} chat${ids.length === 1 ? "" : "s"})? Conversation transcripts and Agent state will be removed from active storage. Previously imported legacy chat files, if any, remain as backups. Active Agent work receives cancellation requests and associated Executor shells receive termination requests, without waiting for them to stop. Historical Executor records and stored files may remain.`))
-      return;
     setDeletingChats(true);
     setNotice(null);
     try {
@@ -1335,7 +1331,7 @@ useEffect(() => {
                   </label>
                   <button type="button" className="agent-manager-delete" disabled={deletingChats}
                     aria-label={`Delete ${displayTitle(chat)}`}
-                    onClick={() => void deleteConversations([chat], displayTitle(chat))}>Delete</button>
+                    onClick={() => void deleteConversations([chat])}>Delete</button>
                 </div>
               ))}
               {managedChats.length === 0 && <p>No agents match the current filters.</p>}
@@ -1344,10 +1340,10 @@ useEffect(() => {
               <button type="button" disabled={deletingChats ||
                   !managedChats.some((chat) => selectedChatIds.has(chat.chatId))}
                 onClick={() => void deleteConversations(
-                  managedChats.filter((chat) => selectedChatIds.has(chat.chatId)), "selected conversations")}>
+                  managedChats.filter((chat) => selectedChatIds.has(chat.chatId)))}>
                 Delete selected</button>
               <button type="button" disabled={deletingChats || managedChats.length === 0}
-                onClick={() => void deleteConversations(managedChats, "all shown conversations")}>Delete all shown</button>
+                onClick={() => void deleteConversations(managedChats)}>Delete all shown</button>
               <button type="button" onClick={() => setShowConversationManager(false)}>Close</button>
             </footer>
           </section>
@@ -1483,7 +1479,7 @@ useEffect(() => {
                   </select>
                   <button type="button" className="agent-chat-menu-delete"
                     disabled={deletingChats}
-                    onClick={() => void deleteConversations([chat], displayTitle(chat))}>Delete</button>
+                    onClick={() => void deleteConversations([chat])}>Delete</button>
                 </div>
               )}
             </div>

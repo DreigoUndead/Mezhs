@@ -71,12 +71,12 @@ window.fetch = async (input, init = {}) => {
   if (pathname === "/v1/policies") return response([{
     id: "high", name: "High", connectionId: "mock", defaultModel: null,
     modelInstructions: "", snapshot: "",
-  }]);
+  }, { id: "other", name: "Other", connectionId: "mock2", defaultModel: null }]);
   if (pathname === "/v1/connections") return response([{
     id: "mock", name: "Mock", integration: "mock", requiresLogin: false,
     allowFiles: false, defaultModel: null,
-  }]);
-  if (pathname === "/v1/connections/mock/models")
+  }, { id: "mock2", name: "Mock 2", integration: "mock", requiresLogin: false, allowFiles: false }]);
+  if (pathname === "/v1/connections/mock/models" || pathname === "/v1/connections/mock2/models")
     return response([{ id: "default", name: "Default" }]);
   if (pathname === "/v1/categories") return response([]);
   if (pathname === "/v1/agent-chats") return response(window.fixtureChats);
@@ -84,6 +84,10 @@ window.fetch = async (input, init = {}) => {
     const target = window.fixtureChats.find(item => item.chatId === "chat-b");
     target.title = JSON.parse(init.body).title;
     return response(target);
+  }
+  if (pathname === "/v1/chats/chat-a" && init.method === "DELETE") {
+    window.fixtureChats = window.fixtureChats.filter(chat => chat.chatId !== "chat-a");
+    return response({});
   }
   const match = /^\/v1\/agent-chats\/([^/]+)\/(messages|executions|runtime)$/.exec(pathname);
   if (match) {
@@ -250,6 +254,27 @@ async function run() {
     await until(() => window.fixtureChats[1].title === expected, "rename saved");
     checked.push("rename-tail-truncation");
 
+    document.querySelector('button[aria-label="New agent"]').click();
+    await until(() => document.querySelector("#agent-policy"), "new agent composer");
+    const draftEditor = document.querySelector('textarea[aria-label="Message"]');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(draftEditor, "unsent prompt");
+    draftEditor.dispatchEvent(new Event("input", { bubbles: true }));
+    const policy = document.querySelector("#agent-policy");
+    policy.value = "other"; policy.dispatchEvent(new Event("change", { bubbles: true }));
+    await sleep(100);
+    requireCondition(draftEditor.value === "unsent prompt", "Policy change lost draft");
+    const integration = document.querySelector(".connection-model-picker select");
+    integration.value = "mock"; integration.dispatchEvent(new Event("change", { bubbles: true }));
+    await sleep(100);
+    requireCondition(draftEditor.value === "unsent prompt", "Integration change lost draft");
+    checked.push("draft-survives-target-change");
+    window.confirm = () => { throw new Error("Unexpected delete confirmation"); };
+    document.querySelector('button[aria-label="Manage agents"]').click();
+    await until(() => document.querySelector('button[aria-label="Delete Agent A"]'), "delete agent control");
+    document.querySelector('button[aria-label="Delete Agent A"]').click();
+    await until(() => !row("chat-a"), "agent deletion without confirmation");
+    checked.push("delete-without-confirmation");
+
     const result = document.createElement("pre");
     result.id = "agent-status-browser-results";
     result.dataset.status = "pass";
@@ -332,7 +357,7 @@ test("Agent status: compact label, unread completion and read-on-open in real Ch
     const report = /<pre id="agent-status-browser-results" data-status="([^"]+)">([^<]*)<\/pre>/.exec(result.stdout);
     assert.ok(report, "Browser did not report: " + result.stdout.slice(-1500) + " " + result.stderr);
     assert.equal(report[1], "pass", report[2]);
-    for (const expected of ["compact-hover-focus", "blue-to-green-on-open", "selected-auto-read", "new-unselected-execution", "waiting-orange-running-recovery", "capacity-spacing-provider-separation", "draft-skips-long-transcript", "draft-does-not-render-app", "unchanged-chat-poll-skips-transcript", "message-update-refreshes-transcript", "rename-tail-truncation"])
+    for (const expected of ["compact-hover-focus", "blue-to-green-on-open", "selected-auto-read", "new-unselected-execution", "waiting-orange-running-recovery", "capacity-spacing-provider-separation", "draft-skips-long-transcript", "draft-does-not-render-app", "unchanged-chat-poll-skips-transcript", "message-update-refreshes-transcript", "rename-tail-truncation", "draft-survives-target-change", "delete-without-confirmation"])
       assert.ok(report[2].includes(expected), "Missing scenario " + expected);
   } finally {
     // A Chrome child process can briefly retain a file handle after the headless

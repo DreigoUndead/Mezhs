@@ -161,6 +161,7 @@ export default function MezhsChatApp({ apiBaseUrl }: MezhsChatAppProps) {
   const openChatMenuRef = useRef<HTMLDivElement | null>(null);
   const deletedChatIdsRef = useRef(new Set<string>());
   const groupDeleteModalRef = useRef<HTMLDialogElement>(null);
+  const groupDeleteButtonRef = useRef<HTMLButtonElement>(null);
   const groupFilterRef = useRef<HTMLSelectElement>(null);
   const restoreGroupFilterFocusRef = useRef(false);
 
@@ -172,7 +173,7 @@ export default function MezhsChatApp({ apiBaseUrl }: MezhsChatAppProps) {
   const selectedProvider = providerRegistry.current.tryGet(connectionId);
   const activeChat = chats.find((chat) => chat.chatId === chatId);
   const selectedGroup = categories.find((category) => sameCategoryId(category.categoryId, categoryFilter));
-  const draftKey = chatId ? `chat:${chatId}` : `new:${newChatSequence}:${connectionId}`;
+  const draftKey = chatId ? `chat:${chatId}` : `new:${newChatSequence}`;
   const draftStore = useConversationDraftStore();
   const { pending: sending, start: startSend, transfer: transferSend, finish: finishSend } = useConversationPending(draftKey);
   const activeMessage = [...messages].reverse().find((message) =>
@@ -231,15 +232,14 @@ useEffect(() => () => providerRegistry.current.dispose(), []);
     if (!groupDeleteDialog) return;
     const modal = groupDeleteModalRef.current;
     if (!modal) return;
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     modal.showModal();
     return () => {
       if (modal.open) modal.close();
       if (restoreGroupFilterFocusRef.current) {
         restoreGroupFilterFocusRef.current = false;
         groupFilterRef.current?.focus();
-      } else if (previousFocus?.isConnected) {
-        previousFocus.focus();
+      } else {
+        groupDeleteButtonRef.current?.focus();
       }
     };
   }, [Boolean(groupDeleteDialog)]);
@@ -645,12 +645,10 @@ useEffect(() => () => providerRegistry.current.dispose(), []);
     });
   }
 
-  async function deleteConversations(targets: Chat[], description: string, requireConfirmation = true) {
+  async function deleteConversations(targets: Chat[]) {
     const ids = [...new Set(targets.map((chat) => chat.chatId))];
     if (ids.length === 0 || deletingChats) return;
     const noun = ids.length === 1 ? "conversation" : "conversations";
-    if (requireConfirmation &&
-        !window.confirm(`Delete ${description} (${ids.length} ${noun})? Conversation transcripts (and Agent state in the Agent host) will be removed from active storage. Previously imported legacy chat files, if any, remain as backups. Historical Executor records and stored files may remain. Running Executor shells are not stopped by chat deletion.`)) return;
 
     setDeletingChats(true);
     setChatMenuId(null);
@@ -830,7 +828,7 @@ useEffect(() => () => providerRegistry.current.dispose(), []);
                   ? <Pencil aria-hidden="true" size={17} strokeWidth={1.8} />
                   : <Plus aria-hidden="true" size={18} strokeWidth={2} />}
               </button>
-              <button type="button" disabled={!selectedGroup || groupDeleteOpening || deletingChats}
+              <button ref={groupDeleteButtonRef} type="button" disabled={!selectedGroup || groupDeleteOpening || deletingChats}
                 aria-label={selectedGroup ? `Delete group ${selectedGroup.name}` : "Delete group"}
                 title={selectedGroup ? "Delete group" : "Select a group to delete"}
                 onClick={() => { if (selectedGroup) void promptDeleteCategory(selectedGroup); }}>
@@ -912,7 +910,7 @@ useEffect(() => () => providerRegistry.current.dispose(), []);
                     </select>
                     <button type="button" className="base-chat-menu-delete"
                       disabled={deletingChats}
-                      onClick={() => void deleteConversations([chat], `'${chat.title}'`)}>Delete</button>
+                      onClick={() => void deleteConversations([chat])}>Delete</button>
                   </div>
                 )}
               </div>
@@ -1021,7 +1019,7 @@ useEffect(() => () => providerRegistry.current.dispose(), []);
                     </label>
                     <button type="button" className="delete-one" disabled={deletingChats}
                       aria-label={`Delete ${chat.title}`}
-                      onClick={() => void deleteConversations([chat], `'${chat.title}'`)}>Delete</button>
+                      onClick={() => void deleteConversations([chat])}>Delete</button>
                   </div>
                 );
               })}
@@ -1033,11 +1031,10 @@ useEffect(() => () => providerRegistry.current.dispose(), []);
                 disabled={deletingChats || !managedChats.some((chat) => selectedChatIds.has(chat.chatId))}
                 onClick={() => void deleteConversations(
                   managedChats.filter((chat) => selectedChatIds.has(chat.chatId)),
-                  "selected conversations",
                 )}>Delete selected</button>
               <button type="button" className="danger-action"
                 disabled={managedChats.length === 0 || deletingChats}
-                onClick={() => void deleteConversations(managedChats, "all shown conversations")}>
+                onClick={() => void deleteConversations(managedChats)}>
                 Delete all shown
               </button>
               <button type="button" className="secondary-action"
