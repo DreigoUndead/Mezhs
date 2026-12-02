@@ -106,10 +106,25 @@ may request fresh review or further verification.
 - `VERSION` and `CHANGELOG.md` remain unchanged on this task branch.
   The branch changes documentation and generated Codegraph/test references,
   not application runtime behavior.
-- No local runtime test or live-provider test is claimed. The task plan
-  selects documentation consistency checks and owner review instead.
-- A full local Markdown-link scan has not been independently established;
-  hosted pull-request checks will be reviewed before integration.
+- No task-specific live-provider test was selected or performed. Hosted CI
+  ran the repository's full Windows workflow on the integrated main revision.
+- A full local Markdown-link scan was not independently established.
+- Windows MEŽS Core run `46857064552` on merge commit
+  `918f5aa0d49ae1ec1bd2970a9907494c96f0ce3b` passed JavaScript/provider
+  tests, the Release solution build, integration/admission contracts, SQLite
+  migration, Core API lifecycle, rich-UI/Chromium, Agent protocol/Executor
+  and Agent API model/policy checks. It failed at
+  `tests/agent-web-shared-ui.ps1:142` in Agent Web UI/proxy regression.
+- The same assertion failed on pre-task main SHA
+  `07981ddadfd60da99d5b47a58466b2b9f6bfb491` in run `46628974707` and on
+  PR candidate `9f93eadd5f4951e05fd477fab069346d3c3902b1` in run
+  `46856010426`. The test script and relevant UI source files are identical
+  across main and the task branch. The failure predates this task and was not
+  introduced by the workflow/documentation changes. Later CI stages were
+  skipped.
+- PR head commit `f3189230cb66cbb5d90f54f7950e13f1894eebf0` changed only
+  generated Codegraph. Its follow-up PR workflow required action and ran no
+  jobs; the merge-commit push workflow above verified the integrated tree.
 
 ## Changes
 
@@ -250,4 +265,7 @@ candidate.
 **Authority:** Owner's explicit request: "deploy workflow-research-design-reflection branch to main."
 **Verification:** Backup identity, instruction ownership, workflow gates,
 credential safeguards and task scope were checked before integration.
-Hosted PR checks and the final merge revision remain to be verified.
+PR #76 merged into `main` as `918f5aa0d49ae1ec1bd2970a9907494c96f0ce3b`.
+The integrated Windows CI outcome and its pre-existing main failure are
+recorded in the Verification section above.
+**Release:** `0.11.3` (PATCH); final release reference `v0.11.3`.
