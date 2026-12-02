@@ -62,7 +62,7 @@ function fakeBrowser({ authorized = true } = {}) {
   };
 }
 
-async function withChangedModelPicker(run) {
+async function withChangedModelPicker(run, delayed = false) {
   const names = [
     "fetch", "window", "document", "HTMLElement",
     "PointerEvent", "MouseEvent", "KeyboardEvent", "getComputedStyle"
@@ -70,6 +70,7 @@ async function withChangedModelPicker(run) {
   const originals = new Map(names.map(name => [name, global[name]]));
   let current = "Fast";
   let expanded = false;
+  let ready = !delayed;
 
   class FakeEvent {
     constructor(type, init = {}) {
@@ -148,8 +149,9 @@ async function withChangedModelPicker(run) {
     },
     querySelectorAll(selector) {
       if (selector === 'button[aria-haspopup="menu"]') return [];
-      if (selector === "button") return [trigger];
-      if (selector === '[role="menuitem"]') return expanded ? [row] : [];
+      if (selector === "button") return ready ? [trigger] : [];
+      if (selector === '[role="menuitem"]') return expanded && !delayed ? [row] : [];
+      if (selector === '[role="menuitemcheckbox"]') return expanded && delayed ? [row] : [];
       if (selector === '[role="menuitemradio"]' || selector === '[role="option"]') return [];
       if (selector === "span.font-semibold") return [];
       return [];
@@ -157,7 +159,7 @@ async function withChangedModelPicker(run) {
   };
 
   try {
-    return await run({ trigger, row, current: () => current });
+    return await run({ trigger, row, current: () => current, render: () => { ready = true; } });
   } finally {
     for (const [name, value] of originals) {
       if (value === undefined) delete global[name];
@@ -243,6 +245,17 @@ test("Grok selectModel survives picker selector changes", async () => {
   });
 });
 
+test('Grok waits for delayed model picker and selects checkbox menu row', async () => {
+  const grok = loadGrokModule();
+  await withChangedModelPicker(async ({ current, render }) => {
+    assert.equal(await grok.pageOperations.selectModel({
+      args: { model: 'expert' },
+      sleep: async () => render()
+    }), true);
+    assert.equal(current(), 'Expert');
+  }, true);
+});
+
 test("Grok selecting the sole available provider mode does not require a model picker", async () => {
   const grok = loadGrokModule();
   const names = ["fetch", "document", "navigator"];
@@ -287,14 +300,17 @@ test("Grok selecting the sole available provider mode does not require a model p
   }
 });
 
-test("Grok reply extraction prefers the specific response over its surrounding container", async () => {
+async function verifyReplyDetection(missingReply, currentDom = false) {
   const grok = loadGrokModule();
   const names = [
     "document", "window", "location", "HTMLElement", "InputEvent",
     "getComputedStyle", "getSelection"
   ];
   const originals = new Map(names.map(name => [name, global[name]]));
-  let sent = false;
+  let clicks = 0;
+  let clock = 0;
+  const originalNow = Date.now;
+  Date.now = () => clock;
 
   const element = (text = "") => ({
     tagName: "DIV",
@@ -307,8 +323,9 @@ test("Grok reply extraction prefers the specific response over its surrounding c
   });
   const editor = element();
   const send = element();
-  send._click = () => { sent = true; };
+  send._click = () => { clicks++; };
   const reply = element("GROK_OK");
+  const previousReply = element("GROK_PREVIOUS");
   const container = element("promptGROK_OKSuggestion oneSuggestion two");
 
   global.window = {};
@@ -326,27 +343,44 @@ test("Grok reply extraction prefers the specific response over its surrounding c
       if (selector === 'div[data-testid="chat-input"] div[contenteditable="true"]')
         return [editor];
       if (selector === 'button[data-testid="chat-submit"]') return [send];
-      if (!sent) return [];
-      if (selector === ".response-content-markdown") return [reply];
+      if (currentDom && selector === '[data-testid="assistant-message"] [class~="sd:whitespace-normal"]') return clicks && !missingReply ? [previousReply, reply] : [previousReply];
+      if (!clicks || missingReply) return [];
+      if (selector === ".response-content-markdown") return currentDom ? [previousReply] : [reply];
       if (selector === "#last-reply-container") return [container];
       return [];
     }
   };
 
   try {
-    const result = await grok.pageOperations.sendPrompt({
+    const operation = grok.pageOperations.sendPrompt({
       args: { prompt: "prompt" },
-      sleep: async () => {}
+      sleep: async ms => { clock += ms; }
     });
-    assert.equal(result.text, "GROK_OK");
-    assert.equal(result.chatUrl, "https://grok.com/c/test");
+    if (missingReply) {
+      await assert.rejects(operation, /timed out after submission; outcome is uncertain/);
+      assert.equal(clock, 300000);
+    } else {
+      const result = await operation;
+      assert.equal(result.text, "GROK_OK");
+      assert.equal(result.chatUrl, "https://grok.com/c/test");
+    }
+    assert.equal(clicks, 1);
   } finally {
+    Date.now = originalNow;
     for (const [name, value] of originals) {
       if (value === undefined) delete global[name];
       else global[name] = value;
     }
   }
-});
+}
+
+test("Grok reply extraction prefers the specific response over its surrounding container", () => verifyReplyDetection(false));
+
+test("Grok missing response terminates without resubmission", () => verifyReplyDetection(true));
+
+test("Grok extracts the latest assistant content from the current DOM", () => verifyReplyDetection(false, true));
+
+test("Grok does not return the previous assistant message when the current reply is missing", () => verifyReplyDetection(true, true));
 
 test("Grok model discovery opens the provider home page and uses the page boundary", async () => {
   const grok = loadGrokModule();

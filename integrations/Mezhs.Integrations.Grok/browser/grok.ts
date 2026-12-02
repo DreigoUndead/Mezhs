@@ -64,7 +64,7 @@ module.exports = {
           selected.id.toLocaleLowerCase() === catalog.defaultModelId.toLocaleLowerCase())
         return true;
 
-      const trigger = findModelTrigger(modes);
+      const trigger = await waitFor(() => findModelTrigger(modes), sleep, 30000);
       if (!trigger)
         throw new Error("Grok model picker was not found.");
 
@@ -133,7 +133,8 @@ module.exports = {
 
       let lastText = "";
       let stableSamples = 0;
-      while (true) {
+      const deadline = Date.now() + 300000;
+      while (Date.now() < deadline) {
         const current = responseSnapshot();
         const changed = Boolean(current.text) && (
           current.count > before.count ||
@@ -154,6 +155,7 @@ module.exports = {
         }
         await sleep(500);
       }
+      throw new Error("Grok response detection timed out after submission; outcome is uncertain.");
 
     }
   }
@@ -247,11 +249,11 @@ function findModelRow(name) {
   const expected = String(name || "").trim().toLocaleLowerCase();
   if (!expected) return null;
 
-  const roles = ["menuitem", "menuitemradio", "option"];
+  const roles = ["menuitem", "menuitemradio", "menuitemcheckbox", "option"];
   for (const role of roles) {
     for (const row of document.querySelectorAll(`[role="${role}"]`)) {
       const label = row.querySelector("span.font-semibold");
-      if (String(label?.textContent || "").trim().toLocaleLowerCase() === expected)
+      if (normalizeLabel(label?.textContent || row.textContent).toLocaleLowerCase() === expected)
         return row;
     }
   }
@@ -260,7 +262,7 @@ function findModelRow(name) {
     if (String(label.textContent || "").trim().toLocaleLowerCase() !== expected)
       continue;
     const row = label.closest(
-      '[role="menuitem"], [role="menuitemradio"], [role="option"], [data-radix-collection-item], button'
+      '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [data-radix-collection-item], button'
     );
     if (!row || row.id === "model-select-trigger" || row.getAttribute("aria-haspopup") === "menu")
       continue;
@@ -340,6 +342,7 @@ function findStopButton() {
 
 function responseSnapshot() {
   const selectors = [
+    '[data-testid="assistant-message"] [class~="sd:whitespace-normal"]',
     ".response-content-markdown",
     '[data-message-author="grok"]',
     "#last-reply-container .message-bubble",

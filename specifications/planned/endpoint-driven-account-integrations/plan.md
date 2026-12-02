@@ -245,3 +245,16 @@ Owner opened Grok and reported resolving the provider gate. Subsequent baseline 
 Source inspection confirms an unbounded response-detection loop in the unchanged Grok browser module. The page-operation timeout defaults to zero and the provider-operation transport does not impose an overall generation timeout. This permits indefinite waiting when response detection fails, but the cause of the observed stalled request is not established.
 
 Outcome: Step 4 remains BLOCKED by pre-existing Grok live behavior. Candidate live compatibility remains unverified. Recommend separate Grok repair task or explicit owner acceptance of unavailable coverage. No production corrections, owner runtime restart or Deploy handoff.
+
+
+### 2026-12-02 - Step 4 Grok correction (FAIL, corrected)
+
+**Change:** Preserve native Grok sending. Wait up to 30 seconds for the model picker, support checkbox model rows and normalized row labels, recognize the observed assistant-content selector, and bound post-submission response detection to five minutes. Timeout reports uncertain delivery and does not replay the prompt. Add DOM regression fixtures and include DOM.Iterable in the existing TypeScript configuration. No new runtime abstraction or dependency.
+
+**Evidence:** The earlier baseline failures remain established, but their exact causes are not conclusively proven. Live isolated Fast delivery completed with exact marker MEZHS-GROK-CORRECTED-13084 in 22.35 seconds; the assistant parent message ID matched the submitted message and the integration reported fast. Candidate and isolated source hashes match, and the isolated module cache contains matching bytes. This is delivery evidence, not independent proof of the actual underlying model or of all Grok paths. Evidence 13127-13128.
+
+**Verification:** Focused Grok tests 13/13 PASS; full Node suite 149/149 PASS; Grok Release build PASS with zero warnings/errors; normal Grok TypeScript project check PASS; grok-architecture.ps1 and grok-account-login-flow.ps1 PASS; browser session ownership and diagnostics checks PASS; git diff --check PASS. Evidence 13099, 13101, 13128-13129.
+
+**Reduction:** Fixed-base production source diff is 565 additions and 564 deletions, net increase one line. The original 2:1 target remains unmet. The Grok correction contributes eight additions and five deletions; configuration, tests and documentation are excluded. Prior owner direction to continue despite the reduction shortfall is retained.
+
+**Outcome:** Material provider correction requires a fresh independent Step 4 Tester. Verify the corrected revision in isolation, including live Grok delivery and relevant regression paths. Previously recorded ChatGPT results and limitations remain applicable to unchanged ChatGPT production code. Do not waive remaining verification or merge.
