@@ -1,9 +1,8 @@
 # Agent Reference
 
-For code search, dependencies and impact analysis, use Codegraph.
+Follow [Gotham](https://github.com/DreigoUndead/Gotham/blob/main/AGENTS.md) for shared agent instructions.
 
-For project architecture, read [Architecture](docs/architecture.md).
+Use Codegraph to search code and analyze dependencies and impact.
 
-For software development, follow [Development Workflow](.agents/workflow.md).
-
-**Do not modify `main` unless explicitly instructed by the project owner.**
+For project documentation and MEŽS-specific instructions, read
+[MEŽS Project Instructions](.agents/project.md).

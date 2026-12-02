@@ -1,40 +1,49 @@
-# Testing
+# MEŽS Credentials
 
-The Tester independently verifies actual application behavior
-when the task plan requires this role.
+## Responsibility
 
-## Verification
+Define how to find and share authorized credential sources across worktrees.
+Keep credential values outside tracked files. Use this file when a task
+needs authenticated access, not only during Testing.
 
-- Perform live tests of the changed behavior and relevant
-  regression and risk areas.
-- Execute additional verification required by the task plan.
-- Test in the intended environment using real application
-  components and integrations where applicable.
-- Record the tested revision, scenarios, actual results,
-  failures and untested areas.
-- Do not report PASS when required verification was not performed.
+## Set up a new worktree
 
-If live verification cannot be performed, report BLOCKED
-unless the owner explicitly accepts the limitation.
+1. Identify the main checkout with `git worktree list` and the credential
+   source documented below or explicitly approved by the owner. Git does
+   not copy ignored credential files into a new worktree.
+2. Check that the source exists and is authorized for the task. Check
+   expiration metadata when available. Do not display credential values.
+   Reuse an already approved, usable source without requesting it again.
+3. Prefer a configuration setting that references the original approved
+   credential file. If the application requires a local file, use a
+   git-ignored link to that file. Keep the source read-only for the task
+   unless the owner has authorized updates. Do not link the entire main
+   checkout, its configuration, or its application data directory.
+4. Check the destination with `git check-ignore -- <relative-path>` before
+   creating the link. Verify the target and that the link is not tracked.
+   On Windows, use a file symbolic link (`mklink`) for a credential file,
+   if supported. Do not change system permissions to enable links. Use the
+   configured source path instead when possible.
+5. For a browser session, use the dedicated inactive test-profile procedure
+   below, not the credential-file procedure. Keep each application's
+   runtime storage separate. Verify authorization through the intended
+   operation; file presence alone does not establish authorization.
+6. Remove task-local links after stopping the test processes. Do not delete
+   the original credential source. Never commit, attach or log secrets.
 
-## Corrections
+For example, the main checkout can hold the ignored `chatgpt-auth.json`
+file. A new worktree can reference the approved source without copying
+its contents. A file link, if needed and supported, can be created from
+that worktree with:
 
-When testing reveals a defect, investigate its cause and
-correct it on the task branch.
+```cmd
+mklink chatgpt-auth.json D:\Projects\Mezhs\chatgpt-auth.json
+```
 
-Run relevant checks after corrections. Record consequential
-changes in the task plan and commit and push them.
-
-## Outcome
-
-- **FAIL:** Material corrections require a fresh independent
-  Tester to verify the corrected revision. Repeat until PASS.
-- **PASS:** All required verification passed on the relevant
-  revision, with no unresolved blocking failures. Nonmaterial
-  corrections were verified. Continue to Deploy or the next
-  required role defined by the plan.
-- **BLOCKED:** Report unavailable verification, unresolved
-  obstacles or required owner decisions.
+This example does not import the export into Chromium or make an expired
+session usable. Use a provider-supported authentication method. If no
+usable authorized source exists, follow the provider credential procedure
+below and report any verification blocker.
 
 ## Credential access for isolated live testing
 
@@ -53,8 +62,6 @@ An isolated Windows MEZS test may link to a dedicated persistent, **inactive** t
 3. Verify that the destination is a junction pointing to the intended source. Start the isolated API and Electron and test the account. A cookie, a successful process start or HTTP 200 from model discovery does **not** prove usable authentication. Verify a real message as well.
 4. Stop the test API and its Electron processes. Remove the link itself with `rmdir C:\Temp\mezhs-test\data\connections\grok-test\profile` before deleting temporary test storage. Do not recursively delete through the junction. Do not expose a reusable account profile to untrusted code.
 
-Live evidence (2026-11-20, base SHA `72eac750eb2e6109d2b50a0f571920c70b1b5301`): an isolated API on port 5354 launched Electron using a directory junction to an inactive Grok profile, and model discovery returned HTTP 200. A real Grok message **failed**: the provider opened `tos-gate` instead of the prompt editor. Junction access is verified; end-to-end provider authorization and message delivery are **not** verified. This result is not an end-to-end PASS.
-
 ## Owner-authorized VSS snapshot clone for isolated live tests
 
 **Exception, not the default.** Prefer a dedicated inactive authenticated test profile or separate interactive sign-in. Only with explicit owner authorization, a one-use clone of an active Chromium profile may be assembled from a Windows Volume Shadow Copy (VSS) without shutting down the owner application. Never point a test browser or junction at the active source profile. The clone contains sensitive account credentials: never print, commit, attach or preserve them beyond testing.
@@ -64,5 +71,3 @@ Live evidence (2026-11-20, base SHA `72eac750eb2e6109d2b50a0f571920c70b1b5301`):
 3. Verify the clone path differs from the live source, inspect copied-file completeness and run SQLite PRAGMA integrity_check on copied cookie databases when available. A copied cookie database or HTTP 200 from model discovery alone does not prove a usable signed-in session. Stop if the clone is inconsistent.
 4. Create a Windows directory junction only from the isolated test connection profile path to the temporary **clone**, verify LinkType is Junction and Target matches the clone exactly, then start the isolated API and browser. Verify real provider message delivery, continuation and relevant task-specific scenarios. Do not resend a mutation with an uncertain submission outcome. Distinguish observed behavior from hypotheses.
 5. Stop only the verified isolated API and its Electron process tree; check the owner API remains running. Remove the junction itself with cmd /c rmdir before recursively deleting any temporary directory. Then remove the clone, isolated test storage and temporary helpers; verify there is no leftover shadow copy or test process. Never recursively delete through a junction.
-
-**Observed 2026-11-23:** Under explicit owner direction not to interrupt active MEZS agents, an isolated task-branch API on port 5374 used a disposable VSS-assisted clone and authenticated successfully. Live new/continued turns, overlapping requests, project resolution and a later file-reading turn completed; an earlier attachment stream failure remained unexplained and signed output-file download was unverified. This demonstrates a workable isolated verification method, **not** overall Testing PASS or a universal guarantee that cloned credentials will work.

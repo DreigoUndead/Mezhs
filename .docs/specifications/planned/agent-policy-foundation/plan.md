@@ -35,7 +35,7 @@ Make existing Agent API policy and completion behavior ready for subsequent sand
 - src/Mezhs.Agent.Api/Policy/PolicyEvaluationService.cs — uses durable shell evidence and correlation; avoid duplicate stores.
 - src/Mezhs.Agent.Api/Commands/Parser.cs, Registry.cs and Interpreter.cs — preserve the existing restricted uppercase-command parser, escaped text and execution ordering.
 - src/Mezhs.Agent.Api/Persistence/AgentStore.cs, Models/AgentModels.cs and current Agent API tests — persisted policy snapshots and recovery.
-- Consult specifications/current/agent-runtime.md and existing tests before editing.
+- Consult .docs/specifications/current/agent-runtime.md and existing tests before editing.
 
 ## Acceptance criteria
 
@@ -51,4 +51,4 @@ Make existing Agent API policy and completion behavior ready for subsequent sand
 
 Run focused unit/integration tests covering: policy file loading and bad YAML; snapshot use after a policy change and recovery; ABORT with pending commands before/after the marker; successful command name/exact/prefix matches, failures and false positives; existing DONE and escaped command handling; trusted host ATTACH. Run the relevant dotnet build/test entry points and record commands/results. Do not claim actual restart or provider end-to-end coverage unless executed.
 
-Follow AGENTS.md and .agents/workflow.md. Because this task is high-risk, obtain the independent plan-review gate where required by the workflow, then implement on branch agent-policy-foundation from the latest approved main. Do not merge implementation without the owner's explicit approval. Before independent code verification move the completed child plan to implemented/ **on the development branch only**. Obtain independent code review and independent testing; report exact SHA, tests, remaining risk and PR/branch. Do not change the version or changelog before the approved merge.
+Follow the current [agent instructions](../../../../AGENTS.md) and Gotham workflow. Preserve this task's previously agreed independent plan-review requirement, then implement on branch agent-policy-foundation from the latest approved main. Do not merge implementation without the owner's explicit approval. Before independent code verification move the completed child plan to implemented/ **on the development branch only**. Obtain independent code review and independent testing; report exact SHA, tests, remaining risk and PR/branch. Do not change the version or changelog before the approved merge.

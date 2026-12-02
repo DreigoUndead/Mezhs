@@ -1,5 +1,9 @@
 # Agent tools and command protocol
 
+## Responsibility
+
+Describe tool availability, command syntax and runtime protocol.
+
 MEŽS Agent exposes a small built-in command protocol. The **active policy** determines which commands are allowed. Other software and connected tools depend on the current host and available integrations; do not assume a particular CLI or provider is installed.
 
 ## Executable Agent commands
@@ -13,8 +17,8 @@ These tags are a structured protocol, not HTML. Paired tags match independently 
 ## Host and connected tools
 
 - **CLI tools:** Execute tools present on the host via allowed `SH` commands. Inspect availability and usage with the appropriate help command (for example, `git --help`, `dotnet --help`, or `node --help`), rather than assuming installation or command syntax. The prompt identifies the host operating system and shell.
-- **Connected tools:** External integrations, including a GitHub connector, may be available in some Agent sessions. Use the tool exposed by the session for supported actions; do not assume it is present. For repository changes, prefer a connected GitHub tool when available.
-- **Agent handoff:** For creating independent agents via the Agent API, follow [MEŽS](../.agents/mezhs.md), including policy-ID lookup and verification of created execution IDs.
+- **Connected tools:** External integrations, including a GitHub connector, may be available in some Agent sessions. Use the tool exposed by the session for supported actions; do not assume it is present. For tool selection, follow [Agent Reference](../../AGENTS.md).
+- **Agent handoff:** For creating independent agents via the Agent API, follow [Gotham's MEŽS environment profile](https://github.com/DreigoUndead/Gotham/blob/main/environments/mezhs.md), including policy-ID lookup and verification of created execution IDs.
 - **Rich replies:** See [supported rich UI](supported-rich-ui.md) for bounded Markdown, layout, SVG and interaction syntax. Unsupported model-supplied markup or JavaScript is not executable.
 
-See [Agent runtime behavior](../specifications/current/agent-runtime.md) and [architecture](architecture.md) for policy and execution ownership. Respect the commands allowed by the current Agent policy and keep execution evidence auditable.
+See [Agent runtime behavior](../specifications/current/agent-runtime.md) and [architecture](../architecture.md) for policy and execution ownership. Respect the commands allowed by the current Agent policy and keep execution evidence auditable.

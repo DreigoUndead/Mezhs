@@ -1,6 +1,6 @@
 # Integration runtime — current behavior
 
-This is the runtime behavior implemented on the `integration-architecture-v2` branch; see [architecture](../../docs/architecture.md) for owners and [the plan](../implemented/integration-architecture-v2/plan.md) for acceptance criteria.
+This is the runtime behavior implemented on the `integration-architecture-v2` branch; see [architecture](../../architecture.md) for owners and [the plan](../implemented/integration-architecture-v2/plan.md) for acceptance criteria.
 
 - One integration instance per configured connection; immutable per-chat prompt contexts. Core owns chats, local messages, remote continuation mappings, history and persistence. Provider-generated outgoing IDs are persisted before submission, and reply parent IDs are retained. Existing local IDs, chat links, files and history are preserved.
 - `ChatContext.GetHistoryAsync` selects chronologically ordered Core messages across connections by nullable limit/offset and oldest/newest direction, without providers opening SQLite directly.
