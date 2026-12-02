@@ -14,7 +14,8 @@ procedures, release mechanics and owner authority.
 
 This is a documentation/workflow change only; no application or runtime
 behavior is changed. The owner requested a branch, backup and draft
-followed by review.
+followed by review. On 2026-12-02, the owner explicitly authorized
+deployment of this branch to `main`.
 
 ## Why
 
@@ -24,19 +25,19 @@ approval and validation proportional without sacrificing judgment.
 
 ## Acceptance criteria
 
-- [ ] Workflow and role instructions consistently describe the agreed
+- [x] Workflow and role instructions consistently describe the agreed
   value-based process, without Small/Standard/High-risk tiers.
-- [ ] Design is a justified code-level proposal; approval is required
+- [x] Design is a justified code-level proposal; approval is required
   before Development and before Finalization by default.
-- [ ] Recursive validation separates outcome from the need for fresh
+- [x] Recursive validation separates outcome from the need for fresh
   validation, using role-specific criteria.
-- [ ] Reflection evaluates execution costs, justified omissions and
+- [x] Reflection evaluates execution costs, justified omissions and
   improvements; persists valuable reports only, with narrowly scoped
   authority to commit those reports to main.
-- [ ] Batman and Robin encourage judgment within owner authority.
-- [ ] Planning sanity-checks the request and respects informed owner
+- [x] Batman and Robin encourage judgment within owner authority.
+- [x] Planning sanity-checks the request and respects informed owner
   decisions; no unsolicited follow-up tasks.
-- [ ] Existing environment, testing credential safeguards and release
+- [x] Existing environment, testing credential safeguards and release
   procedures are preserved.
 
 ## How
@@ -83,13 +84,32 @@ may request fresh review or further verification.
 
 ## Verification
 
-- Compare the backup against the starting commit.
-- Compare the task branch against its base and check the affected
-  files for obsolete classification references.
-- Preserve the existing credential and isolated testing procedures.
-- Check local Markdown links, shared Gotham references and approval/recursion continuity across
-  active instructions.
-- Confirm main and release metadata are untouched by drafting.
+- Backup branch `backup/workflow-before-research-design` is identical to
+  the starting commit `b53bd5054e572172b85e51a188cac806569896d9`.
+- The task branch is 109 commits ahead of the common base; `main` has
+  two unique commits. The main-only changes include Codegraph regeneration,
+  Agent/Web UI updates and browser regression tests. Preserve them during
+  integration.
+- Reviewed Gotham's workflow, Planning, Research & Design, Code Review,
+  Testing, Finalize, Reflection, Batman, Robin, repository, specification
+  and MEŽS environment instructions. They cover the agreed workflow,
+  owner gates, recursive validation, reflection and release authority.
+- Reviewed MEŽS project instructions and active references in
+  `AGENTS.md`, `README.md`, `instructions.yaml`, the PR template and
+  relocated technical references. They route shared workflow ownership to
+  Gotham and use the `.docs/` documentation structure.
+- Compared the prior Testing instructions with
+  `.agents/credentials.md`, `.agents/mezhs-testing.md` and the archived
+  testing evidence. Credential secrecy, inactive-profile isolation,
+  one-use owner-authorized VSS cloning and cleanup safeguards remain.
+- The README now describes the shared value-based workflow.
+- `VERSION` and `CHANGELOG.md` remain unchanged on this task branch.
+  The branch changes documentation and generated Codegraph/test references,
+  not application runtime behavior.
+- No local runtime test or live-provider test is claimed. The task plan
+  selects documentation consistency checks and owner review instead.
+- A full local Markdown-link scan has not been independently established;
+  hosted pull-request checks will be reviewed before integration.
 
 ## Changes
 
@@ -215,4 +235,19 @@ new worktrees.
 **Verification:** Static documentation and reference checks only. No
 credential values accessed, linked or copied; no live authentication claimed.
 
-The draft is not yet approved for release.
+The owner explicitly approved Finalization by requesting deployment of
+`workflow-research-design-reflection` to `main` on 2026-12-02. This
+approval authorizes integration and release finalization under the
+repository strategy.
+
+### 2026-12-02 — Owner approval and finalization
+
+**Change:** Record the owner's explicit deployment approval. Archive this
+task folder under `.docs/specifications/implemented/` and complete the
+approved integration and release.
+**Reason:** The owner requested deployment after reviewing the workflow
+candidate.
+**Authority:** Owner's explicit request: "deploy workflow-research-design-reflection branch to main."
+**Verification:** Backup identity, instruction ownership, workflow gates,
+credential safeguards and task scope were checked before integration.
+Hosted PR checks and the final merge revision remain to be verified.
