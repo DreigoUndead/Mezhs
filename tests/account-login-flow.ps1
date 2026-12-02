@@ -191,16 +191,16 @@ static async Task TestStaleConversationRecoveryAsync(string root)
             return Task.FromResult<IReadOnlyList<ChatMessage>>(history);
         },
         remoteParentMessageId: "old-parent", restoreConversation: true);
-    var result = await integration.PromptAsync(
+    var result = await integration.PromptWithRecoveryAsync(
         chat, new PromptRequest(integration.CreateMessageId(), "new question", null, []));
 
     Assert(result.Text == "ok", "stale conversation retry did not complete");
-    Assert(host.PromptCount == 1, $"inaccessible continuation must not POST before one restored new-chat attempt; got {host.PromptCount} calls");
+    Assert(host.PromptCount == 2, $"expected one rejected continuation and one restored send; got {host.PromptCount} calls");
     Assert(host.Invocations.Count(item => item.Operation == "typedHttp" &&
         JsonDocument.Parse(item.Arguments).RootElement.GetProperty("path").GetString() ==
-        "/backend-api/conversation/stale-conversation") == 1,
-        "inaccessible continuation was preflight-checked more than once");
-    var fallback = host.TurnPayloads.Single();
+        "/backend-api/conversation/stale-conversation") == 0,
+        "inaccessible continuation was preflight-checked");
+    var fallback = host.TurnPayloads[^1];
     Assert(fallback.Contains("old question", StringComparison.Ordinal), "fallback prompt lost prior user history");
     Assert(fallback.Contains("old answer", StringComparison.Ordinal), "fallback prompt lost prior assistant history");
     Assert(fallback.Contains("new question", StringComparison.Ordinal), "fallback prompt lost current message");
@@ -698,13 +698,6 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
                 """{"default_model_slug":"served-test"}""", "application/json"));
         if (request.Path.StartsWith("/backend-api/conversation/", StringComparison.Ordinal))
         {
-            if (host.UnavailableContinuationOnce &&
-                request.Path == "/backend-api/conversation/stale-conversation")
-            {
-                host.UnavailableContinuationOnce = false;
-                return Result<TResult>(new HttpTransportResponse(404, "",
-                    ProviderCode: "conversation_inaccessible"));
-            }
             if (host.TurnPayloads.Count == 0)
                 return Result<TResult>(new HttpTransportResponse(200,
                     """{"conversation_id":"test","mapping":{}}""", "application/json"));
@@ -763,6 +756,12 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         cancellationToken.ThrowIfCancellationRequested();
         host.PromptCount++;
         host.TurnPayloads.Add(request.Body ?? "");
+        if (host.UnavailableContinuationOnce)
+        {
+            host.UnavailableContinuationOnce = false;
+            return await Result<TResult>(new HttpTransportResponse(404, "",
+                ProviderCode: "conversation_inaccessible"));
+        }
         reportEvent(JsonSerializer.SerializeToElement(
             """{"conversation_id":"test"}"""));
         return await Result<TResult>(new HttpTransportResponse(200, "", "text/event-stream"));

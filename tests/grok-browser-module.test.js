@@ -31,6 +31,7 @@ function fakeBrowser({ authorized = true } = {}) {
         loaded.push(url);
       },
       webContents: {
+        getURL: () => "https://grok.com/",
         session: {
           cookies: {
             async get() {
@@ -44,10 +45,10 @@ function fakeBrowser({ authorized = true } = {}) {
       async invoke(operation, args) {
         pageCalls.push({ operation, args });
         if (operation === "models") {
-          return [
-            { id: "auto", name: "Auto" },
-            { id: "expert", name: "Expert" }
-          ];
+          return {
+            models: [{ id: "auto", name: "Auto" }, { id: "expert", name: "Expert" }],
+            defaultModelId: "auto"
+          };
         }
         if (operation === "selectModel") return true;
         if (operation === "sendPrompt") {
@@ -182,7 +183,15 @@ test("Grok keeps model discovery semantic but sends through the native UI", () =
 
 test("Grok authorization follows the persistent Grok session cookie", async () => {
   const grok = loadGrokModule();
-  assert.equal(await grok.isAuthorized(fakeBrowser().window), true);
+  const { window } = fakeBrowser();
+  assert.equal(await grok.isAuthorized(window), true);
+  const marker = grok.authorizedAccountMarker(window);
+  assert.ok(marker);
+  assert.equal(await grok.isAuthorized(window), true);
+  assert.equal(grok.authorizedAccountMarker(window), marker);
+  window.webContents.session.cookies.get = async () => [{ name: "sso", value: "different-session" }];
+  assert.equal(await grok.isAuthorized(window), true);
+  assert.notEqual(grok.authorizedAccountMarker(window), marker);
   assert.equal(
     await grok.isAuthorized(fakeBrowser({ authorized: false }).window),
     false
@@ -213,10 +222,10 @@ test("Grok model discovery follows the current account catalog contract", async 
   try {
     assert.deepEqual(
       await grok.pageOperations.models({}),
-      [
-        { id: "auto", name: "Auto" },
-        { id: "expert", name: "Expert" }
-      ]
+      {
+        models: [{ id: "auto", name: "Auto" }, { id: "expert", name: "Expert" }],
+        defaultModelId: "auto"
+      }
     );
     assert.equal(request.url, "https://grok.com/rest/modes");
     assert.equal(request.options.method, "POST");
@@ -234,8 +243,15 @@ test("Grok model discovery follows the current account catalog contract", async 
 test("Grok selectModel survives picker selector changes", async () => {
   const grok = loadGrokModule();
   await withChangedModelPicker(async ({ current }) => {
+    global.fetch = async () => { throw new Error("picker must use the supplied catalog"); };
     const result = await grok.pageOperations.selectModel({
-      args: { model: "expert" },
+      args: {
+        model: "expert",
+        catalog: {
+          models: [{ id: "fast", name: "Fast" }, { id: "expert", name: "Expert" }],
+          defaultModelId: "fast"
+        }
+      },
       sleep: async () => {}
     });
     assert.equal(result, true);
@@ -248,20 +264,7 @@ test("Grok selecting the sole available provider mode does not require a model p
   const names = ["fetch", "document", "navigator"];
   const originals = new Map(names.map(name => [name, global[name]]));
 
-  global.fetch = async () => new Response(JSON.stringify({
-    modes: [
-      { id: "fast", title: "Fast", availability: { available: {} } },
-      {
-        id: "expert",
-        title: "Expert",
-        availability: { requiresUpgrade: { minimumSubscriptionTier: "TIER_SUPERGROK_LITE" } }
-      }
-    ],
-    defaultModeId: "fast"
-  }), {
-    status: 200,
-    headers: { "content-type": "application/json" }
-  });
+  global.fetch = async () => { throw new Error("picker must use the supplied catalog"); };
   global.document = {
     getElementById() {
       throw new Error("default mode should not query the DOM");
@@ -276,7 +279,10 @@ test("Grok selecting the sole available provider mode does not require a model p
 
   try {
     assert.equal(await grok.pageOperations.selectModel({
-      args: { model: "fast" },
+      args: {
+        model: "fast",
+        catalog: { models: [{ id: "fast", name: "Fast" }], defaultModelId: "fast" }
+      },
       sleep: async () => {}
     }), true);
   } finally {
@@ -348,7 +354,7 @@ test("Grok reply extraction prefers the specific response over its surrounding c
   }
 });
 
-test("Grok model discovery opens the provider home page and uses the page boundary", async () => {
+test("Grok model discovery uses the current provider page", async () => {
   const grok = loadGrokModule();
   const fake = fakeBrowser();
 
@@ -358,29 +364,33 @@ test("Grok model discovery opens the provider home page and uses the page bounda
     args: {}
   });
 
-  assert.deepEqual(result, [
-    { id: "auto", name: "Auto" },
-    { id: "expert", name: "Expert" }
-  ]);
-  assert.deepEqual(fake.loaded, ["https://grok.com/"]);
+  assert.deepEqual(result, {
+    models: [{ id: "auto", name: "Auto" }, { id: "expert", name: "Expert" }],
+    defaultModelId: "auto"
+  });
+  assert.deepEqual(fake.loaded, []);
   assert.deepEqual(fake.pageCalls, [{ operation: "models", args: {} }]);
 });
 
 test("Grok new chat selects the requested discovered mode before native send", async () => {
   const grok = loadGrokModule();
   const fake = fakeBrowser();
+  const catalog = {
+    models: [{ id: "auto", name: "Auto" }, { id: "expert", name: "Expert" }],
+    defaultModelId: "auto"
+  };
 
   const result = await grok.operations.newChat({
     window: fake.window,
     page: fake.page,
-    args: { prompt: "hello", model: "expert" }
+    args: { prompt: "hello", model: "expert", catalog }
   });
 
   assert.equal(fake.loaded[0], "https://grok.com/");
   assert.equal(result.text, "reply");
   assert.deepEqual(fake.pageCalls, [
-    { operation: "selectModel", args: { model: "expert" } },
-    { operation: "sendPrompt", args: { prompt: "hello", model: "expert" } }
+    { operation: "selectModel", args: { model: "expert", catalog } },
+    { operation: "sendPrompt", args: { prompt: "hello", model: "expert", catalog } }
   ]);
 });
 

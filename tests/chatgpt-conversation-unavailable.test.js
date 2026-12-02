@@ -8,7 +8,10 @@ const { executeBrowserHttp } = require("../electron/browser-http");
 const chatgpt = require("../integrations/Mezhs.Integrations.ChatGpt/browser/modules/entry.js");
 
 const directory = path.resolve(__dirname, "../integrations/Mezhs.Integrations.ChatGpt");
-const request = { method: "GET", path: "/backend-api/conversation/stale-conversation" };
+const request = {
+  method: "POST", path: "/backend-api/f/conversation", accept: "text/event-stream", stream: true,
+  body: JSON.stringify({ conversation_id: "stale-conversation" })
+};
 
 function session(backendResponse) {
   return {
@@ -31,7 +34,7 @@ function responseWithCode(code) {
   }), { status: 404, headers: { "content-type": "application/json" } });
 }
 
-test("preflight preserves safe conversation_inaccessible code for C# restoration", async () => {
+test("send preserves safe conversation_inaccessible code for C# restoration", async () => {
   const result = await executeBrowserHttp({
     session: session(() => responseWithCode("conversation_inaccessible")),
     args: request
@@ -43,7 +46,7 @@ test("preflight preserves safe conversation_inaccessible code for C# restoration
   const typedProtocol = fs.readFileSync(path.join(directory,
     "ChatGptAccountProtocol.cs"), "utf8");
   assert.match(typedProtocol, /error\.ProviderCode == "conversation_inaccessible"/);
-  assert.match(typedProtocol, /ConversationUnavailable: true/);
+  assert.match(typedProtocol, /throw new ConversationContinuationRejectedException/);
 });
 
 test("unrelated conversation 404 is not treated as inaccessible-remote recovery", async () => {
@@ -86,7 +89,7 @@ test("C# stream reconciliation is never a hidden replay after an uncertain POST"
   const typedProtocol = fs.readFileSync(path.join(directory,
     "ChatGptAccountProtocol.cs"), "utf8");
   assert.match(typedProtocol, /must not be resent/);
-  assert.match(typedProtocol, /ChatGptConversationState\.WaitAsync/);
+  assert.match(typedProtocol, /ChatGptConversationState\.ReadAsync/);
   assert.doesNotMatch(typedProtocol, /RetryIfSafe|while\s*\([^)]*post/i);
   const entry = require(path.join(directory, "browser/modules/entry.js"));
   assert.equal(entry.operations.newChat, undefined);

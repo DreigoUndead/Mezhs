@@ -122,6 +122,7 @@ public static class AgentApiMapper
             message.ActivityAt,
             protocolCommands,
             completionClaimed,
-            message.Document);
+            message.Document,
+            message.ActivityHistory);
     }
 }

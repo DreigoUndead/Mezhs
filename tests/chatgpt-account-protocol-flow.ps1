@@ -13,6 +13,7 @@ try {
 
 @'
 using System.Net.Http;
+using System.Net;
 using System.Text.Json;
 using Mezhs.Browser;
 using Mezhs.Integrations;
@@ -20,6 +21,12 @@ using Mezhs.Integrations.ChatGpt;
 using Mezhs.Integrations.Browser;
 
 await TestNewChatMetadataAndCitations();
+await TestModelPreferenceCache();
+await TestOverlappingModelSelections();
+await TestStreamReply(false);
+await TestStreamReply(true);
+await TestSingleRecoveryRead(false);
+await TestSingleRecoveryRead(true);
 await TestVisibleFinalModelMetadataPrecedence();
 await TestHiddenStreamMetadataExclusion(true, false);
 await TestHiddenStreamMetadataExclusion(false, true);
@@ -27,7 +34,7 @@ await TestHiddenStreamMetadataExclusion(true, true);
 await TestHiddenStreamMetadataExclusion(false, false);
 await TestUserStreamMetadataExclusion();
 await TestInaccessibleContinuationRestoration();
-await TestLargeConversationPreflight();
+await TestGenericSend404DoesNotRestore();
 await TestNativePreparationFailureIsNotSubmission();
 await TestPostFailureNeverReplays();
 await TestKnownConversationStreamInterruptionReconciles();
@@ -74,6 +81,118 @@ static async Task TestNewChatMetadataAndCitations()
         "stream tool usage metadata not merged");
 }
 
+static async Task TestStreamReply(bool followUp)
+{
+    var host = new FakeHost { StreamReply = true };
+    await using var integration = NewIntegration(host);
+    var chat = Chat(continuation: followUp);
+    var result = await integration.PromptAsync(chat,
+        new PromptRequest(integration.CreateMessageId(), "hello typed protocol", "auto", []));
+    Verify(result.Text == "Hello world! [Example](https://example.org)",
+        "stream deltas or citations were lost");
+    Verify(result.MessageId == "assistant-final", "stream reply did not preserve the parent for the next turn");
+    Verify(result.Model == "served-model::thinking-effort=high", "stream reply lost the served model");
+    var reads = host.Calls.Where(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1").ToArray();
+    Verify(reads.Length == 0, "complete stream triggered a conversation read");
+    Verify(host.Posts == 1, "complete stream replayed the prompt");
+}
+
+static async Task TestModelPreferenceCache()
+{
+    var host = new FakeHost { StreamReply = true };
+    await using var integration = NewIntegration(host);
+    async Task Send(string model)
+    {
+        await integration.PromptAsync(Chat(),
+            new PromptRequest(integration.CreateMessageId(), "hello", model, []));
+    }
+
+    await Send("thinking::thinking-effort=high");
+    await Send("thinking::thinking-effort=high");
+    await Send("thinking::thinking-effort=low");
+    await Send("thinking::thinking-effort=high");
+    await Send("auto");
+    await Send("thinking::thinking-effort=high");
+    host.AccountMarker = "other-account";
+    await Send("thinking::thinking-effort=high");
+
+    var preferences = host.Calls.Where(c => c.Method == "PATCH").Select(c => c.Path).ToArray();
+    Verify(host.Posts == 7 && preferences.Length == 5,
+        "model preference must be reused for identical turns and applied after changes");
+    Verify(preferences[1].EndsWith("thinking_effort=low", StringComparison.Ordinal),
+        "changing only effort must apply the new preference");
+}
+
+static async Task TestOverlappingModelSelections()
+{
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+    var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var host = new FakeHost { StreamReply = true };
+    await using var integration = NewIntegration(host, new IntegrationLimits { MaxParallel = 2 });
+    var instantId = integration.CreateMessageId();
+    host.BeforeStream = (request, token) =>
+    {
+        if (request.TurnMessageId != instantId)
+            return Task.CompletedTask;
+        started.SetResult();
+        return release.Task.WaitAsync(token);
+    };
+
+    var instant = integration.PromptAsync(Chat(id: "instant-chat"),
+        new PromptRequest(instantId, "first", "instant", []), timeout.Token);
+    try
+    {
+        await started.Task.WaitAsync(timeout.Token);
+        for (var turn = 0; turn < 2; turn++)
+            await integration.PromptAsync(Chat(id: "thinking-chat"),
+                new PromptRequest(integration.CreateMessageId(), "second", "thinking::thinking-effort=high", []),
+                timeout.Token);
+        Verify(!instant.IsCompleted, "different models must be able to overlap");
+    }
+    finally
+    {
+        release.TrySetResult();
+        await instant;
+    }
+
+    var patches = host.Calls.Where(c => c.Method == "PATCH").ToArray();
+    Verify(patches.Length == 3 && patches[0].Path.EndsWith("model_slug=instant") &&
+        patches.Skip(1).All(c => c.Path.EndsWith("model_slug=thinking&thinking_effort=high")),
+        "parallel connections must apply each turn's account preference");
+    foreach (var request in host.Calls.Where(c => c.Stream))
+    {
+        using var payload = JsonDocument.Parse(request.Body!);
+        var first = request.TurnMessageId == instantId;
+        Verify(payload.RootElement.GetProperty("model").GetString() == (first ? "instant" : "thinking") &&
+            payload.RootElement.TryGetProperty("thinking_effort", out var effort) == !first &&
+            (first || effort.GetString() == "high"), "parallel turns mixed their model or effort payloads");
+    }
+}
+
+static async Task TestSingleRecoveryRead(bool rateLimited)
+{
+    var host = new FakeHost { StreamReply = true, IncompleteStream = !rateLimited, HideStreamReply = rateLimited,
+        IncompleteRecovery = !rateLimited, RateLimitedRecovery = rateLimited };
+    await using var integration = NewIntegration(host);
+    try
+    {
+        await integration.PromptWithRecoveryAsync(Chat(),
+            new PromptRequest(integration.CreateMessageId(), "hello typed protocol", "auto", []));
+        throw new Exception("incomplete recovery unexpectedly succeeded");
+    }
+    catch (IntegrationHttpException error) when (rateLimited && error.StatusCode == HttpStatusCode.TooManyRequests)
+    {
+    }
+    catch (InvalidOperationException error) when (!rateLimited &&
+        error.Message.Contains("did not return a completed reply", StringComparison.Ordinal))
+    {
+    }
+    Verify(host.Calls.Count(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1") == 1,
+        "incomplete stream triggered multiple recovery reads");
+    Verify(host.Posts == 1, "incomplete stream replayed the prompt");
+}
+
 static async Task TestVisibleFinalModelMetadataPrecedence()
 {
     var host = new FakeHost { ConflictingAssistantModels = true };
@@ -110,38 +229,42 @@ static async Task TestUserStreamMetadataExclusion()
 static async Task TestInaccessibleContinuationRestoration()
 {
     var host = new FakeHost { InaccessibleFirst = true };
-    await using var integration = NewIntegration(host);
+    await using var integration = NewIntegration(host, new IntegrationLimits { MaxParallel = 1 });
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
     var now = DateTimeOffset.UtcNow;
     var history = new ChatMessage[] {
         new("old-user", "account", "user", "older question", true, now.AddMinutes(-2)),
         new("old-answer", "account", "assistant", "older answer", true, now.AddMinutes(-1))
     };
+    var activities = new List<IntegrationActivity>();
     var chat = new ChatContext("chat", "account", "stale-conversation",
         (_, _, _, token) => Task.FromResult<IReadOnlyList<ChatMessage>>(history),
-        remoteParentMessageId: "old-parent", restoreConversation: true);
-    var result = await integration.PromptAsync(chat,
-        new PromptRequest(integration.CreateMessageId(), "current question", null, []));
+        remoteParentMessageId: "old-parent", reportActivity: activities.Add);
+    var result = await integration.PromptWithRecoveryAsync(chat,
+        new PromptRequest(integration.CreateMessageId(), "current question", null, []), timeout.Token);
     Verify(result.Text.Contains("Example"), "restoration result missing");
-    Verify(host.Posts == 1, "inaccessible conversation was submitted or replayed");
-    Verify(host.Calls.Count(c => c.Path == "/backend-api/conversation/stale-conversation") == 1,
-        "stale conversation was not checked exactly once before sending");
+    Verify(host.Posts == 2, "expected the rejected continuation and one restored send");
+    Verify(!host.Calls.Any(c => c.Path == "/backend-api/conversation/stale-conversation"),
+        "stale conversation was checked before sending");
     Verify(host.SubmittedBody!.Contains("older question") && host.SubmittedBody.Contains("older answer")
         && host.SubmittedBody.Contains("current question"), "restoration omitted history");
+    Verify(activities.Count(activity => activity.State == "warning") == 1 &&
+        activities.Last().State == "completed", "restoration must warn once and complete normally");
 }
 
-static async Task TestLargeConversationPreflight()
+static async Task TestGenericSend404DoesNotRestore()
 {
-    var host = new FakeHost { LargeContinuation = true };
+    var host = new FakeHost { GenericSend404 = true };
     await using var integration = NewIntegration(host);
-    var chat = new ChatContext("chat", "account", "existing",
-        (_, _, _, _) => Task.FromResult<IReadOnlyList<ChatMessage>>([]),
-        remoteParentMessageId: "previous-assistant");
-    var result = await integration.PromptAsync(chat, new PromptRequest(
-        integration.CreateMessageId(), "continue a large conversation", null, []));
-    Verify(result.MessageId == "assistant-final" && host.Posts == 1,
-        "Large accessible conversation was not continued exactly once.");
-    Verify(host.Calls.Any(call => call.Path == "/backend-api/conversation/existing" &&
-        call.HeadersOnly), "Continuation preflight must use a headers-only GET.");
+    try
+    {
+        await integration.PromptWithRecoveryAsync(Chat(continuation: true), new PromptRequest(
+            integration.CreateMessageId(), "continue conversation", null, []));
+        throw new Exception("generic 404 was not propagated");
+    }
+    catch (IntegrationHttpException error) when (error.StatusCode == HttpStatusCode.NotFound) { }
+    Verify(host.Posts == 1 && !host.Calls.Any(c => c.Path == "/backend-api/conversation/conv-1"),
+        "generic 404 caused an extra send or a conversation read");
 }
 
 static async Task TestNativePreparationFailureIsNotSubmission()
@@ -302,13 +425,14 @@ static async Task TestUploadRejectsStaleSseProcessingEvent()
     finally { File.Delete(file); }
 }
 
-static ChatGptAccountIntegration NewIntegration(FakeHost host) =>
+static ChatGptAccountIntegration NewIntegration(FakeHost host, IntegrationLimits? limits = null) =>
     new(new IntegrationConnection("account", "Account", "chatgpt-web-account",
-        new Dictionary<string,string?>()), host);
+        new Dictionary<string,string?>(), limits), host);
 
-static ChatContext Chat(Action<IntegrationActivity>? report = null) =>
-    new("chat", "account", null,
-        (_, _, _, _) => Task.FromResult<IReadOnlyList<ChatMessage>>([]), reportActivity: report);
+static ChatContext Chat(Action<IntegrationActivity>? report = null, bool continuation = false, string id = "chat") =>
+    new(id, "account", continuation ? "conv-1" : null,
+        (_, _, _, _) => Task.FromResult<IReadOnlyList<ChatMessage>>([]),
+        remoteParentMessageId: continuation ? "previous" : null, reportActivity: report);
 
 static void Verify(bool condition, string message)
 {
@@ -318,10 +442,13 @@ static void Verify(bool condition, string message)
 sealed class FakeHost : IBrowserIntegrationHost
 {
     public int BrowserIdleMinutes => 0;
-    public bool InaccessibleFirst, LargeContinuation, FailPost, InterruptAfterId,
+    public bool InaccessibleFirst, GenericSend404, FailPost, InterruptAfterId,
         AuthorizationPostFailure, NativePrepareFailure, WithFiles, MalformedEvent, MisleadingProcessing,
         SandboxOutput, SandboxFailure, ConflictingAssistantModels, MissingFinalMetadata, HiddenStreamMetadata, HiddenStreamIsHidden, HiddenStreamIsZeroWeight, UserStreamMetadata;
     public string? DownloadPath, SubmittedBody, SubmittedMessageId, SubmittedNativeHook;
+    public string AccountMarker = "test-account";
+    public bool StreamReply, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery;
+    public Func<HttpTransportRequest, CancellationToken, Task>? BeforeStream;
     public int Posts;
     public List<HttpTransportRequest> Calls { get; } = [];
     public List<Transfer> Transfers { get; } = [];
@@ -340,6 +467,8 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
     public string Name => "ProtocolFake";
     public Task InitializeAsync(BrowserTransportOptions _, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task ShowAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task<string?> EnsureAuthorizedAsync(bool interactive, CancellationToken cancellationToken = default) =>
+        Task.FromResult<string?>(host.AccountMarker);
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     public Task<TResult> InvokeAsync<TResult>(string operation,
         object? arguments = null, CancellationToken cancellationToken = default)
@@ -361,7 +490,7 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         throw new Exception("Unexpected browser operation: " + operation);
     }
 
-    public Task<TResult> InvokeWithEventsAsync<TResult>(string operation,
+    public async Task<TResult> InvokeWithEventsAsync<TResult>(string operation,
         object? arguments, Action<JsonElement> reportEvent,
         Action<BrowserOperationProgress>? reportProgress = null,
         CancellationToken cancellationToken = default)
@@ -379,6 +508,11 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         if (host.FailPost)
             throw new InvalidOperationException("Connection interrupted.");
         using var parsed = JsonDocument.Parse(req.Body!);
+        if (host.GenericSend404)
+            return await Result<TResult>(new HttpTransportResponse(404, ""));
+        if (host.InaccessibleFirst && parsed.RootElement.TryGetProperty("conversation_id", out var conversation) &&
+            conversation.GetString() == "stale-conversation")
+            return await Result<TResult>(new HttpTransportResponse(404, "", ProviderCode: "conversation_inaccessible"));
         Verify(req.Stream && req.Path == "/backend-api/f/conversation" &&
             req.NativeHook == "chatgptTurn", "wrong stream transport mapping");
         Verify(req.TurnMessageId == parsed.RootElement.GetProperty("messages")[0]
@@ -389,6 +523,8 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
                 "prepare payload must omit binary image pointers");
         }
 
+        if (host.BeforeStream is not null)
+            await host.BeforeStream(req, cancellationToken);
         void Event(string text) => reportEvent(JsonSerializer.SerializeToElement(text));
         Event("""{"type":"message_marker","marker":"cot_token","conversation_id":"conv-1"}""");
         if (host.HiddenStreamMetadata) Event(JsonSerializer.Serialize(new { v = new { message = new { author = new { role = "assistant" }, weight = host.HiddenStreamIsZeroWeight ? 0 : 1, metadata = new { model_slug = "early-stream-model", thinking_effort = "minimal", is_visually_hidden_from_conversation = host.HiddenStreamIsHidden } } } }));
@@ -397,9 +533,31 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
             Event("{malformed-json");
         Event("""{"type":"message_marker","marker":"final_channel_token"}""");
         Event("""{"v":{"message":{"author":{"role":"assistant"},"metadata":{"model_slug":"served-model","thinking_effort":"high","reasoning_start_time":100.25,"reasoning_end_time":103.75}}}}""");
+        if (host.StreamReply)
+        {
+            Event(JsonSerializer.Serialize(new { p = "", o = "add", c = 2, v = new { message = new {
+                id = "assistant-final", author = new { role = "assistant" }, channel = "final",
+                status = "in_progress", content = new { content_type = "text", parts = new[] { "" } },
+                metadata = new { parent_id = req.TurnMessageId, model_slug = "served-model",
+                    thinking_effort = "high" }
+            } } }));
+            Event("""{"p":"/message/content/parts/0","o":"append","v":"Hello"}""");
+            Event("""{"v":" world"}""");
+            if (!host.IncompleteStream)
+                Event("""
+                    {"p":"","o":"patch","v":[
+                        {"p":"/message/content/parts/0","o":"append","v":"! \uE200cite\uE202turn0search0\uE201"},
+                        {"p":"/message/metadata/content_references","o":"add","v":[{"matched_text":"\uE200cite\uE202turn0search0\uE201","alt":"[Example](https://example.org)"}]},
+                        {"p":"/message/status","o":"replace","v":"finished_successfully"},
+                        {"p":"/message/end_turn","o":"replace","v":true}
+                    ]}
+                    """);
+            if (host.HideStreamReply)
+                Event("""{"p":"","o":"add","c":2,"v":{"message":{"id":"assistant-final","author":{"role":"assistant"},"weight":0}}}""");
+        }
         if (host.InterruptAfterId)
             throw new InvalidOperationException("Stream interrupted after conversation id.");
-        return Result<TResult>(new HttpTransportResponse(200, "", "text/event-stream"));
+        return await Result<TResult>(new HttpTransportResponse(200, "", "text/event-stream"));
     }
 
     private HttpTransportResponse Http(HttpTransportRequest req)
@@ -407,11 +565,6 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         var path = req.Path;
         if (path.StartsWith("/backend-api/settings/user_last_used_model_config", StringComparison.Ordinal))
             return new(200, "", "application/json");
-        if (path == "/backend-api/conversation/stale-conversation" && host.InaccessibleFirst)
-            return new(404, "", ProviderCode: "conversation_inaccessible");
-        if (path == "/backend-api/conversation/existing" && host.LargeContinuation)
-            return new(200, req.HeadersOnly ? "" : new string('x', 16 * 1024 * 1024 + 1),
-                "application/json");
         if (path == "/backend-api/files")
             return new(200, """{"file_id":"file-1","upload_url":"https://test.blob.core.windows.net/container/name","upload_headers":{"x-ms-meta-test":"ok"}}""");
         if (path == "/backend-api/files/process_upload_stream")
@@ -428,7 +581,12 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         if (path == "/backend-api/files/file-output/download")
             return new(200, """{"download_url":"https://test.blob.core.windows.net/out/file"}""");
         if (path == "/backend-api/conversation/conv-1")
-            return new(200, CompleteConversation(), "application/json");
+        {
+            if (host.RateLimitedRecovery)
+                return new(429, "", RetryAfterMs: 2000);
+            return new(200, host.IncompleteRecovery ? """{"mapping":{}}""" : CompleteConversation(),
+                "application/json");
+        }
         if (path.StartsWith("/backend-api/conversation/", StringComparison.Ordinal))
             return new(200, """{"conversation_id":"existing","mapping":{}}""");
         throw new Exception("Unexpected HTTP endpoint: " + path);

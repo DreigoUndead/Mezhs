@@ -43,7 +43,14 @@ public sealed class BrowserAccountSession : IAsyncDisposable
         CancellationToken cancellationToken = default,
         Action<string>? reportStage = null,
         string? chatId = null) =>
-        UseCoreAsync((transport, _, token) => action(transport, token), authorize: true, interactive: true, ephemeral: false,
+        UseAsync((transport, _, token) => action(transport, token), cancellationToken, reportStage, chatId);
+
+    public Task<TResult> UseAsync<TResult>(
+        Func<IChatBrowserTransport, string?, CancellationToken, Task<TResult>> action,
+        CancellationToken cancellationToken = default,
+        Action<string>? reportStage = null,
+        string? chatId = null) =>
+        UseCoreAsync(action, authorize: true, interactive: true, ephemeral: false,
             chatId, cancellationToken, reportStage);
 
     public Task<TResult> UseGuestAsync<TResult>(

@@ -83,7 +83,7 @@ static async Task TestAutomaticLoginAsync(string root)
     Assert(!host.Initializations[0].ShowBrowser && !host.Initializations[0].RequireAuthorization,
         "Grok shared host should initialize hidden and authorize through its own operation.");
     Assert(host.ActiveTransports == 1, "Authorized Grok browser host was not retained.");
-    Assert(host.Operations.SequenceEqual(["newChat"]), "semantic Grok new-chat operation was not used");
+    Assert(host.Operations.SequenceEqual(["getModels", "newChat"]), "Grok did not discover and send after login");
 }
 
 static async Task TestExplicitLoginAsync(string root)
@@ -111,7 +111,7 @@ static async Task TestLocalHistoryAsync(string root)
 
     Assert(result.RemoteChatUrl == "https://grok.com/c/test", "Grok chat URL was not returned");
     Assert(result.Model == "expert", "Grok should return its current/selected mode as an unverified fallback");
-    Assert(host.Operations.SequenceEqual(["newChat"]),
+    Assert(host.Operations.SequenceEqual(["getModels", "newChat"]),
         "stored remote Grok state incorrectly switched back to a continuation operation");
     Assert(host.LastArguments?.GetProperty("model").GetString() == "expert",
         "selected Grok mode was not passed to the semantic request");
@@ -146,8 +146,13 @@ static async Task TestSessionOwnershipAsync(string root)
         var send = await Send(integration);
         Assert(send.Text == "ok", "Grok sending failed after diagnostics");
         await integration.GetModelsAsync();
-        Assert(host.Operations.SequenceEqual(["$diagnostics/snapshot", "newChat", "getModels"]),
+        await Send(integration);
+        Assert(host.Operations.SequenceEqual(["$diagnostics/snapshot", "getModels", "newChat", "newChat"]),
             "Grok diagnostics, send, and models did not share the transport");
+        host.AccountMarker = "other-account";
+        await Send(integration);
+        Assert(host.Operations.Skip(4).SequenceEqual(["getModels", "newChat"]),
+            "Grok reused the model catalog from the previous account");
         Assert(host.ActiveTransports == 1 && host.Initializations.Count == 1,
             "Grok reused operations created another browser transport");
     }
@@ -173,6 +178,7 @@ sealed class FakeHost(string root, bool authorized) : IBrowserIntegrationHost
     public int ActiveTransports { get; set; }
     public int ShowCount { get; set; }
     public bool Authorized { get; set; } = authorized;
+    public string AccountMarker { get; set; } = "test-account";
 
     public string GetConnectionRoot(string connectionId)
     {
@@ -216,7 +222,7 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
                 throw new BrowserAuthorizationRequiredException("Authorization required.");
             host.Authorized = true;
         }
-        return Task.FromResult<string?>(null);
+        return Task.FromResult<string?>(host.AccountMarker);
     }
 
     public Task<TResult> InvokeAsync<TResult>(
@@ -228,7 +234,8 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         if (operation == "$diagnostics/snapshot")
             return Task.FromResult(JsonSerializer.Deserialize<TResult>("{\"snapshot\":true}", JsonOptions)!);
         if (operation == "getModels")
-            return Task.FromResult(JsonSerializer.Deserialize<TResult>("[]", JsonOptions)!);
+            return Task.FromResult(JsonSerializer.Deserialize<TResult>(
+                """{"models":[{"id":"expert","name":"Expert"}],"defaultModelId":"expert"}""", JsonOptions)!);
         host.LastArguments = JsonSerializer.SerializeToElement(arguments, JsonOptions);
         var json = JsonSerializer.Serialize(new
         {

@@ -1,3 +1,4 @@
+using Mezhs.Api.Contracts;
 using Mezhs.Api.Contracts.RichUi;
 using System.Text.Json.Serialization;
 
@@ -114,7 +115,8 @@ public sealed record AgentChatMessageView(
     DateTimeOffset? ActivityAt,
     IReadOnlyList<AgentProtocolCommandView> Commands,
     bool CompletionClaimed,
-    RichDocument? Document = null);
+    RichDocument? Document = null,
+    IReadOnlyList<MessageActivity>? ActivityHistory = null);
 
 public sealed class ExecutionRecord
 {

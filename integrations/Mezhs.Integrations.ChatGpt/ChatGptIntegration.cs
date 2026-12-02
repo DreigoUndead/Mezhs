@@ -36,9 +36,6 @@ public class ChatGptWebIntegration : BrowserIntegrationBase
 [Integration("chatgpt-web-account")]
 public sealed class ChatGptAccountIntegration : BrowserAccountIntegrationBase
 {
-    private readonly object _modelCatalogGate = new();
-    private (string AccountMarker, Task<ChatGptModelCatalogProbe> Load)? _modelCatalog;
-
     public ChatGptAccountIntegration(
         IntegrationConnection connection, IIntegrationHost host) : base(connection, host) { }
 
@@ -69,91 +66,67 @@ public sealed class ChatGptAccountIntegration : BrowserAccountIntegrationBase
         IChatBrowserTransport transport, string? accountMarker, bool refresh,
         Action<BrowserOperationProgress>? reportProgress, CancellationToken cancellationToken)
     {
-        Task<ChatGptModelCatalogProbe> FetchAsync(CancellationToken fetchToken) => new BrowserHttpExecutor(transport).CallAsync(
+        return GetCachedModelCatalogAsync(accountMarker, fetchToken => new BrowserHttpExecutor(transport).CallAsync(
             ChatGptTypedHttpEndpoints.Models with
             {
                 NativeArgs = accountMarker is null ? null : new { AccountMarker = accountMarker }
-            }, request: null, reportProgress, fetchToken);
-
-        if (accountMarker is null) return FetchAsync(cancellationToken);
-
-        lock (_modelCatalogGate)
-        {
-            if (_modelCatalog is not { } cached || cached.AccountMarker != accountMarker ||
-                cached.Load.IsFaulted || cached.Load.IsCanceled || (refresh && cached.Load.IsCompleted))
-                // A shared request must not be cancelled by one of its waiters.
-                _modelCatalog = (accountMarker, FetchAsync(CancellationToken.None));
-            return _modelCatalog.Value.Load.WaitAsync(cancellationToken);
-        }
+            }, request: null, reportProgress, fetchToken), cancellationToken, refresh);
     }
 
-    // Browser protocol chooses the model per operation, never in connection-global C# state.
+    // The send payload carries the choice. The provider also has an account-wide preference.
     protected override Task SetModelAsync(ChatContext chat, string model,
         CancellationToken cancellationToken = default) => Task.CompletedTask;
 
     protected override Task<PromptResult> SendCoreAsync(
         ChatContext chat, PromptRequest request,
         CancellationToken cancellationToken = default) =>
-        AccountSession.UseAsync(async (transport, token) =>
+        AccountSession.UseAsync(async (transport, accountMarker, token) =>
         {
-            var hasRemoteConversation =
-                !string.IsNullOrWhiteSpace(chat.ProviderId) &&
-                !string.IsNullOrWhiteSpace(chat.RemoteParentMessageId);
+            var newChat = string.IsNullOrWhiteSpace(chat.ProviderId) ||
+                string.IsNullOrWhiteSpace(chat.RemoteParentMessageId);
             var workspace = Connection.GetSetting("workspace");
             var files = request.Files.Select(file => new ChatGptInputFile(
                 file.Path, file.Name, file.ContentType)).ToArray();
 
-            async Task<(ChatGptSendResponse Response, string? ProjectId)> SendAsync(bool newChat)
-            {
-                if (newChat && !string.IsNullOrWhiteSpace(workspace))
-                    chat.ReportActivity?.Invoke(new IntegrationActivity(
-                        "preparing", "Resolving ChatGPT project."));
-                var projectId = newChat
-                    ? await ResolveProjectIdAsync(transport, workspace, token)
-                    : null;
-                var prompt = newChat && (chat.RestoreConversation || hasRemoteConversation)
-                    ? await BuildRestorePromptAsync(chat, request.Text, token)
-                    : request.Text;
-                var payload = new ChatGptSendRequest(
-                    prompt,
-                    request.MessageId,
-                    newChat ? null : chat.ProviderId,
-                    newChat ? null : chat.RemoteParentMessageId,
-                    projectId,
-                    request.Model,
-                    files);
-                var response = await ChatGptAccountProtocol.SendAsync(
-                    transport, payload, newChat,
-                    progress => chat.ReportActivity?.Invoke(new IntegrationActivity(
-                        progress.State, progress.Detail, progress.Analysis)), token);
-                return (response, projectId);
-            }
+            if (newChat && !string.IsNullOrWhiteSpace(workspace))
+                chat.ReportActivity?.Invoke(new IntegrationActivity("preparing", "Resolving ChatGPT project."));
+            var projectId = newChat ? await ResolveProjectIdAsync(transport, workspace, token) : null;
+            var prompt = newChat && chat.RestoreConversation
+                ? await BuildRestorePromptAsync(chat, request.Text, token)
+                : request.Text;
+            var payload = new ChatGptSendRequest(prompt, request.MessageId,
+                newChat ? null : chat.ProviderId,
+                newChat ? null : chat.RemoteParentMessageId,
+                projectId, files);
+            void Progress(BrowserOperationProgress progress) =>
+                chat.ReportActivity?.Invoke(new IntegrationActivity(progress.State, progress.Detail, progress.Analysis));
+            var selection = ChatGptModelSelection.Parse(request.Model);
+            var preference = selection.Model == "auto" ? null
+                : ChatGptModelSelection.Id(selection.Model, selection.ThinkingEffort);
+            var preferenceScope = (Connection.Limits?.MaxParallel ?? 1) == 1 ? accountMarker : null;
+            await ApplyCachedModelPreferenceAsync(preferenceScope, preference,
+                applyToken => ChatGptAccountProtocol.ApplyModelPreferenceAsync(
+                    transport, selection, accountMarker, Progress, applyToken), token);
+            var response = await ChatGptAccountProtocol.SendAsync(
+                transport, payload, newChat, selection, Progress, token);
 
-            var sent = await SendAsync(newChat: !hasRemoteConversation);
-            if (hasRemoteConversation && sent.Response.ConversationUnavailable)
-            {
-                Console.Error.WriteLine(
-                    $"ChatGPT conversation '{chat.ProviderId}' was unavailable before submission; restoring the new remote conversation from local history.");
-                sent = await SendAsync(newChat: true);
-            }
-
-            if (sent.ProjectId is not null &&
-                !string.Equals(sent.Response.ProjectId, sent.ProjectId, StringComparison.Ordinal))
+            if (projectId is not null &&
+                !string.Equals(response.ProjectId, projectId, StringComparison.Ordinal))
                 throw new InvalidOperationException(
                     $"ChatGPT created the chat outside project '{workspace}'.");
 
-            if (string.IsNullOrWhiteSpace(sent.Response.ParentMessageId))
+            if (string.IsNullOrWhiteSpace(response.ParentMessageId))
                 throw new InvalidOperationException(
                     "ChatGPT did not return the final assistant message id.");
 
             return new PromptResult(
-                sent.Response.Text,
-                sent.Response.ParentMessageId,
-                sent.Response.Model ?? request.Model ?? "default",
-                sent.Response.ConversationId,
-                OutputFiles(sent.Response.Artifacts),
-                sent.Response.ParentMessageId,
-                sent.Response.ChatUrl);
+                response.Text,
+                response.ParentMessageId,
+                response.Model ?? request.Model ?? "default",
+                response.ConversationId,
+                OutputFiles(response.Artifacts),
+                response.ParentMessageId,
+                response.ChatUrl);
         }, cancellationToken,
         stage => chat.ReportActivity?.Invoke(new IntegrationActivity("preparing", stage)),
         chatId: chat.Id);

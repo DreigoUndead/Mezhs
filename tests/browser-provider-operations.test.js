@@ -86,7 +86,7 @@ test("ChatGPT account JavaScript contains only native hook and browser session p
   const protocol = fs.readFileSync(path.join(root,
     "integrations/Mezhs.Integrations.ChatGpt/ChatGptAccountProtocol.cs"), "utf8");
   assert.match(protocol, /CallStreamAsync/);
-  assert.match(protocol, /ChatGptConversationState\.WaitAsync/);
+  assert.match(protocol, /ChatGptConversationState\.ReadAsync/);
   assert.match(protocol, /turnMessageId: request\.MessageId/);
   assert.match(protocol, /ChatGptAccountFiles\.UploadAsync/);
 });

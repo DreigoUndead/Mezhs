@@ -10,11 +10,11 @@ namespace Mezhs.Integrations.ChatGpt;
 internal sealed record ChatGptInputFile(string Path, string Name, string ContentType);
 internal sealed record ChatGptSendRequest(
     string Prompt, string MessageId, string? ConversationId, string? ParentMessageId,
-    string? ProjectId, string? Model, IReadOnlyList<ChatGptInputFile> Files);
+    string? ProjectId, IReadOnlyList<ChatGptInputFile> Files);
 internal sealed record ChatGptSendResponse(
     string Text, string ConversationId, string ParentMessageId,
     string? ProjectId, string? ChatUrl, IReadOnlyList<BrowserArtifact>? Artifacts,
-    string? Model = null, bool ConversationUnavailable = false);
+    string? Model = null);
 
 internal readonly record struct ChatGptModelSelection(string Model, string? ThinkingEffort)
 {
@@ -48,43 +48,28 @@ internal static class ChatGptAccountProtocol
     private static readonly HttpEndpoint<JsonObject, string> ConversationStream =
         new(HttpMethod.Post, StreamEndpoint, HttpResultFormat.ServerSentEvents);
 
+    public static Task<JsonElement> ApplyModelPreferenceAsync(
+        IChatBrowserTransport transport, ChatGptModelSelection selection, string? accountMarker,
+        Action<BrowserOperationProgress>? progress, CancellationToken cancellationToken)
+    {
+        progress?.Invoke(new("preparing", "Applying ChatGPT model selection."));
+        var path = Preference.Path + "?model_slug=" + Uri.EscapeDataString(selection.Model) +
+            (selection.ThinkingEffort is null ? "" :
+                "&thinking_effort=" + Uri.EscapeDataString(selection.ThinkingEffort));
+        return new BrowserHttpExecutor(transport).CallAsync(Preference with
+        {
+            Path = path,
+            NativeArgs = accountMarker is null ? null : new { AccountMarker = accountMarker }
+        }, request: null, cancellationToken: cancellationToken);
+    }
+
     public static async Task<ChatGptSendResponse> SendAsync(
         IChatBrowserTransport transport, ChatGptSendRequest request, bool isNew,
+        ChatGptModelSelection selection,
         Action<BrowserOperationProgress>? progress, CancellationToken cancellationToken)
     {
         var http = new BrowserHttpExecutor(transport);
         cancellationToken.ThrowIfCancellationRequested();
-        progress?.Invoke(new("preparing", "Checking ChatGPT account session."));
-        var selection = ChatGptModelSelection.Parse(request.Model);
-        if (selection.Model != "auto")
-        {
-            progress?.Invoke(new("preparing", "Applying ChatGPT model selection."));
-            var path = Preference.Path + "?model_slug=" + Uri.EscapeDataString(selection.Model) +
-                (selection.ThinkingEffort is null ? "" :
-                    "&thinking_effort=" + Uri.EscapeDataString(selection.ThinkingEffort));
-            await http.CallAsync(new HttpEndpoint<EmptyHttpRequest, JsonElement>(
-                HttpMethod.Patch, path, Interpret: _ => default),
-                request: null, cancellationToken: cancellationToken);
-        }
-
-        if (!isNew)
-        {
-            progress?.Invoke(new("preparing", "Checking existing ChatGPT conversation."));
-            try
-            {
-                await http.CallAsync(new HttpEndpoint<EmptyHttpRequest, bool>(
-                    HttpMethod.Get, ConversationPath(request.ConversationId!),
-                    HttpResultFormat.HeadersOnly, Interpret: _ => true),
-                    request: null, cancellationToken: cancellationToken);
-            }
-            catch (IntegrationHttpException error) when (
-                error.StatusCode == HttpStatusCode.NotFound &&
-                error.ProviderCode == "conversation_inaccessible")
-            {
-                return new ChatGptSendResponse("", "", "", null, null, null,
-                    ConversationUnavailable: true);
-            }
-        }
 
         progress?.Invoke(new("preparing", "Uploading files to ChatGPT."));
         var uploads = await ChatGptAccountFiles.UploadAsync(http, request.Files,
@@ -118,7 +103,9 @@ internal static class ChatGptAccountProtocol
         if (!Guid.TryParse(request.MessageId, out _))
             throw new InvalidOperationException("ChatGPT request requires a persisted UUID message id.");
 
-        var stream = new ChatGptStreamState(execution, progress);
+        var stream = new ChatGptStreamState(execution, progress,
+            request.MessageId, request.ConversationId);
+        var streamFinished = false;
         var prepare = BuildPreparePayload(payload);
         progress?.Invoke(new("preparing", "Preparing ChatGPT turn and security requirements."));
         try
@@ -129,12 +116,19 @@ internal static class ChatGptAccountProtocol
                 nativeArgs: new { ClientSessionId = sessionId, Prepare = prepare },
                 turnMessageId: request.MessageId,
                 reportProgress: progress, cancellationToken: cancellationToken);
+            streamFinished = true;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (BrowserAuthorizationRequiredException) { throw; }
         catch (BrowserRequestNotSubmittedException) { throw; }
         catch (BrowserStreamProtocolException) { throw; }
         catch (IntegrationAuthorizationRequiredException) { throw; }
+        catch (IntegrationHttpException error) when (!isNew &&
+            error.StatusCode == HttpStatusCode.NotFound &&
+            error.ProviderCode == "conversation_inaccessible")
+        {
+            throw new ConversationContinuationRejectedException(error);
+        }
         catch (IntegrationHttpException) { throw; }
         catch (Exception error)
         {
@@ -150,9 +144,17 @@ internal static class ChatGptAccountProtocol
             throw new InvalidOperationException("ChatGPT did not return a conversation id. " +
                 "The submission outcome is uncertain and must not be replayed.");
 
-        progress?.Invoke(new("retrieving", "Retrieving final ChatGPT response."));
-        var result = await ChatGptConversationState.WaitAsync(http, conversationId,
-            request.MessageId, execution, progress, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = streamFinished && request.ProjectId is null
+            ? stream.TryGetReply()
+            : null;
+        if (result is null)
+        {
+            progress?.Invoke(new("retrieving", "Retrieving final ChatGPT response."));
+            result = await ChatGptConversationState.ReadAsync(http, conversationId,
+                request.MessageId, execution, cancellationToken);
+        }
+        progress?.Invoke(new("completed", execution.CompletionDetail(), result.Analysis));
         IReadOnlyList<BrowserArtifact> artifacts = [];
         if (result.Files.Count > 0 || result.SandboxPaths.Count > 0)
         {

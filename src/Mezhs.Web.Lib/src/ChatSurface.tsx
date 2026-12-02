@@ -8,7 +8,7 @@ import { useConversationDraftValue, type ConversationDraftStore } from "./useCon
 export type ChatSurfaceMessage = Pick<
   ChatMessage,
   "messageId" | "connectionId" | "role" | "origin" | "content" | "status" | "createdAt" | "error" |
-  "activity" | "activityDetail" | "analysis" | "activityAt" | "model" | "parentMessageId" | "document"
+  "activity" | "activityDetail" | "analysis" | "activityAt" | "activityHistory" | "model" | "parentMessageId" | "document"
 > & {
   files?: ApiFile[];
 };
@@ -141,6 +141,8 @@ export function ChatTranscript({
                 ))}
               </div>
             )}
+            {message.activityHistory?.filter((activity) => activity.state === "warning" && activity.detail)
+              .map((activity) => <p key={activity.at} className="message-warning" role="status">{activity.detail}</p>)}
             {message.error && <p className="message-error">{message.error}</p>}
             {message.analysis && (
               <details className="message-analysis">

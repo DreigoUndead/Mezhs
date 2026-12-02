@@ -3,17 +3,31 @@
 // page fetch even when the same authenticated browser succeeds through the real UI.
 const ORIGIN = "https://grok.com";
 const MODES_ENDPOINT = ORIGIN + "/rest/modes";
+const { createHash, randomUUID } = require("node:crypto");
+const accountMarkers = new WeakMap();
 
 module.exports = {
   name: "Grok",
   homeUrl: ORIGIN + "/",
 
   async isAuthorized(window) {
-    const cookies = await window.webContents.session.cookies.get({ url: ORIGIN });
-    return cookies.some(cookie =>
-      (cookie.name === "sso" || cookie.name === "sso-rw") &&
-      Boolean(cookie.value)
-    );
+    const session = window.webContents.session;
+    const cookies = await session.cookies.get({ url: ORIGIN });
+    const credential = cookies.find(cookie => cookie.name === "sso" && cookie.value) ||
+      cookies.find(cookie => cookie.name === "sso-rw" && cookie.value);
+    if (!credential) {
+      accountMarkers.delete(session);
+      return false;
+    }
+
+    const fingerprint = createHash("sha256").update(credential.value).digest("hex");
+    if (accountMarkers.get(session)?.fingerprint !== fingerprint)
+      accountMarkers.set(session, { fingerprint, marker: randomUUID() });
+    return true;
+  },
+
+  authorizedAccountMarker(window) {
+    return accountMarkers.get(window.webContents.session)?.marker;
   },
 
   operations: {
@@ -22,14 +36,17 @@ module.exports = {
     },
 
     async getModels(context) {
-      await context.window.loadURL(module.exports.homeUrl);
+      if (!context.window.webContents.getURL().startsWith(ORIGIN + "/"))
+        await context.window.loadURL(module.exports.homeUrl);
       return context.page.invoke("models", {});
     },
 
     async newChat(context) {
       await context.window.loadURL(module.exports.homeUrl);
-      if (context.args.model)
-        await context.page.invoke("selectModel", { model: context.args.model });
+      if (context.args.catalog)
+        await context.page.invoke("selectModel", {
+          model: context.args.model, catalog: context.args.catalog
+        });
       const result = await context.page.invoke("sendPrompt", context.args);
       if (!isGrokConversationUrl(result?.chatUrl))
         throw new Error("Grok did not return a valid conversation URL.");
@@ -46,14 +63,14 @@ module.exports = {
     },
 
     async models() {
-      return (await discoverModeCatalog()).models;
+      return discoverModeCatalog();
     },
 
     async selectModel({ args, sleep }) {
       const requested = String(args.model || "").trim();
       if (!requested) return true;
 
-      const catalog = await discoverModeCatalog();
+      const catalog = args.catalog;
       const modes = catalog.models;
       const selected = modes.find(mode =>
         mode.id.toLocaleLowerCase() === requested.toLocaleLowerCase()

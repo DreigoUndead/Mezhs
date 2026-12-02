@@ -116,7 +116,9 @@ button { color: inherit; }
 .message-file b, .pending-file > b { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; color: #4e552e; background: #eef6d5; font-size: 7px; }
 .message-file span { min-width: 0; overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .message-file i { color: #7e786f; font-size: 8px; font-style: normal; }
-.message-error { margin: 10px 0 0; padding: 10px 12px; border-left: 2px solid #c95b52; color: #8b403a; background: #f7e8e5; font-size: 11px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message-error, .message-warning { margin: 10px 0 0; padding: 10px 12px; border-left: 2px solid; font-size: 11px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message-error { border-color: #c95b52; color: #8b403a; background: #f7e8e5; }
+.message-warning { border-color: #ba811f; color: #76510e; background: #fcf1d6; }
 .message-analysis { margin-top: 10px; border: 1px solid #ded9cf; border-radius: 9px; background: #f1eee7; }
 .message-analysis summary { padding: 7px 10px; color: #777169; font-size: 9px; font-weight: 700; cursor: pointer; }
 .message-analysis pre { max-height: 320px; margin: 0; overflow: auto; padding: 10px; border-top: 1px solid #ded9cf; color: #575149; background: #ebe7df; font: 10px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
