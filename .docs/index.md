@@ -1,27 +1,34 @@
-# MEŽS Documentation
+# MEŽS documentation
 
-Read [Architecture](architecture.md) for system ownership, boundaries
-and runtime components.
+Start with [architecture overview](architecture/overview.md). Use its component map to select the relevant subsystem documentation.
 
-## Technical reference
+## Current behavior
 
-| Document | When to read |
-| --- | --- |
-| [Agent tools](reference/agent-tools.md) | Agent commands, connected tools, handoffs and execution evidence |
-| [Supported rich UI](reference/supported-rich-ui.md) | Supported message formatting and declarative UI syntax |
-| [ChatGPT integration diagnostics](reference/chatgpt-private-api-debugging.md) | Investigating ChatGPT browser integration failures and known risks |
+- [Agent runtime](specifications/current/agent-runtime.md)
+- [Integration runtime](specifications/current/integration-runtime.md)
+- [Executor runtime](specifications/current/executor-runtime.md)
 
-## Specifications
+## Routine procedures
 
-- [Current behavior](specifications/current/): accepted runtime requirements.
-- [Planned changes](specifications/planned/): active tasks and proposals.
-- [Implemented changes](specifications/implemented/): archived plans,
-  decisions and verification evidence.
+- [Build](routine/build.md)
+- [Automated verification](routine/testing.md)
+- [Isolated application instance](routine/isolated-instance.md)
+- [Credentials](routine/credentials.md)
+- [Diagnostics](routine/diagnostics.md)
+- [Release](routine/release.md)
 
-## Backlog
+## Technical references
 
-Read [Agent execution UX and efficiency](backlog/agent-execution-ux-and-efficiency.md)
-for historical observations and potential improvements. This is not an
-approved task.
+- [Agent tools](reference/agent-tools.md)
+- [Supported rich UI](reference/supported-rich-ui.md)
+- [ChatGPT integration diagnostics](reference/chatgpt-private-api-debugging.md)
+- [Console framework](reference/console.md)
+- [Executor CLI](reference/executor-cli.md)
 
-For agent instructions, follow [AGENTS.md](../AGENTS.md).
+## Task records
+
+- [Current changes](changes/current/)
+- [Implemented changes](changes/implemented/)
+- [Backlog](backlog/agent-execution-ux-and-efficiency.md) (not approved work)
+
+Use [AGENTS.md](../AGENTS.md) for the workflow entry point. Architecture describes implementation and invariants; current specifications describe accepted behavior. Routine procedures explain how to perform operations. Historical design sections preserve prior decisions, not independently verified implementation claims.
