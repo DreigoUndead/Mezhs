@@ -2,6 +2,24 @@
 
 This changelog records project releases. One approved implementation merge creates one release version. Earlier work is recorded in Git history.
 
+## [0.11.4] - 2026-12-04
+
+### Changed
+- Onboard MEŽS to Gotham with project-specific workflow overrides and a release procedure.
+- Consolidate project documentation by subsystem, separating architecture, current contracts, operational procedures and historical design material.
+- Migrate existing task records without changing their content; preserve testing isolation, credential safeguards and Codegraph automation.
+- Correct the integration streaming documentation and update affected references.
+- No application runtime behavior changed.
+
+### Verification and approval
+- Owner approved the migration and merge. PR [#77](https://github.com/DreigoUndead/Mezhs/pull/77) merged as `973ca7efaaa171bf9151d3913760d4df3a3031c3`.
+- Verified all 35 migrated task files retain their original blob hashes and all 83 manifesto sections were assigned to subsystem documents.
+- Checked relative Markdown link targets across 71 active and historical documents; corrected two stale architecture references.
+
+### Known limitations
+- No live application testing or independent full source audit was performed for this documentation-only change.
+- Release tag creation requires a supported Git operation.
+
 ## [0.11.3] - 2026-12-02
 
 ### Changed
