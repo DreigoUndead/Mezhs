@@ -21,4 +21,4 @@ These tags are a structured protocol, not HTML. Paired tags match independently 
 - **Agent handoff:** For creating independent agents via the Agent API, follow [Gotham's MEŽS environment profile](https://github.com/DreigoUndead/Gotham/blob/main/environments/mezhs.md), including policy-ID lookup and verification of created execution IDs.
 - **Rich replies:** See [supported rich UI](supported-rich-ui.md) for bounded Markdown, layout, SVG and interaction syntax. Unsupported model-supplied markup or JavaScript is not executable.
 
-See [Agent runtime behavior](../specifications/current/agent-runtime.md) and [architecture](../architecture.md) for policy and execution ownership. Respect the commands allowed by the current Agent policy and keep execution evidence auditable.
+See [Agent runtime behavior](../specifications/current/agent-runtime.md) and [architecture](../architecture/overview.md) for policy and execution ownership. Respect the commands allowed by the current Agent policy and keep execution evidence auditable.
