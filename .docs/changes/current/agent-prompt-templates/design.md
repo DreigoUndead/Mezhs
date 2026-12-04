@@ -237,9 +237,15 @@ AgentOptions constructs typed policy instances over immutable effective mappings
 
 Prompt composition uses nonrecursive substitution over the original template. Preserve bootstrap conditions, shell context, truncation limit, prompt origins and DONE guidance. Four message keys replace the previous five-key proposal. Reject missing errors on rejected completion. Preserve null and blank result normalization. PolicyDecoder and other AgentWorker prose remain outside scope.
 
+## PlanReview clarifications
+
+- Validate each root candidate before publication. Compile cross-file instruction references and policy enforcement before host startup. Root initialization does not promise a transaction across separate configuration files.
+- Preserve trimmed, case-insensitive policy IDs and duplicate detection. Keep instruction text IDs case-sensitive and validate scalar, nonempty values, duplicate IDs and file-specific diagnostics.
+- Preserve existing defaults and reject invalid explicit nulls. Returned collection values must not expose mutable backing YAML nodes. Test these boundaries without introducing another configuration abstraction.
+
 ## Owner decisions
 
-The owner accepted the static-root and content-based configuration container direction. Ordinary connection and policy classes use composition. Immutable containers, startup initialization, explicit service dependencies and the revised structural inventory are proposed implementation details for independent PlanReview and owner approval. Removal of the missing-error fallback remains pending approval.
+The owner accepted the static-root and content-based configuration container direction. Ordinary connection and policy classes use composition. The owner approved immutable containers, startup initialization, explicit service dependencies, the revised structural inventory, the four message keys and removal of the missing-error fallback after independent PlanReview on 2026-12-04. Development is authorized.
 
 ## Verification and documentation
 
