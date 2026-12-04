@@ -81,3 +81,12 @@ Execution: exec_ca1797362e3841159f7b97d0f5aa94a4
 - Changed: Restored the fixed envelope in BuildInitial. Removed it and its executionId placeholder from the YAML template contract. Updated design, runtime specification and regression assertions.
 - Completed: Policy decoder, Agent protocol result and Agent Release build passed in execution 13572. Build reported zero warnings and errors. Custom initial templates retain the fixed envelope.
 - Pending: Independent live Testing and CodeReview. The unrelated baseline diagnostics assertion failure remains recorded above.
+
+### 2026-12-04 - Testing
+
+Execution: exec_2f2c28eece0a45e18137bb022d700d52; owner decision: exec_aca9270bb92943fe8be356d606d46305
+
+- Completed: Isolated live testing at 91419802c583b7a93e62bfd6794f3870696ff951. Startup, policy compilation and snapshot, custom initial template, fixed execution envelope, Gemini message delivery and completion guidance verified. Evidence: 13593, 13596, 13598, 13601, 13603. Isolated processes and temporary storage removed; owner API health verified.
+- Findings: ChatGPT guest login required (13594). Gemini replies did not contain executable command delimiters in stored content; model omission versus extraction behavior remains unresolved. Live shell execution and command-result continuation were not verified. No regression attributable to the candidate was established.
+- Agreed: Owner explicitly waived remaining live Testing after reviewing residual risk. Testing is partially verified with an accepted waiver, not an unconditional PASS. Proceed to independent CodeReview.
+- Changed: Task record only; no production changes during Testing.
