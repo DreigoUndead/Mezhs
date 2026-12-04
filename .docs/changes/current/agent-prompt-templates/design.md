@@ -2,86 +2,250 @@
 
 ## Structural changes
 
-File: src/Mezhs.Agent.Api/Configuration/AgentOptions.cs (AgentRuntimeMessages, line 34)
+File: src/Mezhs.Api/Configuration/ConfigurationBase.cs
 
-- Add: [Required] public string? Initial { get; init; } // Initial message framing.
-- Add: [Required] public string? PolicyInstructions { get; init; } // Policy instructions heading and text.
-- Add: [Required] public string? MissingPolicyError { get; init; } // Default correction error.
-- Add: [Required] public string? TruncationNotice { get; init; } // Output truncation notice.
-- Add: [Required] public string? CompletionGuidance { get; init; } // Guidance for each policy that requires DONE.
+- Add: public abstract class ConfigurationBase // Shared YAML tree access.
+- Add: protected ConfigurationBase(ConfigSource source) // Root source.
+- Add: protected ConfigurationBase(ConfigSource source, YamlMappingNode node, string location) // Section view over memory.
+- Add: protected ConfigSource Source { get; } // Source path and override mode.
+- Add: protected string Location { get; } // Configuration error location.
+- Add: protected void Refresh() // Load the root and merge overrides. Root constructors call this.
+- Add: protected T? GetValue<T>(params string[] keys) // Traverse memory and convert the selected value.
+- Add: protected void ValidateKeys() // Reject unknown mapping keys using declared configuration properties and camelCase names.
+- Add: protected string ResolvePath(string path) // Resolve paths relative to the selected file.
+- Add: protected static void Merge(YamlMappingNode target, YamlMappingNode overlay) // Reuse existing recursive merge.
+- Move existing YamlConfig helpers: PersonalPath, EnsureOverride, ReadMapping, ContainsValues, Merge(YamlNode,YamlNode), TryIndexById, Id, Serialize. Preserve signatures and behavior except access needed by the base.
+
+File: src/Mezhs.Api/Configuration/YamlConfig.cs
+
+- Rem: public static class YamlConfig // Responsibilities move to ConfigurationBase.
+- Rem: public sealed record LoadedYaml(YamlMappingNode Root, string Text) // No full document serialization between loading and access.
+
+File: src/Mezhs.Api/Configuration/MezhsOptions.cs
+
+- Mod: public sealed class MezhsOptions : ConfigurationBase // Root of mezhs.yaml.
+- Add: public MezhsOptions(ConfigSource source) // Refresh and validate.
+- Add: private void Validate() // Preserve existing Core validation.
+- Mod: public int Version { get; }
+- Mod: public ServerOptions Server { get; }
+- Mod: public TransportOptions Transport { get; }
+- Mod: public StorageOptions Storage { get; }
+- Mod: public IReadOnlyList<ConnectionOptions> Connections { get; }
+- Mod: public IReadOnlyDictionary<string, object?> Extensions { get; }
+- Mod: public sealed class ServerOptions : ConfigurationBase // Shared server section.
+- Add: internal ServerOptions(ConfigSource source, YamlMappingNode node, string defaultListen) // Core or Agent default.
+- Mod: public string Listen { get; }
+- Mod: public sealed class TransportOptions : ConfigurationBase
+- Add: internal TransportOptions(ConfigSource source, YamlMappingNode node)
+- Mod: public string Type { get; }
+- Mod: public int IdleMinutes { get; }
+- Mod: public string ElectronDirectory { get; }
+- Mod: public sealed class StorageOptions : ConfigurationBase
+- Add: internal StorageOptions(ConfigSource source, YamlMappingNode node)
+- Mod: public string Root { get; }
+- Mod: public sealed class ConnectionOptions : ConfigurationBase
+- Add: internal ConnectionOptions(ConfigSource source, YamlMappingNode node, string location)
+- Mod: public string Id { get; }
+- Mod: public string Name { get; }
+- Mod: public string Integration { get; }
+- Mod: public string? Workspace { get; }
+- Mod: public string? DefaultModel { get; }
+- Mod: public ConnectionLimitsOptions Limits { get; }
+- Add: public sealed class ConnectionLimitsOptions : ConfigurationBase
+- Add: internal ConnectionLimitsOptions(ConfigSource source, YamlMappingNode node, string location)
+- Add: public int MaxParallel { get; }
+- Add: public int MinInterval { get; }
+
+File: src/Mezhs.Api/Configuration/MezhsConfigLoader.cs
+
+- Rem: public static partial class MezhsConfigLoader // Root constructor replaces loader. Move required validation and normalization into Core configuration classes.
+
+File: src/Mezhs.Agent.Api/Configuration/AgentOptions.cs
+
+- Mod: public sealed class AgentOptions : ConfigurationBase // Root of agent.yaml.
+- Add: public AgentOptions(ConfigSource source, IReadOnlyCollection<string>? coreConnectionIds = null) // Refresh and validate.
+- Add: private void Validate(IReadOnlyCollection<string>? coreConnectionIds) // Preserve loopback, workspace and connection validation.
+- Mod: public int Version { get; }
+- Mod: public ServerOptions Server { get; }
+- Mod: public string AgentStorage { get; }
+- Mod: public string Workspace { get; }
+- Mod: public AgentRuntimeMessages Messages { get; }
+- Mod: public IReadOnlyDictionary<string, PolicySettings> Policies { get; } // Typed configured policies, not compiled delegates.
+- Rem: public Dictionary<string, object?> PolicyDefinitions { get; set; } // Remove duplicate representation.
+- Rem: public sealed class AgentServerOptions // Reuse ServerOptions.
+- Mod: public sealed class AgentRuntimeMessages : ConfigurationBase
+- Add: internal AgentRuntimeMessages(ConfigSource source, YamlMappingNode node, string location)
+- Mod: public string Continue { get; }
+- Mod: public string PolicyCorrection { get; }
+- Mod: public string CommandCorrection { get; }
+- Mod: public string CommandResults { get; }
+- Mod: public string ProtocolIntro { get; }
+- Mod: public string ShellContext { get; }
+- Add: public string Initial { get; }
+- Add: public string PolicyInstructions { get; }
+- Add: public string TruncationNotice { get; }
+- Add: public string CompletionGuidance { get; }
+
+File: src/Mezhs.Agent.Api/Configuration/AgentConfigLoader.cs
+
+- Rem: public static class AgentConfigLoader // Root constructor replaces loader.
+
+File: src/Mezhs.Agent.Api/Configuration/YamlModelMapper.cs
+
+- Rem: public static class YamlModelMapper // Shared value access replaces full-model mapping.
+
+File: src/Mezhs.Agent.Api/Configuration/InstructionTextLoader.cs
+
+- Rem: public static class InstructionTextLoader // Replace with configuration root.
+
+File: src/Mezhs.Agent.Api/Configuration/InstructionsConfiguration.cs
+
+- Add: public sealed class InstructionsConfiguration : ConfigurationBase
+- Add: public InstructionsConfiguration(ConfigSource source) // Refresh and validate texts.
+- Add: public IReadOnlyDictionary<string,string> Texts { get; }
+- Add: public static InstructionsConfiguration? ReadAdjacent(ConfigSource agentSource) // Preserve optional adjacent sidecar behavior.
+
+File: src/Mezhs.Agent.Api/Policy/PolicyModels.cs
+
+- Rem: public sealed class PolicyDefinition
+- Rem: public sealed class PolicyCommandsDefinition
+- Rem: public sealed class PolicyEnvironmentDefinition
+- Rem: public sealed class PolicyCompletionDefinition
+- Rem: public sealed class PolicyLimitsDefinition
+- Mod: public sealed class PolicySettings : ConfigurationBase
+- Add: internal PolicySettings(ConfigSource source, YamlMappingNode node, string id)
+- Add: internal PolicySettings WithInstructions(string instructions) // Return detached effective settings.
+- Mod: public string Name { get; }
+- Mod: public string ConnectionId { get; }
+- Mod: public string? DefaultModel { get; }
+- Mod: public string Instructions { get; }
+- Mod: public PolicyCommandSettings Commands { get; }
+- Mod: public PolicyEnvironmentSettings Environment { get; }
+- Mod: public PolicyCompletionSettings Completion { get; }
+- Mod: public PolicyLimitsSettings Limits { get; }
+- Mod: public AgentRuntimeMessages Messages { get; }
+- Mod: public sealed class PolicyCommandSettings : ConfigurationBase
+- Add: internal PolicyCommandSettings(ConfigSource source, YamlMappingNode node, string location)
+- Mod: public IReadOnlyList<string> Allow { get; }
+- Mod: public IReadOnlyList<string> Deny { get; }
+- Mod: public sealed class PolicyEnvironmentSettings : ConfigurationBase
+- Add: internal PolicyEnvironmentSettings(ConfigSource source, YamlMappingNode node, string location)
+- Mod: public IReadOnlyList<string> Allow { get; }
+- Mod: public sealed class PolicyCompletionSettings : ConfigurationBase
+- Add: internal PolicyCompletionSettings(ConfigSource source, YamlMappingNode node, string location)
+- Mod: public bool RequireDone { get; }
+- Mod: public IReadOnlyList<string> RequiredSuccessfulCommands { get; }
+- Mod: public sealed class PolicyLimitsSettings : ConfigurationBase
+- Add: internal PolicyLimitsSettings(ConfigSource source, YamlMappingNode node, string location)
+- Mod: public int CommandTimeoutSeconds { get; }
+- Move existing command and environment normalization from PolicyDecoder into policy configuration sections. Share command normalization between Commands and Completion.
+
+File: src/Mezhs.Agent.Api/Policy/PolicyDecoder.cs
+
+- Mod: public IReadOnlyDictionary<string, PolicyContext> DecodePolicies(IReadOnlyDictionary<string, PolicySettings> policies, IReadOnlyDictionary<string,string>? instructionTexts = null)
+- Mod: private PolicyContext Compile(string id, PolicySettings settings, IReadOnlyDictionary<string,string>? instructionTexts)
+- Rem: private static IReadOnlyList<string> NormalizeCommandNames(IEnumerable<string>? values, string path)
+- Rem: private static IReadOnlyList<string> NormalizeEnvironmentNames(IEnumerable<string>? values, string path)
+- Retain instruction expansion and enforcement compilation.
+
+File: src/Mezhs.Agent.Api/Services/PolicyRegistry.cs
+
+- Mod: public PolicyRegistry(AgentOptions options, InstructionsConfiguration? instructions)
+- Add: private readonly IReadOnlyDictionary<string, PolicyContext> _policies
+- Mod: public PolicyContext Get(string policyId)
+- Mod: public IReadOnlyList<AgentPolicyView> GetViews()
+
+File: src/Mezhs.Api/Program.cs
+
+- Mod: top-level startup // Construct MezhsOptions.
+
+File: src/Mezhs.Agent.Api/Program.cs
+
+- Mod: top-level startup // Construct Core and Agent options, read adjacent instructions and compile policies before host startup.
+
+File: src/Mezhs.Api/Services/IntegrationRegistry.cs
+
+- Mod: private static IntegrationBase Create(ConnectionOptions configured, IIntegrationHost host, IReadOnlyDictionary<string,Type> registrations) // Pass independent IntegrationLimits values.
 
 File: src/Mezhs.Agent.Api/Services/AgentPromptBuilder.cs
 
-- Mod: public AgentPrompt BuildInitial(ExecutionRecord execution, PolicyContext policy, bool includePolicyInstructions) // Select initial template and insert executionId, bootstrap and task.
-- Mod: public AgentPrompt BuildPolicyCorrection(string? error, PolicyContext policy) // Select configured error fallback only when error is null.
-- Mod: public AgentPrompt BuildCommandCorrection(string error, PolicyContext policy) // Use the common formatter.
-- Mod: public AgentPrompt BuildCommandResults(IReadOnlyList<Result> results, PolicyContext policy) // Insert continuation and JSON in one pass. Pass the configured truncation notice to Truncate.
-- Mod: private string BuildBootstrap(PolicyContext policy) // Select policyInstructions template. Keep optional shell context and protocolIntro. Format shell and timeout in one pass.
-- Mod: private static string WithCompletionGuidance(string message, PolicyContext policy) // Append formatted completionGuidance only when RequireDone is true.
-- Mod: private static string Truncate(string value, string notice) // Keep the 16000 character limit. Append the configured notice only when output exceeds the limit.
-- Mod: private static string Format(string template, params (string Name, string Value)[] values) // Replace known placeholders in the original template in one pass. Do not scan inserted text.
+- Mod: public AgentPrompt BuildInitial(ExecutionRecord execution, PolicyContext policy, bool includePolicyInstructions)
+- Mod: public AgentPrompt BuildPolicyCorrection(string error, PolicyContext policy)
+- Mod: public AgentPrompt BuildCommandCorrection(string error, PolicyContext policy)
+- Mod: public AgentPrompt BuildCommandResults(IReadOnlyList<Result> results, PolicyContext policy)
+- Mod: private string BuildBootstrap(PolicyContext policy)
+- Mod: private static string WithCompletionGuidance(string message, PolicyContext policy)
+- Mod: private static string Truncate(string value, string notice)
+- Mod: private static string Format(string template, params (string Name,string Value)[] values)
+
+File: src/Mezhs.Agent.Api/Services/AgentWorker.cs
+
+- Mod: private async Task<ReplyProcessing> ProcessReplyAsync(ExecutionRecord execution, PolicyContext policy, string replyMessageId, string replyContent, CancellationToken cancellationToken) // Reject missing error on rejected completion instead of passing null. No other behavior change.
 
 File: agent.yaml
 
-- Add: messages.initial // Existing initial framing with {executionId}, {bootstrap}, {task}.
-- Add: messages.policyInstructions // Existing heading and {instructions}.
-- Add: messages.missingPolicyError // Existing null-error fallback text.
-- Add: messages.truncationNotice // Existing truncation notice without the leading separator newline.
-- Add: messages.completionGuidance // Existing completion guidance with {done} resolved from Registry.
-
-File: tests/policy-decoder.ps1
-
-- Mod: existing generated C# probe // Test new global fields, all policy overrides, default prompt parity, optional bootstrap, literal placeholder input, custom RequireDone policies, error fallback, truncation boundary, missing required fields, explicit config migration and snapshot contents. Keep existing enforcement assertions.
-
-File: tests/mezhs.agent.test.yaml
-
-- Add: five required message fixture keys // Keep explicit test configuration valid.
-
-File: tests/agent-cancel-recovery.ps1
-
-- Mod: existing AgentRuntimeMessages initializer // Supply five new fields to direct construction fixture.
-
-File: .docs/specifications/current/agent-runtime.md
-
-- Mod: message configuration contract // Document eleven fields, allowed placeholders, nonrecursive replacement, RequireDone selection and explicit config migration. Clarify recorded snapshot versus restart behavior.
+- Add: messages.initial
+- Add: messages.policyInstructions
+- Add: messages.truncationNotice
+- Add: messages.completionGuidance
 
 ## Logical flow
 
-Configuration: existing YAML merge -> existing recursive validation -> existing policy compilation -> effective messages in PolicySettings and recorded snapshot.
+ConfigPath -> root constructor -> Refresh -> merge overrides -> typed in-memory properties -> validation.
 
-Keep all default prose identical to the existing builder. Use YAML scalar chomping and explicit separators to preserve existing default line breaks. Do not trim the execution task or command error. Preserve the existing trimming of continuation text and final continuation/result message. Do not add a trailing newline to initial framing. Preserve configured correction template whitespace.
+GetValue traverses the in-memory tree and converts the selected value. Nested constructors receive mapping nodes from GetValue. Missing optional values use existing defaults. Required values fail with a configuration location. Wrong node types and malformed scalar values fail visibly. Reuse YAML leaf conversion, not full-model deserialization.
 
-Initial: Format(messages.Initial, (executionId, execution.ExecutionId), (bootstrap, includePolicyInstructions ? BuildBootstrap(policy) : empty), (task, execution.Request)). Names in this fragment identify literal placeholder keys. Task input is opaque. Preserve OriginForExecution.
+Validate unknown mapping keys. Dynamic policy IDs, extension keys and instruction IDs retain their existing open mapping contracts. Preserve explicit null behavior and existing validation for each field.
 
-Bootstrap: format policyInstructions with instructions after the existing OS substitution only when ModelInstructions is not blank. Format shellContext with shell and timeout only when ShellAllowed. Keep the existing bootstrap separators and protocolIntro. Do not run substitutions on the composed bootstrap again.
+Core connection normalization stays in typed getters. Validate all sections and cross-connection constraints during construction. Construct IntegrationLimits at the integration boundary.
 
-Continue: keep BuildContinue and its call to WithCompletionGuidance. If RequireDone is false, return trimmed message. Otherwise append a newline and the configured completionGuidance with done from Registry. Keep execution completion distinct from task success and preserve blocker guidance.
+Build an effective mapping per policy. Merge global messages and policy overrides without mutation of the global messages tree. Keep effective policy mappings detached from subsequent root refreshes. WithInstructions returns a policy with expanded instruction text in its own mapping.
 
-Results: serialize existing payload, including truncated output and unchanged error. Format commandResults with continue (trimmed policy continuation) and json in one pass. Then call WithCompletionGuidance on the complete message. This retains guidance even for a custom commandResults template without a continue placeholder. Keep command-result origin.
+Compile action and completion delegates from the detached settings. Serialize effective public policy properties with existing camelCase YAML names. Verify snapshot parity, including expanded instructions, normalized names and effective messages. No mutable YAML nodes escape the configuration hierarchy.
 
-Corrections: substitute error in the original template. For policy correction use MissingPolicyError only for null input. Keep agent-runtime origin.
+Refresh is protected and called during root construction. No runtime reload endpoint, file watcher or dynamic service reconfiguration. Existing executions retain compiled policies. Restart recovery continues to resolve current registry settings.
 
-Formatter: use a single Regex.Replace match evaluator over original template tokens (identifier within braces); match names with ordinal comparison. Return the supplied value for each known token; leave unknown tokens unchanged. Do not use a general template engine or recursively expand replacement values. Test adjacent/repeated tokens and literal task, continuation, error, and JSON tokens.
+Prompt composition uses nonrecursive substitution. Preserve conditional bootstrap, shell context, truncation limit, prompt origins and DONE guidance. Four message keys replace the previous five-key proposal. A rejected completion without an error is an invariant violation. Preserve null and blank result normalization. PolicyDecoder and AgentWorker prose remain outside scope.
 
-Truncation: if output length exceeds MaxCommandResultCharacters, return first MaxCommandResultCharacters plus newline plus configured notice. Otherwise return input unchanged. Do not interpret the notice or result text as a template.
+## Owner decisions
 
-## Compatibility and owner decision
+The owner accepted standalone configuration migration and requested the common configuration hierarchy. Removal of the missing-error fallback, class naming, protected Refresh and the detailed replacement inventory remain proposals pending approval of this revised design.
 
-Normal startup merges agent.override.yaml onto committed agent.yaml and inherits the new fields. Explicit --config uses only the supplied file. YamlModelMapper validates Required attributes in effective policy messages. Older standalone files without the five fields will fail validation. Recommend a documented explicit migration: copy the five new keys from the shipped sample; preserve personal overrides. Do not introduce fallback prose in C# or change explicit file loading. Owner must approve this migration before Development. If backward compatibility without migration is required, revise the design before implementation.
+## Verification and documentation
 
-PolicyDecoder already merges messages and serializes effective settings. No change required. Existing stored snapshots are evidence; AgentWorker resolves the current registry policy by execution.PolicyId, including recovered executions. AgentRecoveryState does not restore snapshot settings. No snapshot schema migration is necessary. Preserve recorded snapshots and test recovery with the old snapshot format and migrated configuration. Do not claim immutable policy restoration across restarts or change recovery semantics in this task.
+File: tests/policy-decoder.ps1
 
-PolicyDecoder.CompileModelInstructions also contains protocol prose. Keep it unchanged: separate producer outside current approved scope. Keep policy enforcement, command grammar, shell permissions, origins and trust guidance unchanged.
+- Mod: generated C# probe // Use root constructors and PolicyRegistry. Preserve policy assertions and add configuration, detached policy and prompt tests.
 
-## Verification
+File: tests/mezhs.agent.test.yaml
 
-Extend existing probes, including exact normalized default prompt comparisons with pre-change expected text and both includePolicyInstructions branches. Test new-field overrides and inheritance, old explicit file rejection and successful migration, snapshot recording and recovery, generic and custom DONE-required continuation/result behavior, null versus empty error, output lengths 15999/16000/16001, and exact JSON content after parsing. Run Release build, existing policy decoder and cancellation/recovery probes, relevant Agent automated tests, then isolated live Agent verification per project Testing override. Escalate blockers. No production changes in Design.
+- Add: four required message keys.
+
+File: tests/agent-cancel-recovery.ps1, tests/agent-attachment-staging.ps1, tests/agent-store-migration.ps1, tests/Mezhs.ChatStore.TestApp/Program.cs
+
+- Mod: existing configuration construction fixtures // Use temporary file-backed configurations. No production test-only constructors.
+
+File: tests/Mezhs.Diagnostics.RemoteIpTestHost/Program.cs, tests/browser-limits-config.ps1
+
+- Mod: loader calls and configuration fixtures // Use root constructors and preserve existing assertions.
+
+File: tests/architecture.ps1, tests/agent-architecture.ps1
+
+- Mod: configuration structure assertions // Verify shared base, separation of Agent and Core, loopback validation and removal of obsolete loaders and duplicate models.
+
+File: .docs/architecture/core.md, .docs/architecture/agent.md, .docs/specifications/current/agent-runtime.md
+
+- Mod: configuration and prompt contracts.
+
+Run Release build, architecture probes, policy decoder, browser limits, store, attachment, recovery and Agent API tests. Verify standalone migration, base and override merge, required and unknown keys, optional sidecar, memory-only access, independent policies and effective snapshots. Verify prompt parity, raw task and JSON, literal placeholders and truncation boundary. Run isolated live Agent verification per project Testing override.
 
 ## Change summary
 
-- Affected implementation files: 3 (2 C#, 1 YAML).
-- Affected verification and documentation files: 4.
-- Added production elements: 10 (5 properties, 5 YAML keys).
-- Modified production elements: 8 existing builder methods.
-- Removed production elements: 0 declarations; remove five inline prose fragments.
-- New classes, services, dependencies and public methods: 0.
+- Production files: 2 new, 5 removed, 11 modified.
+- Remove 5 obsolete loader/mapper classes, LoadedYaml, AgentServerOptions and 5 duplicate policy definition classes.
+- Add ConfigurationBase, InstructionsConfiguration and ConnectionLimitsOptions.
+- Convert existing root and section properties to typed read-only configuration views.
+- Add four prompt message properties and YAML keys.
+- No new package, live reload service or separate template engine.
+- Verification files: 10 modified. Documentation files: 3 modified.
+- Independent PlanReview must validate the structural inventory and deletion opportunities before Development.

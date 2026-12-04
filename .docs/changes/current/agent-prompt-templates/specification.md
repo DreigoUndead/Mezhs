@@ -1,45 +1,35 @@
-# Agent prompt templates
+# Configuration and agent prompt templates
 
 ## What
 
-Move all fixed model-facing message text in AgentPromptBuilder to agent.yaml. Keep instructions.yaml as the source for reusable policy instructions. The builder selects templates and inserts runtime values. The policy engine continues to enforce policy.
+Replace the configuration loaders and duplicate configuration models with one shared YAML-backed configuration base. Move fixed AgentPromptBuilder message text into agent.yaml.
 
 ## Why
 
-Agent prompt wording must be configurable without a C# build. Hardcoded completion guidance currently bypasses the policy message configuration.
-
-## Where
-
-- src/Mezhs.Agent.Api/Services/AgentPromptBuilder.cs: initial prompt, bootstrap, continuation, correction, and command result composition.
-- agent.yaml: global messages and policy-specific message overrides.
-- src/Mezhs.Agent.Api/Configuration/AgentOptions.cs: message settings.
-- src/Mezhs.Agent.Api/Policy/: message merge, compilation, and completion enforcement.
-- tests/policy-decoder.ps1 and Agent API tests: prompt and policy verification.
-- .docs/specifications/current/agent-runtime.md: current message configuration contract.
+Each configuration file must have one root class that defines its contents. Each section must have one class. The existing loaders, mutable options and separate policy models repeat configuration responsibilities.
 
 ## Requirements
 
-- Move the fixed initial prompt framing, policy instructions heading, missing-error message, truncation notice, and completion guidance into the YAML message configuration.
-- Reuse the existing message configuration and policy override mechanism. Prefer deletion and reuse over a new abstraction.
-- Keep execution identifiers, raw task, host OS/shell, timeout, command data, result truncation limit, origin identifiers, and enforcement logic in code.
-- Preserve the exact task text and treat command results as opaque data. Preserve command-result trust guidance.
-- Keep RequireDone and required command evidence as runtime enforcement rules. Keep the distinction between completion of an execution and success of its task. An owner-input blocker must be reportable before DONE.
-- Preserve guidance for custom RequireDone policies, or obtain explicit owner approval for a documented configuration migration. Do not silently weaken completion behavior.
-- Preserve the effective policy snapshot contract. Determine compatibility with existing explicit config files and recovered executions before implementation.
-- No changes to command grammar, shell permissions, integration behavior, or unrelated prompt producers without owner approval.
+- All root and section configuration classes inherit ConfigurationBase.
+- Each configuration root constructor calls Refresh. The base reads the file and keeps its contents in memory.
+- The base implements protected GetValue<T>(params string[] keys). Properties use GetValue or nested configuration classes.
+- Nested sections use the in-memory tree. They do not read files.
+- Preserve YAML override merging, explicit path semantics, relative path resolution, defaults and startup validation.
+- Preserve unknown-key rejection, except for existing open mapping contracts.
+- Use one typed policy hierarchy for configured and effective policy data. Effective execution policies refer to detached, read-only trees.
+- Preserve policy enforcement, command permissions, completion evidence, and snapshot contents. Restart recovery semantics remain unchanged.
+- Do not introduce a live reload service, watchers, a template engine, or parallel configuration mechanisms.
+- Extract the initial message, policy instruction heading, truncation notice and completion guidance from AgentPromptBuilder into YAML. Reject an invalid null completion error instead of masking it.
+- Preserve command-result trust guidance, task and result data, nonrecursive replacement, prompt origins and custom DONE-required policy behavior.
+- Preserve existing default prompt text for valid execution states.
+- Standalone Agent configurations must add the new message keys. This migration was previously accepted by the owner.
+- PolicyDecoder protocol prose and AgentWorker message prose are separate scope decisions. Keep them unchanged unless the owner expands scope.
 
-## Risks
+## Acceptance
 
-- Moving completion guidance only into the development policy can remove guidance for other RequireDone policies.
-- Adding required message fields can invalidate explicit configurations or older snapshots. Establish actual loading and recovery behavior during Design.
-- Substitution order can alter raw task text or opaque result JSON.
-- PolicyDecoder also generates model instructions, including command protocol prose. It is a separate producer, outside the requested builder scope. Report it for owner consideration; do not silently expand scope.
-
-## Acceptance criteria
-
-- AgentPromptBuilder contains no fixed human-readable agent message prose; runtime metadata and template keys can remain.
-- The effective YAML policy controls initial, continuation, correction, and command-result wording.
-- Generic and DONE-required executions receive appropriate instructions. Runtime enforcement is unchanged.
-- Configured message overrides, literal placeholder-like input, truncation, error fallback, and snapshot/config compatibility are tested.
-- Relevant build, automated tests, live Agent verification, and independent review pass, or blockers are escalated per Gotham.
-- Documentation describes the final template contract.
+- There is one shared loading and value access implementation and one configuration class hierarchy per file.
+- Remove obsolete loaders and the duplicate policy definition hierarchy. Do not retain compatibility wrappers solely for tests.
+- No file read occurs when accessing configuration properties.
+- Verify detached policy data, configuration validation, merging, snapshots, recovery, prompt parity and literal placeholder handling.
+- Run Release build, affected automated tests and isolated live Agent verification. Obtain independent review and owner approval before finalization.
+- Update affected architecture and current specification documents.

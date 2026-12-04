@@ -25,3 +25,12 @@ Execution: exec_14d5d5c787e8436388f1d37019ba135b
 - Completed: Independent specification and source review, Batman and Catwoman checks. No structural changes required. Codegraph regeneration is expected.
 - Agreed: Owner selected A. Existing standalone configurations require migration of five message keys. No fallback mechanism.
 - Findings: PolicyDecoder prompt generation and restart recovery semantics remain outside scope. Development approval pending.
+
+### 2026-12-04 - Design revision
+
+Execution: exec_08652eb4077e4729beab08db0fec4cd4
+
+- Completed: Joker, Robin and Catwoman checks; inspected Core and Agent configuration loaders, policy compilation, runtime consumers and test fixtures.
+- Changed: Replace previous prompt-only design with shared YAML-backed configuration hierarchy per owner direction. Preserve existing class names where possible to avoid consumer churn.
+- Agreed: One root class per file, common base with GetValue and constructor Refresh, nested configuration classes over memory.
+- Findings: Proposed removal of unreachable missing-error fallback requires approval with revised design. Other prompt producers remain outside scope. No live reload proposed. Existing restart recovery behavior retained. Independent PlanReview required before Development.
