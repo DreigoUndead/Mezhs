@@ -104,6 +104,13 @@ Reject("\n    limits:\n      maxParallel: null", "Explicit null maxParallel was 
 Reject("\n    limits:\n      minInterval: null", "Explicit null minInterval was accepted.");
 Assert(MezhsOptions.Connections[0].Limits.MaxParallel == 3 && defaults[0].Limits.MaxParallel == 1,
     "Failed initialization replaced published configuration or changed a captured connection.");
+var pathSource = new ConfigSource(configPath);
+var configDirectory = Path.GetDirectoryName(Path.GetFullPath(configPath))!;
+foreach (var path in new[] { @"data", @"..\data", @"\data", Path.GetPathRoot(configDirectory)! + "data", Path.GetPathRoot(Environment.CurrentDirectory)!.TrimEnd((char)92) + "data", Path.GetPathRoot(configDirectory)!.TrimEnd((char)92) + "data" })
+{
+    var expected = Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(configDirectory, path));
+    Assert(YamlConfig.ResolvePath(pathSource, path) == expected, $"Configuration path semantics changed for {path}.");
+}
 var original = new Configuration("section: { value: 1, missing: null, enabled: false }");
 var section = original.GetSection("section")!;
 var merged = original.Merge(new Configuration("section: { value: 2 }"));

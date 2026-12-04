@@ -51,7 +51,7 @@ public static class YamlConfig
     }
 
     public static string ResolvePath(ConfigSource source, string path) =>
-        Path.GetFullPath(path, Path.GetDirectoryName(Path.GetFullPath(source.Path))!);
+        Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(source.Path))!, path));
 
     private static bool ContainsValues(string path) =>
         File.ReadLines(path).Any(line =>

@@ -90,3 +90,14 @@ Execution: exec_2f2c28eece0a45e18137bb022d700d52; owner decision: exec_aca9270bb
 - Findings: ChatGPT guest login required (13594). Gemini replies did not contain executable command delimiters in stored content; model omission versus extraction behavior remains unresolved. Live shell execution and command-result continuation were not verified. No regression attributable to the candidate was established.
 - Agreed: Owner explicitly waived remaining live Testing after reviewing residual risk. Testing is partially verified with an accepted waiver, not an unconditional PASS. Proceed to independent CodeReview.
 - Changed: Task record only; no production changes during Testing.
+
+### 2026-12-05 - CodeReview
+
+Execution: exec_69b03eddc0b542b2932e2f1599dd9fd1
+
+- Completed: Independent implementation review using connected GitHub tools. Batman, Catwoman and Joker checks completed against the approved design.
+- Findings: Windows drive-relative and root-relative path resolution changed. Confirmed by .NET 10 comparison (13618) and failing regression test (13619).
+- Changed: Restored original path resolution semantics in YamlConfig.ResolvePath and added regression coverage. No structural design change.
+- Completed: Browser configuration and policy decoder tests PASS (13620). Release solution build and Core and Agent architecture tests PASS (13621).
+- Findings: Existing compiler and npm warnings remain. Prior live testing waiver and unrelated diagnostics failure remain applicable. Automated verification establishes restoration of original path behavior.
+- Pending: Owner approval before Finalization.
