@@ -34,3 +34,12 @@ Execution: exec_08652eb4077e4729beab08db0fec4cd4
 - Changed: Replace previous prompt-only design with shared YAML-backed configuration hierarchy per owner direction. Preserve existing class names where possible to avoid consumer churn.
 - Agreed: One root class per file, common base with GetValue and constructor Refresh, nested configuration classes over memory.
 - Findings: Proposed removal of unreachable missing-error fallback requires approval with revised design. Other prompt producers remain outside scope. No live reload proposed. Existing restart recovery behavior retained. Independent PlanReview required before Development.
+
+### 2026-12-04 - PlanReview
+
+Execution: exec_778af5bd2d094ff285b40a4f21faa2d2
+
+- Completed: Independently reviewed revised specification and design against Core and Agent configuration loaders, policy compilation, prompt composition, startup, consumers and test references. Executed Batman and Catwoman checks.
+- Changed: Corrected cross-assembly ServerOptions constructor accessibility. Specified detached mapping and effective policy construction methods, validation after message override merging, immutable exposed policy collections, snapshot field boundaries and targeted regression checks. Clarified existing instruction sidecar root tolerance. No substantial logical design change.
+- Findings: Existing sequential prompt replacement can replace tokens introduced by earlier replacements; the specified nonrecursive behavior requires a regression test. The rejected-completion null-error fallback is unreachable on the inspected runtime path. Removing it remains subject to revised design approval. Production implementation, automated verification and live verification have not started.
+- Agreed: Preserve prior standalone configuration migration decision and existing recovery semantics. Owner approval of the revised design is pending.

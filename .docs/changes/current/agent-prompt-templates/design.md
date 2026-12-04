@@ -14,6 +14,7 @@ File: src/Mezhs.Api/Configuration/ConfigurationBase.cs
 - Add: protected void ValidateKeys() // Reject unknown mapping keys using declared configuration properties and camelCase names.
 - Add: protected string ResolvePath(string path) // Resolve paths relative to the selected file.
 - Add: protected static void Merge(YamlMappingNode target, YamlMappingNode overlay) // Reuse existing recursive merge.
+- Add: protected static YamlMappingNode CloneMapping(YamlMappingNode node) // Detached tree; no mutable child nodes are shared.
 - Move existing YamlConfig helpers: PersonalPath, EnsureOverride, ReadMapping, ContainsValues, Merge(YamlNode,YamlNode), TryIndexById, Id, Serialize. Preserve signatures and behavior except access needed by the base.
 
 File: src/Mezhs.Api/Configuration/YamlConfig.cs
@@ -33,7 +34,7 @@ File: src/Mezhs.Api/Configuration/MezhsOptions.cs
 - Mod: public IReadOnlyList<ConnectionOptions> Connections { get; }
 - Mod: public IReadOnlyDictionary<string, object?> Extensions { get; }
 - Mod: public sealed class ServerOptions : ConfigurationBase // Shared server section.
-- Add: internal ServerOptions(ConfigSource source, YamlMappingNode node, string defaultListen) // Core or Agent default.
+- Add: public ServerOptions(ConfigSource source, YamlMappingNode node, string defaultListen) // Core or Agent default.
 - Mod: public string Listen { get; }
 - Mod: public sealed class TransportOptions : ConfigurationBase
 - Add: internal TransportOptions(ConfigSource source, YamlMappingNode node)
@@ -65,6 +66,7 @@ File: src/Mezhs.Agent.Api/Configuration/AgentOptions.cs
 - Mod: public sealed class AgentOptions : ConfigurationBase // Root of agent.yaml.
 - Add: public AgentOptions(ConfigSource source, IReadOnlyCollection<string>? coreConnectionIds = null) // Refresh and validate.
 - Add: private void Validate(IReadOnlyCollection<string>? coreConnectionIds) // Preserve loopback, workspace and connection validation.
+- Add: private IReadOnlyDictionary<string, PolicySettings> ReadPolicies() // Construct detached effective mappings and validate policy IDs.
 - Mod: public int Version { get; }
 - Mod: public ServerOptions Server { get; }
 - Mod: public string AgentStorage { get; }
@@ -195,17 +197,17 @@ ConfigPath -> root constructor -> Refresh -> merge overrides -> typed in-memory 
 
 GetValue traverses the in-memory tree and converts the selected value. Nested constructors receive mapping nodes from GetValue. Missing optional values use existing defaults. Required values fail with a configuration location. Wrong node types and malformed scalar values fail visibly. Reuse YAML leaf conversion, not full-model deserialization.
 
-Validate unknown mapping keys. Dynamic policy IDs, extension keys and instruction IDs retain their existing open mapping contracts. Preserve explicit null behavior and existing validation for each field.
+Validate unknown mapping keys. Dynamic policy IDs, extension keys and instruction IDs retain their existing open mapping contracts. Preserve the existing instructions.yaml root behavior: require the texts mapping without rejecting unrelated root keys. Preserve explicit null behavior and existing validation for each field.
 
 Core connection normalization stays in typed getters. Validate all sections and cross-connection constraints during construction. Construct IntegrationLimits at the integration boundary.
 
-Build an effective mapping per policy. Merge global messages and policy overrides without mutation of the global messages tree. Keep effective policy mappings detached from subsequent root refreshes. WithInstructions returns a policy with expanded instruction text in its own mapping.
+Global messages are a potentially incomplete defaults mapping. Validate required message values only after merging each policy override. Preserve rejection of wrong mapping types and unknown message keys. Build an effective mapping per policy. Merge global messages and policy overrides without mutation of the global messages tree. Keep effective policy mappings detached from subsequent root refreshes. WithInstructions returns a policy with expanded instruction text in its own mapping.
 
-Compile action and completion delegates from the detached settings. Serialize effective public policy properties with existing camelCase YAML names. Verify snapshot parity, including expanded instructions, normalized names and effective messages. No mutable YAML nodes escape the configuration hierarchy.
+Compile action and completion delegates from the detached settings. Serialize effective public policy properties with existing camelCase YAML names. Verify snapshot parity, including expanded instructions, normalized names and effective messages. No mutable YAML nodes escape the configuration hierarchy. Exposed collections must not permit mutation of effective settings, including by downcast. Serialize only the existing effective policy fields and the four new message fields; exclude configuration paths, locations and raw YAML nodes.
 
 Refresh is protected and called during root construction. No runtime reload endpoint, file watcher or dynamic service reconfiguration. Existing executions retain compiled policies. Restart recovery continues to resolve current registry settings.
 
-Prompt composition uses nonrecursive substitution. Preserve conditional bootstrap, shell context, truncation limit, prompt origins and DONE guidance. Four message keys replace the previous five-key proposal. A rejected completion without an error is an invariant violation. Preserve null and blank result normalization. PolicyDecoder and AgentWorker prose remain outside scope.
+Prompt composition uses nonrecursive substitution over the original template. The existing sequential replacement can replace tokens introduced by an earlier replacement; literal-token regression tests must distinguish the required behavior from that existing edge case. Preserve conditional bootstrap, shell context, truncation limit, prompt origins and DONE guidance. Four message keys replace the previous five-key proposal. A rejected completion without an error is an invariant violation. Preserve null and blank result normalization. PolicyDecoder and AgentWorker prose remain outside scope.
 
 ## Owner decisions
 
@@ -237,7 +239,7 @@ File: .docs/architecture/core.md, .docs/architecture/agent.md, .docs/specificati
 
 - Mod: configuration and prompt contracts.
 
-Run Release build, architecture probes, policy decoder, browser limits, store, attachment, recovery and Agent API tests. Verify standalone migration, base and override merge, required and unknown keys, optional sidecar, memory-only access, independent policies and effective snapshots. Verify prompt parity, raw task and JSON, literal placeholders and truncation boundary. Run isolated live Agent verification per project Testing override.
+Run Release build, architecture probes, policy decoder, browser limits, store, attachment, recovery and Agent API tests. Verify standalone migration, base and override merge, required and unknown keys, optional sidecar, memory-only access, independent policies and effective snapshots. Include incomplete global message defaults completed by policy overrides, invalid effective messages, mutation attempts against exposed collections, and snapshot field-set comparison. Verify invalid policies fail before host startup. Verify prompt parity, raw task and JSON, literal placeholders and truncation boundary. Run isolated live Agent verification per project Testing override.
 
 ## Change summary
 
