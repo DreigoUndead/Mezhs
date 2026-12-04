@@ -17,3 +17,11 @@ Execution: exec_77f57b7511b2474b92115aa91e254068 (continued Design after executi
 - Completed: Inspected builder, configuration loader, recursive validation, policy decoder, registry, recovery path, existing test fixtures and relevant Gotham procedures. Robin assessment: fixed prose in builder establishes the configuration problem; proposed change addresses it through existing configuration responsibilities.
 - Changed: Added design.md with structural inventory, flow and verification. No production changes.
 - Findings: Normal overrides inherit new fields; explicit standalone configurations require migration. Recommend owner approval of migration before Development. Stored snapshots are evidence; recovery resolves current registry settings, not the snapshot. Preserve existing behavior; immutable restoration is separate. PolicyDecoder protocol prose is outside scope. Independent PlanReview is next.
+
+### 2026-12-04 - PlanReview
+
+Execution: exec_14d5d5c787e8436388f1d37019ba135b
+
+- Completed: Independent specification and source review, Batman and Catwoman checks. No structural changes required. Codegraph regeneration is expected.
+- Agreed: Owner selected A. Existing standalone configurations require migration of five message keys. No fallback mechanism.
+- Findings: PolicyDecoder prompt generation and restart recovery semantics remain outside scope. Development approval pending.
