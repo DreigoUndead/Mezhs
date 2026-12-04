@@ -23,3 +23,13 @@ Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
 - Changed: Removed the resolver's DOM reads. Resource Timing supplies same-origin asset candidates. The verified function cache still applies to one renderer document.
 - Completed: Passed all 144 Node tests, the typed C# ChatGPT protocol test, the Agent API Release build with zero warnings and errors, and the diff check. The fixtures verify zero conversation POSTs on preparation failure and one POST on success.
 - Findings: The documented test-session export expired. Live testing requires a separate signed-in profile. The lookup correction and the move of conduit endpoint sequencing to C# remain follow-up work after the evidence gate.
+
+### 2026-12-04 — Testing
+
+Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
+
+- Completed: The owner authorized one VSS-assisted clone for the live test. The snapshot copied 55 files with zero missing entries and was removed. The cloned cookie database passed its SQLite integrity check.
+- Completed: Ran revision `4a695b98` on a separate API on port 5399. The one new turn, `665ce7f6-8152-44f0-9ecb-e964088b45cb`, failed after about 11 seconds with `BrowserRequestNotSubmittedException`. No reply was present. A follow-up required a successful first turn and was skipped.
+- Completed: Stopped the isolated process tree and removed the temporary test directory and profile clone. Confirmed the owner API stayed on port 5060.
+- Findings: The evidence contains the exception type only. The runner did not retain the specific preparation step or exception reason before it deleted the test database. It detected no lookup payload. This run cannot establish whether the same native requirements failure recurred.
+- Findings: Before releasing the next isolated test copy, record the terminal preparation stage and a sanitized failure reason for every pre-submission error, including errors without a native lookup payload.
