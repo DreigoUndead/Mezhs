@@ -33,3 +33,12 @@ Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
 - Completed: Stopped the isolated process tree and removed the temporary test directory and profile clone. Confirmed the owner API stayed on port 5060.
 - Findings: The evidence contains the exception type only. The runner did not retain the specific preparation step or exception reason before it deleted the test database. It detected no lookup payload. This run cannot establish whether the same native requirements failure recurred.
 - Findings: Before releasing the next isolated test copy, record the terminal preparation stage and a sanitized failure reason for every pre-submission error, including errors without a native lookup payload.
+
+### 2026-12-05 — Testing
+
+Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
+
+- Completed: The owner authorized a second one-use snapshot. VSS copied 54 files with zero missing entries and removed the snapshot. The cloned cookie database passed its SQLite integrity check.
+- Completed: Revision `4a695b98` completed a new turn (`11f103df-e76f-4e46-b500-e7b25771c69a`, 16.33 seconds) and its follow-up (`ed85b5b2-6429-4ac1-bd90-4b89a62be386`, 8.29 seconds). Both replies returned the exact requested markers and matched their submitted parents. The follow-up retained the same local and remote conversation. The runner submitted two local API requests, with no replay record for either.
+- Completed: The collector read both terminal records from the isolated database and saved the sanitized evidence before cleanup. The test process tree and profile clone were removed. The owner API remained on port 5060.
+- Findings: The native lookup failure did not recur. Live new-turn and continuation checks passed, and the synthetic failure checks cover the diagnostic fields. A live failing lookup is still needed to select the repair.
