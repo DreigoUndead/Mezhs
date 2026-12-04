@@ -108,7 +108,7 @@ public sealed class AgentPromptBuilder
             return message.TrimEnd();
 
         var done = Registry.Get(CommandBehavior.Complete);
-        return $"{message.TrimEnd()}\nWhen the task is complete, return <{done.Name}> on a line by itself.";
+        return $"{message.TrimEnd()}\nIf all required actions are complete or further progress requires user input, report any remaining blockers or required owner decisions, then return <{done.Name}> exactly once on a line by itself as your final Agent command. This signals completion of the current execution, not task success. Otherwise, continue execution.";
     }
 
     private static string Truncate(string value) =>

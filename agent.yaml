@@ -65,9 +65,7 @@ policies:
       {mezhs_development}
     messages:
       continue: |
-        Continue performing your assigned role(s).
-        Ensure all required actions, including agent handoffs,
-        have been performed unless user input is required.
+        Check whether any required actions or agent handoffs remain for your assigned role(s).
     commands:
       allow:
         - SH
