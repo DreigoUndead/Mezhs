@@ -42,3 +42,10 @@ Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
 - Completed: Revision `4a695b98` completed a new turn (`11f103df-e76f-4e46-b500-e7b25771c69a`, 16.33 seconds) and its follow-up (`ed85b5b2-6429-4ac1-bd90-4b89a62be386`, 8.29 seconds). Both replies returned the exact requested markers and matched their submitted parents. The follow-up retained the same local and remote conversation. The runner submitted two local API requests, with no replay record for either.
 - Completed: The collector read both terminal records from the isolated database and saved the sanitized evidence before cleanup. The test process tree and profile clone were removed. The owner API remained on port 5060.
 - Findings: The native lookup failure did not recur. Live new-turn and continuation checks passed, and the synthetic failure checks cover the diagnostic fields. A live failing lookup is still needed to select the repair.
+
+### 2026-12-05 — Code Review
+
+Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
+
+- Completed: Reviewed the diagnostic diff for the asset allowlist, provider matching, redaction, and the pre-submission boundary. The 27 focused resolver and account tests passed again.
+- Findings: The diagnostic can be reviewed on its own. The original resolver failure has no confirmed correction. The next endpoint-design work is to move the conduit request into C# while keeping its value scoped to the existing browser context and turn.
