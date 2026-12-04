@@ -43,3 +43,12 @@ Execution: exec_778af5bd2d094ff285b40a4f21faa2d2
 - Changed: Corrected cross-assembly ServerOptions constructor accessibility. Specified detached mapping and effective policy construction methods, validation after message override merging, immutable exposed policy collections, snapshot field boundaries and targeted regression checks. Clarified existing instruction sidecar root tolerance. No substantial logical design change.
 - Findings: Existing sequential prompt replacement can replace tokens introduced by earlier replacements; the specified nonrecursive behavior requires a regression test. The rejected-completion null-error fallback is unreachable on the inspected runtime path. Removing it remains subject to revised design approval. Production implementation, automated verification and live verification have not started.
 - Agreed: Preserve prior standalone configuration migration decision and existing recovery semantics. Owner approval of the revised design is pending.
+
+### 2026-12-04 - Design revision
+
+Execution: exec_2372d4a2230846e88653ecb4cd96c784
+
+- Completed: Reviewed configuration consumers, service composition and existing regression tests. Executed Robin assessment.
+- Agreed: Owner selected static configuration roots with ordinary connection and policy classes and a shared container accepting YAML content instead of filenames.
+- Changed: Replaced inheritance-based design with composition. Retained shared filesystem loader. Specified immutable in-memory sections, candidate validation before publication, and explicit service constructor dependencies. Updated specification, structural inventory and verification requirements.
+- Findings: Static roots increase the affected file count from 18 to 25 production files. Actual code reduction remains unmeasured. Concurrent reinitialization is outside scope. Detailed design and completion-error fallback removal require owner approval after independent PlanReview. No production changes.

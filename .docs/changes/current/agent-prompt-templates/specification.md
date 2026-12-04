@@ -2,18 +2,19 @@
 
 ## What
 
-Replace the configuration loaders and duplicate configuration models with one shared YAML-backed configuration base. Move fixed AgentPromptBuilder message text into agent.yaml.
+Replace the configuration loaders and duplicate configuration models with one shared in-memory YAML configuration container. Move fixed AgentPromptBuilder message text into agent.yaml.
 
 ## Why
 
-Each configuration file must have one root class that defines its contents. Each section must have one class. The existing loaders, mutable options and separate policy models repeat configuration responsibilities.
+Each configuration file must have one root class that defines its contents. Repeatable sections must have independent typed instances. The existing loaders, mutable options and separate policy models repeat configuration responsibilities.
 
 ## Requirements
 
-- All root and section configuration classes inherit ConfigurationBase.
-- Each configuration root constructor calls Refresh. The base reads the file and keeps its contents in memory.
-- The base implements protected GetValue<T>(params string[] keys). Properties use GetValue or nested configuration classes.
-- Nested sections use the in-memory tree. They do not read files.
+- Use one static root configuration class per file. Use composition, not inheritance.
+- Initialize static roots explicitly before host startup. Share file selection, file reading and override loading. The Configuration constructor accepts YAML content, not a file path.
+- Configuration implements GetValue<T>(params string[] keys). Typed declarations use this container or typed child sections. The container does not access files.
+- Nested sections use immutable in-memory data without serializing and parsing each section again. Connections and policies are ordinary independent instances.
+- Keep static configuration access at application composition boundaries. Give reusable services only their required values or typed sections.
 - Preserve YAML override merging, explicit path semantics, relative path resolution, defaults and startup validation.
 - Preserve unknown-key rejection, except for existing open mapping contracts.
 - Use one typed policy hierarchy for configured and effective policy data. Effective execution policies refer to detached, read-only trees.
@@ -27,7 +28,7 @@ Each configuration file must have one root class that defines its contents. Each
 
 ## Acceptance
 
-- There is one shared loading and value access implementation and one configuration class hierarchy per file.
+- There is one shared loading and value access implementation and one typed static configuration root per file.
 - Remove obsolete loaders and the duplicate policy definition hierarchy. Do not retain compatibility wrappers solely for tests.
 - No file read occurs when accessing configuration properties.
 - Verify detached policy data, configuration validation, merging, snapshots, recovery, prompt parity and literal placeholder handling.
