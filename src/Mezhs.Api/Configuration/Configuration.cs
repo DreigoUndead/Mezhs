@@ -1,0 +1,170 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Text;
+using YamlDotNet.RepresentationModel;
+using YamlDotNet.Serialization;
+
+namespace Mezhs.Configuration;
+
+public sealed class Configuration
+{
+    private readonly YamlMappingNode _root;
+
+    public Configuration(string yaml) : this(Parse(yaml)) { }
+    private Configuration(YamlMappingNode root) => _root = root;
+
+    public T? GetValue<T>(params string[] keys)
+    {
+        var node = FindNode(keys);
+        return node is null ? default : new DeserializerBuilder().Build().Deserialize<T>(Serialize(node));
+    }
+
+    public bool Contains(params string[] keys) => FindNode(keys) is not null;
+
+    public Configuration? GetSection(params string[] keys)
+    {
+        var node = FindNode(keys);
+        return node is null ? null : new Configuration(node as YamlMappingNode
+            ?? throw new InvalidOperationException($"{string.Join(".", keys)} must be a YAML mapping."));
+    }
+
+    public IReadOnlyList<Configuration> GetSections(params string[] keys)
+    {
+        var node = FindNode(keys);
+        if (node is null)
+            return [];
+        if (node is not YamlSequenceNode sequence)
+            throw new InvalidOperationException($"{string.Join(".", keys)} must be a YAML sequence.");
+        return Array.AsReadOnly(sequence.Children.Select(item => new Configuration(item as YamlMappingNode
+            ?? throw new InvalidOperationException("Expected a mapping in configuration sequence."))).ToArray());
+    }
+
+    public IReadOnlyDictionary<string, Configuration> GetMapping(params string[] keys)
+    {
+        var section = GetSection(keys) ?? throw new InvalidOperationException($"{string.Join(".", keys)} configuration is required.");
+        return new ReadOnlyDictionary<string, Configuration>(section._root.Children.ToDictionary(
+            entry => (entry.Key as YamlScalarNode)?.Value ?? throw new InvalidOperationException("Expected a scalar mapping key."),
+            entry => new Configuration(entry.Value as YamlMappingNode ?? throw new InvalidOperationException("Expected a YAML mapping.")),
+            StringComparer.Ordinal));
+    }
+
+    public void ValidateKeys(params string[] allowedKeys)
+    {
+        foreach (var key in _root.Children.Keys)
+            if (key is not YamlScalarNode scalar || !allowedKeys.Contains(scalar.Value, StringComparer.Ordinal))
+                throw new InvalidOperationException($"Unknown configuration key '{key}'.");
+    }
+
+    public Configuration Merge(Configuration overlay)
+    {
+        var result = (YamlMappingNode)Clone(_root);
+        Merge(result, (YamlMappingNode)Clone(overlay._root));
+        return new Configuration(result);
+    }
+
+    public Configuration WithSection(string key, Configuration section)
+    {
+        var result = (YamlMappingNode)Clone(_root);
+        result.Children[new YamlScalarNode(key)] = Clone(section._root);
+        return new Configuration(result);
+    }
+
+    public Configuration WithValue(string key, string value)
+    {
+        var result = (YamlMappingNode)Clone(_root);
+        result.Children[new YamlScalarNode(key)] = new YamlScalarNode(value) { Style = YamlDotNet.Core.ScalarStyle.DoubleQuoted };
+        return new Configuration(result);
+    }
+
+    private YamlNode? FindNode(params string[] keys)
+    {
+        YamlNode node = _root;
+        foreach (var key in keys)
+        {
+            if (node is not YamlMappingNode mapping)
+                throw new InvalidOperationException($"Cannot read '{key}' from a non-mapping configuration section.");
+            if (!mapping.Children.TryGetValue(new YamlScalarNode(key), out var child))
+                return null;
+            node = child;
+        }
+        return node;
+    }
+
+    private static YamlMappingNode Parse(string yaml)
+    {
+        var stream = new YamlStream();
+        using var reader = new StringReader(yaml);
+        stream.Load(reader);
+        return stream.Documents.Count == 1 && stream.Documents[0].RootNode is YamlMappingNode root
+            ? root : throw new InvalidOperationException("Configuration must contain one YAML mapping document.");
+    }
+
+    private static YamlNode Clone(YamlNode node) => node switch
+    {
+        YamlScalarNode scalar => new YamlScalarNode(scalar.Value) { Tag = scalar.Tag, Style = scalar.Style },
+        YamlSequenceNode sequence => new YamlSequenceNode(sequence.Children.Select(Clone)) { Tag = sequence.Tag, Style = sequence.Style },
+        YamlMappingNode mapping => new YamlMappingNode(mapping.Children.Select(entry => new KeyValuePair<YamlNode, YamlNode>(Clone(entry.Key), Clone(entry.Value)))) { Tag = mapping.Tag, Style = mapping.Style },
+        _ => throw new InvalidOperationException("Unsupported YAML node.")
+    };
+
+    private static void Merge(YamlMappingNode target, YamlMappingNode overlay)
+    {
+        foreach (var entry in overlay.Children)
+        {
+            if (target.Children.TryGetValue(entry.Key, out var current))
+                target.Children[entry.Key] = Merge(current, entry.Value);
+            else
+                target.Add(entry.Key, entry.Value);
+        }
+    }
+
+    private static YamlNode Merge(YamlNode target, YamlNode overlay)
+    {
+        if (target is YamlMappingNode targetMap && overlay is YamlMappingNode overlayMap)
+        {
+            Merge(targetMap, overlayMap);
+            return targetMap;
+        }
+        if (target is YamlSequenceNode targetSequence && overlay is YamlSequenceNode overlaySequence &&
+            TryIndexById(targetSequence, out var targetById) && TryIndexById(overlaySequence, out _))
+        {
+            foreach (var item in overlaySequence.Children.Cast<YamlMappingNode>())
+            {
+                var id = Id(item);
+                if (targetById.TryGetValue(id, out var existing))
+                    Merge(existing, item);
+                else
+                    targetSequence.Add(item);
+            }
+            return targetSequence;
+        }
+        return overlay;
+    }
+
+    private static bool TryIndexById(
+        YamlSequenceNode sequence, out Dictionary<string, YamlMappingNode> items)
+    {
+        items = new(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in sequence.Children)
+        {
+            if (item is not YamlMappingNode map || Id(map) is not { Length: > 0 } id ||
+                !items.TryAdd(id, map))
+                return false;
+        }
+        return items.Count > 0;
+    }
+
+    private static string Id(YamlMappingNode map) =>
+        map.Children.TryGetValue(new YamlScalarNode("id"), out var node) && node is YamlScalarNode id
+            ? id.Value ?? string.Empty
+            : string.Empty;
+
+    private static string Serialize(YamlNode node)
+    {
+        var yaml = new YamlStream(new YamlDocument(node));
+        var buffer = new StringBuilder();
+        using var writer = new StringWriter(buffer, CultureInfo.InvariantCulture);
+        yaml.Save(writer, assignAnchors: false);
+        return buffer.ToString();
+    }
+}

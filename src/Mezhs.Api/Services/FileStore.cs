@@ -8,7 +8,7 @@ using Mezhs.Models;
 
 namespace Mezhs.Services;
 
-public sealed class FileStore(MezhsOptions options)
+public sealed class FileStore(string storageRoot)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -16,7 +16,7 @@ public sealed class FileStore(MezhsOptions options)
         Converters = { new JsonStringEnumConverter() }
     };
 
-    private readonly string _root = options.Storage.Root;
+    private readonly string _root = storageRoot;
     private readonly ConcurrentDictionary<string, StoredFile> _files =
         new(StringComparer.OrdinalIgnoreCase);
 

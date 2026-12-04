@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
 $coreFiles = @(
@@ -6,7 +6,7 @@ $coreFiles = @(
     "src/Mezhs.Api/RequestExceptions.cs",
     "src/Mezhs.Api/Program.cs",
     "src/Mezhs.Api/Models/ApiModels.cs",
-    "src/Mezhs.Api/Configuration/MezhsConfigLoader.cs",
+    "src/Mezhs.Api/Configuration/Configuration.cs",
     "src/Mezhs.Api/Configuration/MezhsOptions.cs",
     "src/Mezhs.Api/Services/IntegrationRegistry.cs",
     "src/Mezhs.Api/Services/IntegrationHost.cs",

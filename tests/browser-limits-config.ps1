@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
 $temp = Join-Path ([System.IO.Path]::GetTempPath()) ('mezhs-browser-limits-config-' + [Guid]::NewGuid().ToString('N'))
@@ -35,10 +35,11 @@ const string BaseConfig = """
         integration: chatgpt-web-account
     """;
 
-MezhsOptions Read(string limits)
+IReadOnlyList<ConnectionOptions> Read(string limits)
 {
     File.WriteAllText(configPath, BaseConfig + limits);
-    return MezhsConfigLoader.Load(configPath);
+    MezhsOptions.Initialize(new ConfigSource(configPath));
+    return MezhsOptions.Connections;
 }
 
 static void Assert(bool value, string message)
@@ -54,8 +55,8 @@ void Reject(string limits, string reason)
 }
 
 var defaults = Read("");
-Assert(defaults.Connections[0].Limits.MaxParallel == 1 &&
-       defaults.Connections[0].Limits.MinInterval == 0,
+Assert(defaults[0].Limits.MaxParallel == 1 &&
+       defaults[0].Limits.MinInterval == 0,
     "Omitted browser limits must default to maxParallel=1, spacing=0.");
 
 var unlimited = Read("""
@@ -64,8 +65,8 @@ var unlimited = Read("""
           maxParallel: 0
           minInterval: 0
     """);
-Assert(unlimited.Connections[0].Limits.MaxParallel == 0 &&
-       unlimited.Connections[0].Limits.MinInterval == 0,
+Assert(unlimited[0].Limits.MaxParallel == 0 &&
+       unlimited[0].Limits.MinInterval == 0,
     "Explicit zero must disable both browser limits.");
 
 var bounded = Read("""
@@ -74,8 +75,8 @@ var bounded = Read("""
           maxParallel: 3
           minInterval: 250
     """);
-Assert(bounded.Connections[0].Limits.MaxParallel == 3 &&
-       bounded.Connections[0].Limits.MinInterval == 250,
+Assert(bounded[0].Limits.MaxParallel == 3 &&
+       bounded[0].Limits.MinInterval == 250,
     "Configured browser limits were not parsed.");
 
 Reject("""
@@ -99,14 +100,30 @@ Reject("""
           minIntervalBetweenStartsMs: 100
     """, "Legacy minIntervalBetweenStartsMs must not be silently accepted.");
 
-var sample = MezhsConfigLoader.Load(Path.Combine(args[1], "mezhs.yaml"));
-Assert(sample.Connections.Count == 4, "Sample configuration should define four browser providers.");
-var account = sample.Connections.Single(connection => connection.Id == "chatgpt-sub");
+Reject("\n    limits:\n      maxParallel: null", "Explicit null maxParallel was accepted.");
+Reject("\n    limits:\n      minInterval: null", "Explicit null minInterval was accepted.");
+Assert(MezhsOptions.Connections[0].Limits.MaxParallel == 3 && defaults[0].Limits.MaxParallel == 1,
+    "Failed initialization replaced published configuration or changed a captured connection.");
+var original = new Configuration("section: { value: 1, missing: null, enabled: false }");
+var section = original.GetSection("section")!;
+var merged = original.Merge(new Configuration("section: { value: 2 }"));
+var replaced = original.WithSection("section", new Configuration("value: 3"));
+var updated = section.WithValue("value", "4");
+Assert(section.GetValue<int>("value") == 1 && merged.GetValue<int>("section", "value") == 2 &&
+       replaced.GetValue<int>("section", "value") == 3 && updated.GetValue<string>("value") == "4" &&
+       section.Contains("missing") && section.GetValue<int?>("missing") is null && !section.Contains("absent") &&
+       section.GetValue<bool?>("enabled") == false,
+    "Configuration operations changed their inputs or lost null, missing or false semantics.");
+
+MezhsOptions.Initialize(new ConfigSource(Path.Combine(args[1], "mezhs.yaml")));
+var sample = MezhsOptions.Connections;
+Assert(sample.Count == 4, "Sample configuration should define four browser providers.");
+var account = sample.Single(connection => connection.Id == "chatgpt-sub");
 Assert(account.Limits.MaxParallel == 2 && account.Limits.MinInterval == 5000,
     "ChatGPT account must allow two sends spaced by five seconds.");
 foreach (var id in new[] { "chatgpt-guest", "gemini-guest", "grok-account" })
 {
-    var connection = sample.Connections.Single(item => item.Id == id);
+    var connection = sample.Single(item => item.Id == id);
     Assert(connection.Limits.MaxParallel == 1 && connection.Limits.MinInterval == 0,
         $"Connection '{id}' must explicitly preserve default limits.");
 }

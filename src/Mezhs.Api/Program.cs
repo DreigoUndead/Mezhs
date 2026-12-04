@@ -2,10 +2,10 @@ using Mezhs;
 using Mezhs.Configuration;
 
 var configPath = ConfigPath.FindWithOverride(args, "mezhs.yaml");
-var options = MezhsConfigLoader.Load(configPath);
+MezhsOptions.Initialize(configPath);
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddMezhsApi(options);
+builder.AddMezhsApi();
 builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy =>
     policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
 
@@ -22,5 +22,5 @@ app.MapGet("/", () => Results.Ok(new
 app.MapMezhsApi();
 
 Console.WriteLine($"MEŽS config: {configPath}");
-Console.WriteLine($"MEŽS listening: {options.Server.Listen}");
+Console.WriteLine($"MEŽS listening: {MezhsOptions.Server.Listen}");
 await app.RunAsync();

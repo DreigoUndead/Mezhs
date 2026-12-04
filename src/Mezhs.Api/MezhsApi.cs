@@ -16,22 +16,24 @@ public static class MezhsApi
 {
     public static WebApplicationBuilder AddMezhsApi(
         this WebApplicationBuilder builder,
-        MezhsOptions options,
         string? listenerOverride = null)
     {
         // The Agent host validates its own strict loopback listener before composition.
-        builder.WebHost.UseUrls(listenerOverride ?? options.Server.Listen);
+        builder.WebHost.UseUrls(listenerOverride ?? MezhsOptions.Server.Listen);
         builder.Services.ConfigureHttpJsonOptions(json =>
             json.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         builder.Services.AddExceptionHandler<ApiExceptionHandler>();
         builder.Services.AddProblemDetails();
-        builder.Services.AddSingleton(options);
+        var storageRoot = MezhsOptions.Storage.Root;
+        var browserIdleMinutes = MezhsOptions.Transport.IdleMinutes;
+        var electronDirectory = MezhsOptions.Transport.ElectronDirectory;
+        var connections = MezhsOptions.Connections;
         builder.Services.AddSingleton(RichTagRegistry.Ui);
-        builder.Services.AddSingleton<ChatStore>();
+        builder.Services.AddSingleton(_ => new ChatStore(storageRoot));
         builder.Services.AddSingleton<ChatService>();
-        builder.Services.AddSingleton<FileStore>();
-        builder.Services.AddSingleton<IIntegrationHost, IntegrationHost>();
-        builder.Services.AddSingleton<IntegrationRegistry>();
+        builder.Services.AddSingleton(_ => new FileStore(storageRoot));
+        builder.Services.AddSingleton<IIntegrationHost>(services => new IntegrationHost(browserIdleMinutes, electronDirectory, services.GetRequiredService<ChatStore>()));
+        builder.Services.AddSingleton(services => new IntegrationRegistry(connections, services.GetRequiredService<IIntegrationHost>()));
         builder.Services.AddSingleton<MessageService>();
         builder.Services.AddHostedService<MessageService>(
             services => services.GetRequiredService<MessageService>());

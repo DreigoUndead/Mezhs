@@ -17,14 +17,18 @@ using Mezhs.Services;
 
 var configPath = ConfigPath.FindWithOverride(args, "agent.yaml");
 var coreConfigPath = ConfigPath.FindWithOverride(args, "mezhs.yaml", "--mezhs-config");
-var coreOptions = MezhsConfigLoader.Load(coreConfigPath);
-var options = AgentConfigLoader.Load(configPath, coreOptions.Connections.Select(connection => connection.Id).ToArray());
+MezhsOptions.Initialize(coreConfigPath);
+AgentOptions.Initialize(configPath, MezhsOptions.Connections.Select(connection => connection.Id).ToArray());
+InstructionsConfiguration.Initialize(configPath);
+var policies = new PolicyRegistry(AgentOptions.Policies, InstructionsConfiguration.Texts);
+var workspace = AgentOptions.Workspace;
+var agentStorage = AgentOptions.AgentStorage;
 var executorStorage = Path.Combine(
-    Path.GetDirectoryName(options.AgentStorage) ?? Environment.CurrentDirectory,
+    Path.GetDirectoryName(agentStorage) ?? Environment.CurrentDirectory,
     "executor.sqlite");
 
 var builder = WebApplication.CreateBuilder(args);
-builder.AddMezhsApi(coreOptions, options.Server.Listen);
+builder.AddMezhsApi(AgentOptions.Server.Listen);
 builder.Services.AddSingleton(Registry.RichTags);
 builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy =>
     policy.SetIsOriginAllowed(origin =>
@@ -32,16 +36,15 @@ builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy =>
         .AllowAnyHeader()
         .AllowAnyMethod()));
 builder.Services.AddExceptionHandler<AgentApiExceptionHandler>();
-builder.Services.AddSingleton(options);
+builder.Services.AddSingleton(policies);
 builder.Services.AddSingleton(_ => new ExecutorService(executorStorage));
-builder.Services.AddSingleton<AgentStore>();
+builder.Services.AddSingleton(_ => new AgentStore(agentStorage));
 builder.Services.AddSingleton<AgentRecoveryState>();
-builder.Services.AddSingleton<PolicyRegistry>();
 builder.Services.AddSingleton<PolicyEvaluationService>();
 builder.Services.AddSingleton<AgentPromptBuilder>();
 builder.Services.AddSingleton<CommandBatchAdapter>();
-builder.Services.AddSingleton<Shell>();
-builder.Services.AddSingleton<AgentAttachmentStaging>();
+builder.Services.AddSingleton(services => new Shell(services.GetRequiredService<ExecutorService>(), workspace));
+builder.Services.AddSingleton(services => new AgentAttachmentStaging(services.GetRequiredService<AgentStore>(), services.GetRequiredService<FileStore>(), services.GetRequiredService<IntegrationRegistry>(), workspace));
 builder.Services.AddSingleton<Interpreter>();
 builder.Services.AddSingleton<AgentDebugLogBuilder>();
 builder.Services.AddSingleton<AgentWorker>();
@@ -261,8 +264,8 @@ app.MapPost("/v1/executions/{executionId}/restart", (
 
 Console.WriteLine($"MEŽS Agent config: {configPath}");
 Console.WriteLine($"MEŽS Core config: {coreConfigPath}");
-Console.WriteLine($"MEŽS Agent listening: {options.Server.Listen}");
-Console.WriteLine($"MEŽS Agent workspace: {options.Workspace}");
+Console.WriteLine($"MEŽS Agent listening: {AgentOptions.Server.Listen}");
+Console.WriteLine($"MEŽS Agent workspace: {workspace}");
 Console.WriteLine($"MEŽS Executor storage: {executorStorage}");
 await app.RunAsync();
 

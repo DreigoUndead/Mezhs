@@ -61,3 +61,14 @@ Execution: exec_a410934e5e414b70bb2b557165d67e6f
 - Changed: Clarified root publication, policy ID comparison, instruction-sidecar validation and immutable access guarantees. No substantial logical design changes.
 - Agreed: Owner explicitly approved the revised design and authorized Development, including four new YAML message keys and removal of the missing-error fallback.
 - Findings: Code reduction remains unmeasured. Production implementation and verification have not started.
+
+### 2026-12-04 - Development
+
+Execution: exec_ce0ecdb5eed84336a08c5fd651e54e38
+
+- Completed: Implemented the approved static configuration roots, shared immutable YAML container, explicit service dependencies, unified policy hierarchy and four prompt templates. Performed Joker checks and corrected findings.
+- Completed: Release solution build, Core and Agent architecture, browser limits, policy decoder, attachment staging, store migration, cancellation recovery, Core API and Agent API tests passed. Configuration and prompt regression probes passed. Agent protocol result test passed in execution 13540 after correcting Windows PowerShell fixture decoding with a UTF-8 BOM.
+- Changed: Production diff is 642 additions and 688 deletions, net reduction 46 lines. Updated affected architecture and specification documents.
+- Findings: Additional diagnostics API test has a pre-existing assertion mismatch: baseline Agent host supplies deleteChats to MapMezhsApi, but the assertion requires a parameterless call. Left outside scope. Release build reports existing WhatsApp warning and npm audit warnings.
+- Findings: The configurable initial message can omit or change the execution envelope used by AgentWorker result aggregation and Agent Web message grouping. Default templates pass, but arbitrary overrides can silently break these functions. Recommend retaining the envelope in code and configuring only model-facing text. This changes the approved template contract and requires owner decision before proceeding.
+- Pending: Owner decision on envelope handling, remaining verification and independent live Testing and CodeReview. Do not finalize or merge.
