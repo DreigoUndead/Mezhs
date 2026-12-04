@@ -269,7 +269,7 @@ try
               commandResults: "Local results {json}"
               protocolIntro: Local protocol
               shellContext: "Local shell {shell} timeout {timeout}"
-              initial: "Local initial {task} {executionId}"
+              initial: "Local initial {task}"
               policyInstructions: "Local instructions {instructions}"
               truncationNotice: Local truncation
               completionGuidance: "Local completion {done}"
@@ -283,7 +283,7 @@ try
            localPrompts.BuildPolicyCorrection("evidence", localPolicy).Content == "Local policy evidence" &&
            localPrompts.BuildCommandCorrection("error", localPolicy).Content == "Local command error" &&
            localPrompts.BuildCommandResults([], localPolicy).Content == "Local results []" &&
-           localPrompts.BuildInitial(exampleExecution, localPolicy, true).Content == "Local initial Test instructions exec-config-probe" &&
+           localPrompts.BuildInitial(exampleExecution, localPolicy, true).Content == expectedPrefix + "Local initial Test instructions" &&
            localPolicy.Settings.Messages.PolicyInstructions == "Local instructions {instructions}" &&
            localPolicy.Settings.Messages.TruncationNotice == "Local truncation" &&
            localPolicy.Settings.Messages.CompletionGuidance == "Local completion {done}" &&
@@ -299,7 +299,7 @@ try
         var rejected = false;
         try { AgentOptions.Initialize(agentSource); }
         catch (Exception) { rejected = true; }
-        Assert(rejected && AgentOptions.Policies["low"].Messages.Initial == "Local initial {task} {executionId}",
+        Assert(rejected && AgentOptions.Policies["low"].Messages.Initial == "Local initial {task}",
             "Invalid Agent configuration was accepted or replaced published settings: " + invalid);
     }
     File.WriteAllText(overrideAgent, "policies: {low: {name: Overridden policy}}");

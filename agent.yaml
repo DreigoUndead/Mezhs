@@ -9,8 +9,6 @@ workspace: .
 
 messages:
   initial: |-
-    [MEŽS AGENT EXECUTION {executionId}]
-
     {bootstrap}Task:
     {task}
   policyInstructions: |+

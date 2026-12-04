@@ -18,7 +18,8 @@ public sealed class AgentPromptBuilder
     {
         var bootstrap = includePolicyInstructions ? BuildBootstrap(policy) : string.Empty;
         return new AgentPrompt(
-            Format(policy.Settings.Messages.Initial.TrimEnd(), ("executionId", execution.ExecutionId), ("bootstrap", bootstrap), ("task", execution.Request)),
+            $"[MEŽS AGENT EXECUTION {execution.ExecutionId}]\n\n" +
+            Format(policy.Settings.Messages.Initial.TrimEnd(), ("bootstrap", bootstrap), ("task", execution.Request)),
             OriginForExecution(execution));
     }
 

@@ -72,3 +72,12 @@ Execution: exec_ce0ecdb5eed84336a08c5fd651e54e38
 - Findings: Additional diagnostics API test has a pre-existing assertion mismatch: baseline Agent host supplies deleteChats to MapMezhsApi, but the assertion requires a parameterless call. Left outside scope. Release build reports existing WhatsApp warning and npm audit warnings.
 - Findings: The configurable initial message can omit or change the execution envelope used by AgentWorker result aggregation and Agent Web message grouping. Default templates pass, but arbitrary overrides can silently break these functions. Recommend retaining the envelope in code and configuring only model-facing text. This changes the approved template contract and requires owner decision before proceeding.
 - Pending: Owner decision on envelope handling, remaining verification and independent live Testing and CodeReview. Do not finalize or merge.
+
+### 2026-12-04 - Development correction
+
+Execution: exec_ca1797362e3841159f7b97d0f5aa94a4
+
+- Agreed: Owner approved keeping the execution envelope in code. Configuration controls prompt text, not MEŽS runtime behavior.
+- Changed: Restored the fixed envelope in BuildInitial. Removed it and its executionId placeholder from the YAML template contract. Updated design, runtime specification and regression assertions.
+- Completed: Policy decoder, Agent protocol result and Agent Release build passed in execution 13572. Build reported zero warnings and errors. Custom initial templates retain the fixed envelope.
+- Pending: Independent live Testing and CodeReview. The unrelated baseline diagnostics assertion failure remains recorded above.

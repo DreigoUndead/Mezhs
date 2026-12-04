@@ -235,7 +235,7 @@ Core connection normalization belongs to ConnectionOptions. Validate all section
 
 AgentOptions constructs typed policy instances over immutable effective mappings. PolicyDecoder expands instruction references through WithInstructions and compiles policy enforcement. Serialize existing effective policy fields and four new message fields only. Exclude container internals and configuration metadata. Existing compiled policies retain independent immutable settings when a root is initialized again. Restart recovery semantics remain unchanged.
 
-Prompt composition uses nonrecursive substitution over the original template. Preserve bootstrap conditions, shell context, truncation limit, prompt origins and DONE guidance. Four message keys replace the previous five-key proposal. Reject missing errors on rejected completion. Preserve null and blank result normalization. PolicyDecoder and other AgentWorker prose remain outside scope.
+Prompt composition uses nonrecursive substitution over the original template. The execution envelope is fixed runtime metadata. BuildInitial prepends it in code; messages.initial contains only configurable prompt text. Preserve bootstrap conditions, shell context, truncation limit, prompt origins and DONE guidance. Four message keys replace the previous five-key proposal. Reject missing errors on rejected completion. Preserve null and blank result normalization. PolicyDecoder and other AgentWorker prose remain outside scope.
 
 ## PlanReview clarifications
 
