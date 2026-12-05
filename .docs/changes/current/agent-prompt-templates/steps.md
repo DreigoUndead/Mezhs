@@ -12,3 +12,15 @@ Resume the legacy task record in the current workflow. Earlier steps and decisio
 Execution: exec_9edf5cc6084b4aa1ad4035698794ab52
 
 Escalated removed semantic constraints. Applied owner decisions and updated the approved specification and design. Release builds and focused automated verification passed. HTTP smoke passed with existing Agent Web and CORS restrictions intact. Personal override files and remote binding were not exercised. Exclude generated registry and temporary test data from the commit. Handoff to independent CodeReview for the approved corrections before final approval.
+
+### #8 — CodeReview
+
+Execution: exec_c291c0f6dcaf4a149f56a54517692e83
+
+Reviewed the approved corrections. Agent Release build, configuration, policy and architecture probes passed. Remote binding and personal deployment overrides remain untested. Owner rejected the review and requested further simplification.
+
+### #9 — CodeReview
+
+Execution: exec_2bbda9da640441288c0e143322d6d677
+
+Owner approved removal of unknown-key checks. Applied the decision. Automated verification and remaining feedback are pending. Do not finalize.

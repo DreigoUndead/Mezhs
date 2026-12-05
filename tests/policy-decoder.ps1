@@ -78,14 +78,9 @@ var legacyConfig = Path.Combine(Path.GetTempPath(), $"mezhs-legacy-agent-{Guid.N
 try
 {
     File.WriteAllText(legacyConfig, File.ReadAllText(args[0]) + "\nconnections: []\n");
-    try
-    {
-        ReadAgent(new ConfigSource(legacyConfig));
-        throw new InvalidOperationException("Legacy Agent connection definitions were silently accepted.");
-    }
-    catch (InvalidOperationException ex) when (ex.Message.Contains("Unknown configuration key", StringComparison.Ordinal))
-    {
-    }
+    var legacyOptions = ReadAgent(new ConfigSource(legacyConfig));
+    Assert(legacyOptions.Keys.ToHashSet().SetEquals(options.Keys),
+        "Unused Agent connection definitions must not change policy loading.");
 }
 finally { File.Delete(legacyConfig); }
 
@@ -179,11 +174,11 @@ var resultText = productionPrompts.BuildCommandResults([new Result("SH", "1", tr
 Assert(resultText.Contains(new string('x', 16000) + "\\n[command result truncated in prompt; full result remains in execution history]") && !resultText.Contains(new string('x', 16001)), "Command output truncation changed.");
 var snapshot = new Mezhs.Configuration.Configuration(genericPolicy.Snapshot);
 var snapshotKeys = new[] { "name", "connectionId", "defaultModel", "instructions", "commands", "environment", "completion", "limits", "messages" };
-snapshot.ValidateKeys(snapshotKeys);
-Assert(snapshotKeys.All(key => snapshot.Contains(key)), "Effective policy snapshot lost fields.");
+Assert(snapshot.GetValue<Dictionary<string, object?>>()!.Keys.ToHashSet().SetEquals(snapshotKeys),
+    "Effective policy snapshot field set changed.");
 var messageKeys = new[] { "continue", "policyCorrection", "commandCorrection", "commandResults", "protocolIntro", "shellContext", "initial", "policyInstructions", "truncationNotice", "completionGuidance" };
-snapshot.GetSection("messages")!.ValidateKeys(messageKeys);
-Assert(messageKeys.All(key => snapshot.Contains("messages", key)), "Effective snapshot lost templates.");
+Assert(snapshot.GetValue<Dictionary<string, object?>>("messages")!.Keys.ToHashSet().SetEquals(messageKeys),
+    "Effective snapshot message field set changed.");
 
 var configScratch = Path.Combine(Path.GetTempPath(), $"mezhs config overrides {Guid.NewGuid():N}");
 Directory.CreateDirectory(configScratch);
@@ -301,7 +296,7 @@ try
         "Policy snapshot did not retain effective message overrides.");
     File.WriteAllText(overrideAgent, "policies:\n  low:\n    name: Overridden policy\n");
 
-    foreach (var invalid in new[] { "messages: {initial: null}", "messages: {initial: '   '}", "messages: {unknownTemplate: text}" })
+    foreach (var invalid in new[] { "messages: {initial: null}", "messages: {initial: '   '}" })
     {
         File.WriteAllText(overrideAgent, invalid);
         var rejected = false;
@@ -310,6 +305,11 @@ try
         Assert(rejected && AgentOptions.Policies["low"].Messages.Initial == "Local initial {task}",
             "Invalid Agent configuration was accepted or replaced published settings: " + invalid);
     }
+    File.WriteAllText(overrideAgent, "messages: {unknownTemplate: text}\\nunknownRoot: ignored");
+    var ignoredOptions = ReadAgent(agentSource, ["test", "test-alt"]);
+    Assert(ignoredOptions["low"].Settings.Messages.Initial == "Local initial {task}" &&
+           !ignoredOptions["low"].Snapshot.Contains("unknownTemplate", StringComparison.Ordinal),
+        "Unused keys must not change effective messages or snapshots.");
     File.WriteAllText(overrideAgent, """
         server: {listen: null}
         agentStorage: null

@@ -75,14 +75,6 @@ public sealed class Configuration
             StringComparer.Ordinal));
     }
 
-    public Configuration ValidateKeys(params string[] allowedKeys)
-    {
-        foreach (var key in Root.Children.Keys)
-            if (key is not YamlScalarNode scalar || !allowedKeys.Contains(scalar.Value, StringComparer.Ordinal))
-                throw new InvalidOperationException($"Unknown configuration key '{key}'.");
-        return this;
-    }
-
     public Configuration Merge(Configuration overlay)
     {
         var result = (YamlMappingNode)Clone(Root);

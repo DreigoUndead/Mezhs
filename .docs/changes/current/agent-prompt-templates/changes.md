@@ -149,3 +149,12 @@ Execution: exec_9edf5cc6084b4aa1ad4035698794ab52
 - Owner approved removal of mandatory Agent API loopback binding and its rejection test. Keep the loopback default and other security controls. Deployment controls network access.
 - Updated configuration fixtures, tests, specification, design and security documentation. Personal overrides with removed keys require migration.
 - Release builds passed (13807, 13809); configuration, policy and architecture tests passed (13808); HTTP smoke passed (13813). No remote listener or real-provider run performed. Earlier provider waiver remains limited to its recorded scope.
+
+### 2026-12-05 — CodeReview — Owner rejection and decision
+
+Execution: exec_2bbda9da640441288c0e143322d6d677
+
+- Owner rejected CodeReview #8 and requested a deeper review of hardcoded keys, validation, nullable types, configuration dependencies, singleton composition, enums and code size.
+- Owner approved ignoring unused YAML keys. Remove explicit key lists and ValidateKeys. Do not add reflection-based schema validation in this task.
+- Retain consumed-value validation and policy enforcement until separately reviewed. Update affected tests and documentation; retain exact snapshot field-set checks in tests.
+- Pending: automated verification and resolution of remaining owner feedback before approval.

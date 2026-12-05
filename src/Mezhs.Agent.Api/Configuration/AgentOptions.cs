@@ -16,8 +16,6 @@ public static class AgentOptions
     {
         source = source with { Path = Path.GetFullPath(source.Path) };
         var candidate = YamlConfig.LoadOverridableYaml(source);
-        candidate.ValidateKeys("server", "agentStorage", "workspace", "messages", "policies");
-        candidate.GetSection("server")?.ValidateKeys("listen");
 
         var policies = ReadPolicies(candidate);
         if (coreConnectionIds is not null)
@@ -67,7 +65,7 @@ public static class AgentOptions
 
 public class AgentRuntimeMessages(Config config)
 {
-    public virtual string Continue { get; } = Required(config.ValidateKeys("continue", "policyCorrection", "commandCorrection", "commandResults", "protocolIntro", "shellContext", "initial", "policyInstructions", "truncationNotice", "completionGuidance"), "continue");
+    public virtual string Continue { get; } = Required(config, "continue");
     public virtual string PolicyCorrection { get; } = Required(config, "policyCorrection");
     public virtual string CommandCorrection { get; } = Required(config, "commandCorrection");
     public virtual string CommandResults { get; } = Required(config, "commandResults");

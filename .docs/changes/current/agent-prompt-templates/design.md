@@ -14,7 +14,6 @@ File: src/Mezhs.Api/Configuration/Configuration.cs
 - Add: public Configuration? GetSection(params string[] keys) // Mapping section; no serialization or parsing.
 - Add: public IReadOnlyList<Configuration> GetSections(params string[] keys) // Sequence of mapping sections.
 - Add: public IReadOnlyDictionary<string, Configuration> GetMapping(params string[] keys) // Dynamic mapping of sections.
-- Add: public Configuration ValidateKeys(params string[] allowedKeys) // Reject unknown keys in a closed section and return the same container.
 - Add: public Configuration Merge(Configuration overlay) // Return an independent merged configuration.
 - Add: public Configuration WithSection(string key, Configuration section) // Replace one section in an independent configuration.
 - Add: public Configuration WithValue(string key, string value) // Replace one scalar in an independent configuration.
@@ -39,7 +38,7 @@ File: src/Mezhs.Api/Configuration/MezhsOptions.cs
 - Add: private static ConfigSource? _source
 - Add: private static Configuration Config { get; } // Reject access before initialization.
 - Add: public static void Initialize(ConfigSource source) // Explicit startup initialization and validation.
-- Mod: public static void Initialize(ConfigSource source) // Check closed keys and materialize typed connection sections before publication.
+- Mod: public static void Initialize(ConfigSource source) // Materialize typed connection sections before publication.
 - Rem: public static int Version { get; } // Unused configuration key.
 - Mod: public static IReadOnlyList<ConnectionOptions> Connections { get; }
 - Mod: public static IReadOnlyDictionary<string, object?> Extensions { get; }
@@ -70,7 +69,7 @@ File: src/Mezhs.Agent.Api/Configuration/AgentOptions.cs
 - Add: private static Configuration? _config
 - Add: private static ConfigSource? _source
 - Add: private static Configuration Config { get; }
-- Mod: public static void Initialize(ConfigSource source, IReadOnlyCollection<string>? coreConnectionIds = null) // Load closed keys, materialize typed policies and check Core connection references before publication.
+- Mod: public static void Initialize(ConfigSource source, IReadOnlyCollection<string>? coreConnectionIds = null) // Materialize typed policies and check Core connection references before publication.
 - Add: private static IReadOnlyDictionary<string, PolicySettings> ReadPolicies(Configuration candidate)
 - Rem: public static int Version { get; } // Unused configuration key.
 - Mod: public static string AgentStorage { get; }
@@ -227,11 +226,11 @@ ConfigPath -> YamlConfig -> Configuration(yaml content) -> static root initializ
 
 Configuration stores an immutable parsed mapping. GetValue converts selected scalar values with Convert.ChangeType and uses YamlDotNet for structured values. GetSection, GetSections and GetMapping return views over immutable memory. No file read or YAML reparse occurs when creating a section. Merge, WithSection and WithValue return independent configurations and never change their inputs. Use nullable types for optional values. Missing and explicit null values use the same property default through ??. Invalid scalar conversions surface from Convert.ChangeType. Use GetMemberValue for matching property names; keep explicit paths and differently named keys. Remove unused version and transport.type keys from shipped YAML and fixtures. Unsigned idleMinutes rejects values outside 0 through 65535. Core may have no connections or duplicate display names. Agent passes Workspace.FullName to services. Agent API uses its configured listener directly; other exposure restrictions remain unchanged.
 
-Static root initialization loads the candidate before publishing it. Core constructs typed connections before publication. Read other scalar values through their typed properties. Agent checks closed root keys, materializes typed policy settings and checks cross-configuration connection references before publication; it has no separate generic Validate pass. Initialization is sequential and must finish before consumers start; concurrent reinitialization is not supported. Failed initialization must not replace a previously valid configuration. Initialization is a startup operation, not a live reload feature. Existing services capture their required configuration values at composition time.
+Static root initialization loads the candidate before publishing it. Core constructs typed connections before publication. Read other scalar values through their typed properties. Agent materializes typed policy settings and checks cross-configuration connection references before publication; it has no separate generic Validate pass. Initialization is sequential and must finish before consumers start; concurrent reinitialization is not supported. Failed initialization must not replace a previously valid configuration. Initialization is a startup operation, not a live reload feature. Existing services capture their required configuration values at composition time.
 
-Validate closed mapping keys and preserve existing open mapping contracts. Global messages are potentially incomplete defaults. Merge messages for each policy before validating required message values. Preserve instruction sidecar root tolerance and optional-file behavior.
+Ignore unused mapping keys. Do not maintain a second schema or implement reflection validation. Global messages are potentially incomplete defaults. Merge messages for each policy before validating required message values. Preserve instruction sidecar root tolerance and optional-file behavior.
 
-Core connection normalization belongs to ConnectionOptions. Initialize checks closed mapping keys and materializes typed connection sections before publication. IntegrationRegistry owns connection registration and duplicate-ID failure. Construct independent IntegrationLimits at the integration boundary.
+Core connection normalization belongs to ConnectionOptions. Initialize materializes typed connection sections before publication. IntegrationRegistry owns connection registration and duplicate-ID failure. Construct independent IntegrationLimits at the integration boundary.
 
 AgentOptions constructs typed policy instances over immutable effective mappings. PolicyDecoder expands instruction references through WithInstructions and compiles policy enforcement. Serialize existing effective policy fields and four new message fields only. Exclude container internals and configuration metadata. Existing compiled policies retain independent immutable settings when a root is initialized again. Restart recovery semantics remain unchanged.
 
@@ -239,7 +238,7 @@ Prompt composition uses nonrecursive substitution over the original template. Th
 
 ## PlanReview clarifications
 
-- Keep Core closed-key checks and typed connection construction, and Agent policy/reference materialization, at their owning boundaries. Do not add generic root Validate passes. Compile cross-file instruction references and policy enforcement before host startup. Root initialization does not promise a transaction across separate configuration files.
+- Keep Core typed connection construction, and Agent policy/reference materialization, at their owning boundaries. Do not add generic root Validate passes. Compile cross-file instruction references and policy enforcement before host startup. Root initialization does not promise a transaction across separate configuration files.
 - Preserve trimmed, case-insensitive policy IDs and duplicate detection. Keep instruction text IDs case-sensitive and validate scalar, nonempty values, duplicate IDs and file-specific diagnostics.
 - Put defaults in virtual get-only instance properties and static root getters. Use nullable typed reads with ??. Explicit null overrides therefore use the same defaults as omitted values. Wrong scalar types fail through Convert.ChangeType. Returned collection values must not expose mutable backing YAML nodes. Test these boundaries without introducing another configuration abstraction.
 
@@ -273,7 +272,7 @@ File: .docs/architecture/core.md, .docs/architecture/agent.md, .docs/specificati
 
 - Mod: configuration and prompt contracts.
 
-Run Release build, architecture probes, policy decoder, browser limits, store, attachment, recovery and Agent API tests. Verify standalone migration, base and override merge, required and unknown keys, optional sidecar, memory-only access, independent policies and effective snapshots. Include incomplete global message defaults completed by policy overrides, invalid effective messages, mutation attempts against exposed collections, and snapshot field-set comparison. Verify invalid policies fail before host startup. Test repeated initialization, failure without publication, and retention of existing service and policy settings. Verify prompt parity, raw task and JSON, literal placeholders and truncation boundary. Run isolated live Agent verification per project Testing override.
+Run Release build, architecture probes, policy decoder, browser limits, store, attachment, recovery and Agent API tests. Verify standalone migration, base and override merge, required values and ignored unused keys, optional sidecar, memory-only access, independent policies and effective snapshots. Include incomplete global message defaults completed by policy overrides, invalid effective messages, mutation attempts against exposed collections, and snapshot field-set comparison. Verify invalid policies fail before host startup. Test repeated initialization, failure without publication, and retention of existing service and policy settings. Verify prompt parity, raw task and JSON, literal placeholders and truncation boundary. Run isolated live Agent verification per project Testing override.
 
 ## Change summary
 

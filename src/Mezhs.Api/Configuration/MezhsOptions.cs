@@ -14,10 +14,6 @@ public static class MezhsOptions
     {
         source = source with { Path = Path.GetFullPath(source.Path) };
         var candidate = YamlConfig.LoadOverridableYaml(source);
-        candidate.ValidateKeys("server", "transport", "storage", "connections", "extensions");
-        candidate.GetSection("server")?.ValidateKeys("listen");
-        candidate.GetSection("transport")?.ValidateKeys("idleMinutes", "electronDirectory");
-        candidate.GetSection("storage")?.ValidateKeys("root");
 
         _ = candidate.GetSections("connections").Select(section => new ConnectionOptions(section)).ToArray();
 
@@ -48,7 +44,7 @@ public static class MezhsOptions
 
 public class ConnectionOptions(Configuration config)
 {
-    public virtual string Id { get; } = ReadId(config.ValidateKeys("id", "name", "integration", "workspace", "defaultModel", "limits"));
+    public virtual string Id { get; } = ReadId(config);
     private string? ConfiguredName { get; } = NormalizeOptional(config.GetValue<string?>("name"));
     public virtual string Name => ConfiguredName ?? Id;
     public virtual string Integration { get; } = NormalizeOptional(config.GetMemberValue<string?>())
@@ -70,7 +66,7 @@ public class ConnectionOptions(Configuration config)
 
 public class ConnectionLimitsOptions(Configuration config)
 {
-    public virtual int MaxParallel { get; } = Nonnegative(config.ValidateKeys("maxParallel", "minInterval").GetMemberValue<int?>() ?? 1, "maxParallel");
+    public virtual int MaxParallel { get; } = Nonnegative(config.GetMemberValue<int?>() ?? 1, "maxParallel");
     public virtual int MinInterval { get; } = Nonnegative(config.GetMemberValue<int?>() ?? 0, "minInterval");
 
     private static int Nonnegative(int value, string name) =>

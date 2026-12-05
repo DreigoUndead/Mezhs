@@ -6,7 +6,7 @@ namespace Mezhs.Agent.Policy;
 
 public class PolicySettings(Config config, string id)
 {
-    private Config Config { get; } = config.ValidateKeys("name", "connectionId", "defaultModel", "instructions", "commands", "environment", "completion", "limits", "messages");
+    private Config Config { get; } = config;
     private string Id { get; } = id;
 
     public virtual string Name { get; } = NormalizeOptional(config.GetMemberValue<string?>()) ?? id;
@@ -27,7 +27,7 @@ public class PolicySettings(Config config, string id)
 
 public class PolicyCommandSettings(Config config)
 {
-    public virtual IReadOnlyList<string> Allow { get; } = NormalizeCommandNames(config.ValidateKeys("allow", "deny").GetMemberValue<List<string?>?>(), "commands.allow");
+    public virtual IReadOnlyList<string> Allow { get; } = NormalizeCommandNames(config.GetMemberValue<List<string?>?>(), "commands.allow");
     public virtual IReadOnlyList<string> Deny { get; } = NormalizeCommandNames(config.GetMemberValue<List<string?>?>(), "commands.deny");
 
     internal static IReadOnlyList<string> NormalizeCommandNames(
@@ -50,7 +50,7 @@ public class PolicyCommandSettings(Config config)
 
 public class PolicyEnvironmentSettings(Config config)
 {
-    public virtual IReadOnlyList<string> Allow { get; } = NormalizeEnvironmentNames(config.ValidateKeys("allow").GetMemberValue<List<string?>?>(), "environment.allow");
+    public virtual IReadOnlyList<string> Allow { get; } = NormalizeEnvironmentNames(config.GetMemberValue<List<string?>?>(), "environment.allow");
 
     private static IReadOnlyList<string> NormalizeEnvironmentNames(
         IEnumerable<string?>? values,
@@ -74,13 +74,13 @@ public class PolicyEnvironmentSettings(Config config)
 
 public class PolicyCompletionSettings(Config config)
 {
-    public virtual bool RequireDone { get; } = config.ValidateKeys("requireDone", "requiredSuccessfulCommands").GetMemberValue<bool?>() ?? true;
+    public virtual bool RequireDone { get; } = config.GetMemberValue<bool?>() ?? true;
     public virtual IReadOnlyList<string> RequiredSuccessfulCommands { get; } = PolicyCommandSettings.NormalizeCommandNames(config.GetMemberValue<List<string?>?>(), "completion.requiredSuccessfulCommands");
 }
 
 public class PolicyLimitsSettings(Config config)
 {
-    public virtual int CommandTimeoutSeconds { get; } = Positive(config.ValidateKeys("commandTimeoutSeconds").GetMemberValue<int?>() ?? 120);
+    public virtual int CommandTimeoutSeconds { get; } = Positive(config.GetMemberValue<int?>() ?? 120);
 
     private static int Positive(int value) =>
         value > 0 ? value : throw new InvalidOperationException("limits.commandTimeoutSeconds must be positive.");

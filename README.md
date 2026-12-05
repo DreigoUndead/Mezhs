@@ -66,7 +66,7 @@ The Agent API includes the ordinary API and its single shared integration regist
 - [`mezhs.yaml`](mezhs.yaml): Core API, integrations and their model defaults / workspaces / parallelism / spacing limits, Electron transport and storage.
 - [`agent.yaml`](agent.yaml): Agent host, policies, workspace and execution settings.
 
-Remove legacy `version` keys and `transport.type` from personal Core and Agent configuration overrides before upgrading; these keys are no longer supported.
+Unused configuration keys are ignored, including legacy `version` keys and `transport.type`.
 - [`instructions.yaml`](instructions.yaml): shared default Agent startup guidance referenced by policies.
 
 On default startup MEŽS removes legacy `*.local.yaml` full copies, then creates ignored `mezhs.override.yaml`, `agent.override.yaml` and, for Agent mode, `instructions.override.yaml` files next to these committed samples. Each starts with one comment; add only personal values that differ from the base file. Mappings merge recursively, and list entries with an `id` merge by ID, so an override can customize an existing connection or add a new one. Other lists replace their base value. An explicit `--config` or `--mezhs-config` selects the exact file requested without deleting or applying adjacent personal files.

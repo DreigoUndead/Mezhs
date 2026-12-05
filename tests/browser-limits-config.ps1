@@ -98,14 +98,15 @@ RejectConversion("""
         limits:
           maxParallel: unlimited
     """, "Nonnumeric limits did not fail through Convert.ChangeType.");
-Reject("""
+Assert(MezhsOptions.Connections[0].Limits.MaxParallel == 3 && defaults[0].Limits.MaxParallel == 1,
+    "Failed initialization replaced published configuration or changed a captured connection.");
+var ignored = Read("""
     
         limits:
           minIntervalBetweenStartsMs: 100
-    """, "Legacy minIntervalBetweenStartsMs must not be silently accepted.");
-
-Assert(MezhsOptions.Connections[0].Limits.MaxParallel == 3 && defaults[0].Limits.MaxParallel == 1,
-    "Failed initialization replaced published configuration or changed a captured connection.");
+          unknown: ignored
+    """);
+Assert(ignored[0].Limits.MinInterval == 0, "Unused limit keys must be ignored.");
 var nulls = Read("""
     
         limits:
