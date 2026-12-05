@@ -21,7 +21,12 @@ into `PromptAsync`. `ChatContext.GetHistoryAsync` queries Core-owned chat
 history on demand, including messages from other connections; integrations
 must not open Core storage directly. The `PromptResult` gives Core the
 assistant ID, complete reply text, returned model, optional provider
-conversation/parent identifiers, deep link, and output files. Core retains
+conversation/parent identifiers, deep link, output files, and optional JSON `Data`.
+The producer must return independent, bounded data for the selected reply only,
+including only relevant current-turn tool evidence. Do not include unrelated or
+sensitive provider metadata. Core does not interpret this data. Existing providers
+can omit it; native citation evidence extraction is a separate producer task.
+Core retains
 remote continuation state per local chat and connection, including legacy
 remote parent IDs; it does not replace persisted local chat IDs.
 
