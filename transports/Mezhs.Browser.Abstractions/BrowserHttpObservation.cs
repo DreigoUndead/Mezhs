@@ -8,4 +8,4 @@ public sealed record BrowserHttpObservation(
     bool? FromCache = null, string? Validation = null, string? ResponseShape = null);
 
 public sealed record BrowserHttpHistorySink(
-    Action Begin, Action<BrowserHttpObservation> Observe, Action<long?> End);
+    Func<Task> Begin, Action<BrowserHttpObservation> Observe, Func<long?, Task> End);

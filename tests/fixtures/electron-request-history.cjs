@@ -59,6 +59,36 @@ async function run() {
     worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
   })`);
 
+  const secondWindow = new BrowserWindow({ show: false, webPreferences: { session: account, sandbox: true } });
+  await secondWindow.loadURL(origin + "/");
+  const releaseFirst = observed.bindWindow(account, window.webContents.id, "renderer-turn-a");
+  const releaseSecond = observed.bindWindow(account, secondWindow.webContents.id, "renderer-turn-b");
+  await Promise.all([window, secondWindow].map(target => target.webContents.executeJavaScript(
+    "fetch('/backend-api/f/conversation', {method:'POST'}).then(r => r.text())")));
+  const releaseAmbiguous = observed.bindWindow(account, window.webContents.id, "other-window-operation");
+  await window.webContents.executeJavaScript("fetch('/backend-api/f/conversation', {method:'POST'}).then(r => r.text())");
+  releaseAmbiguous();
+  releaseFirst();
+  releaseSecond();
+
+  window.webContents.setWindowOpenHandler(() => ({ action: "allow", overrideBrowserWindowOptions: { show: false } }));
+  const popupCreated = new Promise(resolve => window.webContents.once("did-create-window", resolve));
+  await window.webContents.executeJavaScript("window.open('/popup'); void 0;");
+  const popup = await popupCreated;
+  if (popup.webContents.isLoading()) await new Promise(resolve => popup.webContents.once("did-stop-loading", resolve));
+
+  const cross = http.createServer((request, response) => {
+    served.push({ route: "/cors", method: request.method });
+    response.setHeader("Access-Control-Allow-Origin", origin);
+    response.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+    response.setHeader("Access-Control-Allow-Headers", "content-type");
+    response.end("ok");
+  });
+  await new Promise(resolve => cross.listen(0, "127.0.0.1", resolve));
+  const crossUrl = "http://127.0.0.1:" + cross.address().port + "/cors";
+  await window.webContents.executeJavaScript("fetch(" + JSON.stringify(crossUrl) +
+    ", {method:'POST', headers:{'content-type':'application/json'}, body:'{}'}).then(r => r.text())");
+
   const fetchText = response => response.then(value => value.text());
   await fetchText(account.fetch(origin + "/without-opt-in", { method: "OPTIONS" }));
   await fetchText(guest.fetch(origin + "/guest"));
@@ -93,6 +123,11 @@ async function run() {
   assert.ok(requests.some(row => row.outcome === "network_failure" && row.method === "PATCH"));
   assert.ok(requests.some(row => row.outcome === "redirected" && row.status === 302));
   assert.ok(requests.some(row => row.method === "PUT" && row.messageId === "message-upload"));
+  assert.ok(served.some(row => row.route === "/popup"));
+  assert.ok(served.some(row => row.route === "/cors" && row.method === "OPTIONS"));
+  const rendererTurns = requests.filter(row => row.route === "/backend-api/f/conversation");
+  assert.deepEqual(rendererTurns.map(row => row.messageId ?? "connection").sort(),
+    ["connection", "renderer-turn-a", "renderer-turn-b"]);
   const prepares = requests.filter(row => row.route === "/backend-api/f/conversation/prepare");
   assert.deepEqual(prepares.map(row => row.messageId).sort(), ["message-a", "message-b"]);
   assert.ok(prepares.every(row => row.status === 200 && row.mediaType === "application/json" &&
@@ -100,7 +135,10 @@ async function run() {
   assert.doesNotMatch(JSON.stringify(frames), /synthetic-(?:query|body|upload)-private/);
   assert.deepEqual(frames.at(-1), { event: "http-history-closed", sequence: frames.length - 1 });
   window.destroy();
+  secondWindow.destroy();
+  if (!popup.isDestroyed()) popup.destroy();
   server.close();
+  cross.close();
   process.stdout.write("PASS: Electron request history\n", () => app.exit(0));
 }
 

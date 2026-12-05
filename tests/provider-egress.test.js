@@ -4,6 +4,9 @@ const path = require("node:path");
 const test = require("node:test");
 
 const integrations = path.resolve(__dirname, "../integrations");
+const root = path.dirname(integrations);
+const approvedProbe = path.resolve(__dirname, "Mezhs.Integrations.AdmissionProbe/Mezhs.Integrations.AdmissionProbe.csproj");
+const preload = "electron/browser-preload.js";
 const rendererFetch = new Map([
   ["Mezhs.Integrations.Grok/browser/grok.ts", "fetch(MODES_ENDPOINT,"],
   ["Mezhs.Integrations.ChatGpt/browser/modules/account-transport.js",
@@ -29,17 +32,31 @@ function egressFinding(file, content) {
     return null;
   }
   if (file.endsWith(".cs")) {
-    if (/\b(?:HttpClient|HttpClientHandler|SocketsHttpHandler|HttpWebRequest|WebClient|IHttpClientFactory|TcpClient|UdpClient|Socket|ForHttpClient)\b/.test(content))
+    if (/\b(?:HttpClient|HttpClientHandler|SocketsHttpHandler|HttpWebRequest|WebClient|IHttpClientFactory|TcpClient|UdpClient|Socket|ForHttpClient)\b|\bProcess\s*\.\s*Start\s*\(/.test(content))
       return "Use the host's provider HTTP factory";
     return null;
   }
-  if (/["'](?:node:)?(?:http|https|http2|net|tls|undici|axios|node-fetch)["']/.test(content))
-    return "Raw Node egress bypasses Electron's observed sessions";
+  const allowedNative = file === preload ? ["electron", "node:path"] : ["node:crypto"];
+  const imports = /\b(?:(?:require|import)\s*\(\s*|(?:from|import)\s+)(["'])([^"']+)\1/g;
+  for (const match of content.matchAll(imports)) {
+    const dependency = match[2];
+    if (allowedNative.includes(dependency)) continue;
+    if (!dependency.startsWith("./") || dependency.includes("..") || /\.(?:node|json)$/.test(dependency))
+      return "Review provider imports before allowing a dependency outside the observed transport";
+    const base = file === preload ? root : integrations;
+    const target = path.resolve(base, path.dirname(file), dependency);
+    if (![target, target + ".js", target + ".ts"].some(candidate => fs.statSync(candidate, { throwIfNoEntry: false })?.isFile()))
+      return "Provider imports must resolve to reviewed source";
+  }
   if (/\.webRequest\s*\.|\b(?:fromPartition|fromPath)\s*\(/.test(content))
     return "Only the host can create sessions or own its network listeners";
   const allowed = rendererFetch.get(file);
-  const source = allowed ? content.replace(allowed, "rendererFetch(") : content;
-  if (/(?:^|[^\w.$])(?:globalThis\.|global\.)?fetch\s*\(/m.test(source.replace(/\basync fetch\s*\(/g, "async providerFetch(")))
+  let source = allowed ? content.replace(allowed, "rendererFetch(") : content;
+  if (file === preload) source = source.replace("require(path.resolve(modulePath))", "loadVerifiedModule()");
+  if (file.endsWith("/modules/account-transport.js")) source = source.replace("import(runtimeUrl)", "loadRuntimeAsset()");
+  if (/\b(?:import|require)\s*\(\s*(?!\s*["'])/.test(source)) return "Unverified dynamic provider dependency";
+  if (/\b(?:globalThis|global)\s*(?:\.\s*fetch\b|\[\s*["']fetch["']\s*\])/.test(source) ||
+      /(?:^|[^\w.$])fetch\s*\(/m.test(source.replace(/\basync fetch\s*\(/g, "async providerFetch(")))
     return "Use an Electron session or a verified renderer call";
   return null;
 }
@@ -53,12 +70,29 @@ test("managed provider entry points use observed outbound transports", () => {
   assert.equal(egressFinding(probe, fs.readFileSync(probe, "utf8")), null, probe);
   const project = path.join(__dirname, "Mezhs.Integrations.AdmissionProbe/Mezhs.Integrations.AdmissionProbe.csproj");
   assert.equal(egressFinding(project, fs.readFileSync(project, "utf8")), null, project);
+  for (const file of [preload, "electron/browser-identity.js"])
+    assert.equal(egressFinding(file === preload ? preload : "electron/browser-identity.js",
+      fs.readFileSync(path.join(root, file), "utf8")), null, file);
 });
+
+if (process.env.MEZHS_VERIFY_PROVIDER_INPUTS) {
+  test("packaged provider binaries originate in checked provider projects", () => {
+    const allowed = new Set([...files(integrations)].filter(file => file.endsWith(".csproj")).map(file => fs.realpathSync(file)));
+    allowed.add(fs.realpathSync(approvedProbe));
+    const list = fs.readFileSync(process.env.MEZHS_VERIFY_PROVIDER_INPUTS, "utf8").replace(/^\uFEFF/, "").trim();
+    assert.ok(list, "No provider component sources were verified");
+    for (const project of list.split(/\r?\n/))
+      assert.ok(allowed.has(fs.realpathSync(project)), "Provider assembly must come from a reviewed project: " + project);
+  });
+}
 
 test("egress guard identifies unobserved clients and replacement listeners", () => {
   for (const [file, sample] of [
     ["provider.js", 'require("node:https");'],
     ["provider.js", 'globalThis.fetch("https://example.test")'],
+    ["provider.js", 'globalThis["fetch"]("https://example.test")'],
+    ["provider.js", 'require("node:child_process")'],
+    ["provider.js", "require(connection.setting('networkModule'))"],
     ["provider.ts", 'import { request } from "undici";'],
     ["provider.js", "attachedSession.webRequest.onBeforeRequest(handler)"],
     ["provider.js", "electron.session.fromPartition(partition)"],

@@ -21,14 +21,14 @@ internal sealed class ProviderHttpHistoryHandler(BrowserHttpHistorySink history,
             if (!_began)
             {
                 _began = true;
-                Report(history.Begin);
+                _ = history.Begin();
             }
         }
         var dispatch = new Dispatch(Guid.NewGuid().ToString("N"), Stopwatch.GetTimestamp());
         request.Options.Set(DispatchKey, dispatch);
         Observe(dispatch, (sequence, id) => new(sequence, "direct", id, 0,
             StartedAt: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), MessageId: messageId,
-            Method: request.Method.Method, Route: "provider request", Category: "request"));
+            Method: request.Method.Method, Route: SafeRoute(request.RequestUri), Category: "request"));
         try
         {
             var response = await base.SendAsync(request, cancellationToken);
@@ -59,12 +59,15 @@ internal sealed class ProviderHttpHistoryHandler(BrowserHttpHistorySink history,
     {
         base.Dispose(disposing);
         if (!disposing) return;
+        Task? completion = null;
         lock (_gate)
         {
             if (_closed) return;
             _closed = true;
-            if (_began) Report(() => history.End(_sequence));
+            if (_began) completion = history.End(_sequence);
         }
+        // Keep the worker's final commit independent of an indefinitely locked database.
+        if (completion is not null) _ = completion.Wait(TimeSpan.FromSeconds(2));
     }
 
     private void Observe(Dispatch dispatch, Func<long, string, BrowserHttpObservation> create)
@@ -84,4 +87,13 @@ internal sealed class ProviderHttpHistoryHandler(BrowserHttpHistorySink history,
         try { action(); }
         catch (Exception ex) { Console.Error.WriteLine($"Provider request history write failed ({ex.GetType().Name})."); }
     }
+
+    private static string SafeRoute(Uri? uri) => uri?.AbsolutePath switch
+    {
+        "/v1/responses" => "/v1/responses",
+        "/v1/chat/completions" => "/v1/chat/completions",
+        "/v1/models" => "/v1/models",
+        "/v1/files" => "/v1/files",
+        _ => "provider request"
+    };
 }

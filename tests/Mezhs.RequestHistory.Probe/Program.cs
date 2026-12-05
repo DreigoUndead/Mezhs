@@ -21,8 +21,8 @@ try
     provider.MapGet("/", () => Results.Text("<!doctype html><title>History probe</title>", "text/html"));
     provider.MapGet("/backend-api/models", () => Results.Json(new { ok = true }));
     provider.MapPost("/backend-api/f/conversation/prepare", () => Results.Json(new { conduit_token = 7 }));
-    provider.MapGet("/redirect", () => Results.Redirect("/ok?secret=synthetic-query-secret"));
-    provider.MapGet("/ok", () => Results.Text("synthetic-response-secret", "text/plain"));
+    provider.MapGet("/redirect", () => Results.Redirect("/v1/models?secret=synthetic-query-secret"));
+    provider.MapGet("/v1/models", () => Results.Text("synthetic-response-secret", "application/synthetic-media-secret"));
     provider.MapGet("/broken", async (HttpContext http) =>
     {
         http.Response.ContentLength = 100;
@@ -62,7 +62,7 @@ try
         try { await client.GetAsync<object>("/redirect"); throw new Exception("Unexpected automatic redirect."); }
         catch (IntegrationHttpException error) when (error.StatusCode == HttpStatusCode.Redirect) { }
         await client.CallAsync(new HttpEndpoint<object, string>(HttpMethod.Get,
-            "/ok?secret=synthetic-query-secret", HttpResultFormat.Text), null);
+            "/v1/models?secret=synthetic-query-secret", HttpResultFormat.Text), null);
         try { await client.GetAsync<object>("/broken"); throw new Exception("Broken response unexpectedly completed."); }
         catch (HttpRequestException) { }
         catch (IOException) { }
@@ -74,7 +74,8 @@ try
     Require(first?.Requests.Count == 2 && first.NextBefore is not null, "History must return a bounded page.");
     Require(first!.Requests.All(row => row.MessageId == message.MessageId), "Turn rows must reuse the persisted message ID.");
     Require(first.Requests[0] is { Status: 200, Outcome: "body_failure" }, "HTTP status must survive body failure.");
-    Require(first.Requests[1] is { Status: 200, Outcome: "completed", MediaType: "text/plain" }, "Successful body outcome is missing.");
+    Require(first.Requests[1] is { Status: 200, Outcome: "completed", MediaType: "other", Route: "/v1/models" },
+        "Direct history must keep the approved route and discard an arbitrary response subtype.");
     var older = await api.GetFromJsonAsync<IntegrationRequestPage>(route + $"&before={first.NextBefore}");
     Require(older?.Requests is [{ Status: 302 }], "The explicit redirect must have its own row.");
     var persisted = await api.GetStringAsync(route);
@@ -93,12 +94,23 @@ try
     InvokeStore(store, "EndRequestHistory", epoch, 3L);
     InvokeStore(store, "BeginRequestHistory", "empty-interruption", "probe", null);
     InvokeStore(store, "EndRequestHistory", "empty-interruption", null);
+    InvokeStore(store, "BeginRequestHistory", "live-peer", "probe", null);
+    InvokeStore(store, "BeginRequestHistory", "stale-owner", "probe", null);
+    using (var sqlite = new SqliteConnection($"Data Source={Path.Combine(root.FullName, "chats.sqlite")}"))
+    {
+        sqlite.Open();
+        using var command = sqlite.CreateCommand();
+        command.CommandText = "UPDATE IntegrationHttpCaptureEpochs SET OwnerStartedAt = 1 WHERE Id = 'stale-owner'";
+        Require(command.ExecuteNonQuery() == 1, "Could not set the fixture's stale process identity.");
+    }
     var reopenedStore = new ChatStore(options);
     reopenedStore.Initialize();
     var after = await api.GetFromJsonAsync<IntegrationRequestPage>("/v1/integration-requests?connectionId=probe");
-    Require(after?.Requests.Count == 0 && after.Gaps.Count == 1, "Deleted requests or the empty interruption were not reconciled.");
-    Require(reopenedStore.GetIntegrationRequests(null, "probe", null, 50, false).Gaps.Count == 1,
-        "Capture gap was not persisted across store initialization.");
+    Require(after?.Requests.Count == 0 && after.Gaps.Count == 2,
+        "A deleted request, empty interruption, or stale owner was not reconciled.");
+    InvokeStore(store, "EndRequestHistory", "live-peer", 0L);
+    Require(reopenedStore.GetIntegrationRequests(null, "probe", null, 50, false).Gaps.Count == 2,
+        "A capture gap was not persisted or a live peer was incorrectly closed during store initialization.");
 
     var package = Path.Combine(options.Transport.ElectronDirectory, "node_modules", "electron");
     if (File.Exists(Path.Combine(package, "path.txt")))

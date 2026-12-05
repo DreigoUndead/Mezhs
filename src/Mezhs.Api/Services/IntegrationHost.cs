@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using Mezhs.Browser;
 using Mezhs.Browser.Electron;
 using Mezhs.Configuration;
@@ -32,23 +33,72 @@ public sealed class IntegrationHost(
     private BrowserHttpHistorySink CaptureFor(string connectionId)
     {
         var epoch = Guid.NewGuid().ToString("N");
-        long? openedAt = null;
-        var saved = false;
-        void EnsureEpoch()
+        var channel = Channel.CreateBounded<BrowserHttpObservation>(new BoundedChannelOptions(2048)
         {
-            if (saved) return;
-            openedAt ??= DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            store.BeginRequestHistory(epoch, connectionId, openedAt);
-            saved = true;
+            SingleReader = true,
+            FullMode = BoundedChannelFullMode.Wait
+        });
+        var gate = new object();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task? writer = null;
+        long? finalSequence = null;
+        var ending = false;
+
+        Task Begin()
+        {
+            lock (gate) writer ??= Task.Run(PersistAsync);
+            return started.Task;
         }
-        return new(EnsureEpoch, observation =>
+
+        async Task PersistAsync()
         {
-            EnsureEpoch();
-            store.ObserveRequestHistory(epoch, connectionId, observation);
+            var openedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var saved = false;
+            void EnsureEpoch()
+            {
+                if (saved) return;
+                store.BeginRequestHistory(epoch, connectionId, openedAt);
+                saved = true;
+            }
+            ReportHistory(EnsureEpoch);
+            started.TrySetResult();
+            await foreach (var observation in channel.Reader.ReadAllAsync())
+                ReportHistory(() =>
+                {
+                    EnsureEpoch();
+                    store.ObserveRequestHistory(epoch, connectionId, observation);
+                });
+            ReportHistory(() =>
+            {
+                EnsureEpoch();
+                store.EndRequestHistory(epoch, finalSequence);
+            });
+        }
+
+        return new(Begin, observation =>
+        {
+            _ = Begin();
+            // Sequence numbers make saturation visible without delaying provider traffic.
+            channel.Writer.TryWrite(observation);
         }, sequence =>
         {
-            EnsureEpoch();
-            store.EndRequestHistory(epoch, sequence);
+            lock (gate)
+            {
+                writer ??= Task.Run(PersistAsync);
+                if (!ending)
+                {
+                    ending = true;
+                    finalSequence = sequence;
+                    channel.Writer.TryComplete();
+                }
+                return writer;
+            }
         });
+    }
+
+    private static void ReportHistory(Action action)
+    {
+        try { action(); }
+        catch (Exception ex) { Console.Error.WriteLine($"Provider request history write failed ({ex.GetType().Name})."); }
     }
 }

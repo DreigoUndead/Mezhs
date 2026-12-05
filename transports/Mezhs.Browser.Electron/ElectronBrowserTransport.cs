@@ -66,15 +66,19 @@ public sealed class ElectronBrowserTransport(string electronDirectory, BrowserHt
         startInfo.Environment["MEZHS_GUEST"] = options.Guest ? "1" : "0";
         startInfo.Environment["MEZHS_PARENT_PROCESS_ID"] = Environment.ProcessId.ToString();
 
-        ReportHistory(() => history?.Begin());
         try
         {
+            if (history is not null)
+            {
+                try { await history.Begin().WaitAsync(TimeSpan.FromMilliseconds(50), cancellationToken); }
+                catch (TimeoutException) { /* The history writer continues independently. */ }
+            }
             _process = Process.Start(startInfo)
                 ?? throw new InvalidOperationException("Could not start Electron.");
         }
         catch
         {
-            ReportHistory(() => history?.End(null));
+            if (history is not null) _ = history.End(null);
             throw;
         }
         _stdoutTask = ReadStdoutAsync(_process);
@@ -449,7 +453,11 @@ public sealed class ElectronBrowserTransport(string electronDirectory, BrowserHt
         }
         finally
         {
-            ReportHistory(() => history?.End(historyClose));
+            if (history is not null)
+            {
+                try { await history.End(historyClose).WaitAsync(TimeSpan.FromSeconds(2)); }
+                catch (TimeoutException) { /* The history writer continues independently. */ }
+            }
         }
     }
 

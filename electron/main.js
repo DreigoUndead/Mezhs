@@ -368,8 +368,15 @@ function invokeProvider(context, { operation, arguments: args, historyMessageId 
     window,
     session: browserSession,
     page: {
-      invoke: (pageOperation, pageArgs, timeoutMs = 0) =>
-        invokePageOperation(window, pageOperation, pageArgs, timeoutMs)
+      async invoke(pageOperation, pageArgs, timeoutMs = 0) {
+        // The account renderer send runs inside the existing dedicated chat window.
+        // Bind only the actual send, after provider navigation and model selection.
+        const release = pageOperation === "sendPrompt" && historyMessageId && !context.ephemeral
+          ? networkHistory.bindWindow(browserSession, window.webContents.id, historyMessageId)
+          : null;
+        try { return await invokePageOperation(window, pageOperation, pageArgs, timeoutMs); }
+        finally { release?.(); }
+      }
     },
     args: args ?? {},
     sleep,

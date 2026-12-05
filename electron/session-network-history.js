@@ -65,9 +65,11 @@ function createNetworkHistory(output) {
         if (!previous) pending++;
         const category = assets.has(details.resourceType) ? "asset" :
           ["mainFrame", "subFrame"].includes(details.resourceType) ? "navigation" : "request";
+        const bindings = windows.get(details.webContentsId);
         const row = { id: details.id, hop: previous ? previous.hop + 1 : 0,
           startedAt: Date.now(), started: performance.now(), messageId: previous?.messageId ??
-            (category === "request" ? windows.get(details.webContentsId) : null),
+            (details.resourceType === "xhr" && details.method === "POST" && bindings?.size === 1
+              ? bindings.values().next().value.messageId : null),
           marker: previous?.marker };
         if (row.marker) row.marker.row = row;
         requests.set(details.id, row);
@@ -128,8 +130,14 @@ function createNetworkHistory(output) {
 
   function bindWindow(session, windowId, messageId) {
     const { windows } = sessions.get(session);
-    windows.set(windowId, messageId);
-    return () => windows.delete(windowId);
+    let active = windows.get(windowId);
+    if (!active) windows.set(windowId, active = new Set());
+    const binding = { messageId };
+    active.add(binding);
+    return () => {
+      active.delete(binding);
+      if (active.size === 0) windows.delete(windowId);
+    };
   }
 
   function fetchFor(session, messageId) {

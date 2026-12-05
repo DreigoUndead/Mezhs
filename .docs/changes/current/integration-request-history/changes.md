@@ -42,3 +42,13 @@ Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
 - Verified: Agent API Release build, the Agent admission fixture, typed C# ChatGPT protocol checks, and ChatGPT account login and browser session fixtures passed. Agent Web built, and the Chromium fixture passed on-demand history loading, pagination, asset filtering, and connection scope.
 - Finding: Chromium can retry a broken socket under one webRequest request ID. History records the request and outcome Chromium exposes. It cannot count those lower-level attempts as independent HTTP hops.
 - Pending: Authenticated verification against live ChatGPT in a separately authorized profile. The isolated loopback browser did not use an owner's provider session.
+
+### 2026-12-06 — Step 7 — Code Review corrections
+
+Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
+
+- Corrected: Run egress checks before the Core build fingerprints provider artifacts. Check the provider projects, private module imports, and the Electron preload path. Update the typed HTTP contract fixture for the observed adapter.
+- Corrected: Attribute renderer POSTs during a single known account or guest send. Leave ambiguous requests at connection scope. Verify parallel renderer turns, popup requests, and CORS preflight in installed Electron.
+- Corrected: Remove synchronous history writes from provider dispatch and Electron stdout consumption. Use a bounded writer, a short startup allowance for opening an epoch, and a final sequence to report any lost updates.
+- Corrected: Keep approved direct route names and media types, and discard arbitrary media subtypes. Verify restart reconciliation distinguishes a stale process identity from a live peer.
+- Rechecked: 148 Node tests, the real Electron-to-Core probe, the V2 typed contracts, Agent API Release build, and the Agent admission fixture passed after these corrections.

@@ -26,6 +26,12 @@
       <_ProviderArtifact Include="@(ReferenceCopyLocalPaths)"
         Condition="$([System.String]::Copy('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Mezhs.Integrations.')) And '%(ReferenceCopyLocalPaths.Extension)' == '.dll'" />
     </ItemGroup>
+    <Error Condition="'%(_ProviderArtifact.MSBuildSourceProjectFile)' == ''"
+      Text="Provider '%(_ProviderArtifact.Filename)' must come from a verified source project." />
+    <WriteLinesToFile File="$(IntermediateOutputPath)provider-source-projects.txt"
+      Lines="@(_ProviderArtifact->'%(MSBuildSourceProjectFile)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <Exec Command="node --test tests/provider-egress.test.js" WorkingDirectory="$(MSBuildProjectDirectory)/../.."
+      EnvironmentVariables="MEZHS_VERIFY_PROVIDER_INPUTS=$(MSBuildProjectDirectory)/$(IntermediateOutputPath)provider-source-projects.txt" />
     <GetFileHash Files="@(_ProviderArtifact)" Algorithm="SHA256">
       <Output TaskParameter="Items" ItemName="_VerifiedProviderArtifact" />
     </GetFileHash>

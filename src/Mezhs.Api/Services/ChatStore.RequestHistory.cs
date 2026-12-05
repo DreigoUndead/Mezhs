@@ -129,7 +129,7 @@ public sealed partial class ChatStore
                     WHERE EpochId = $epoch AND SessionId = $session AND RequestId = $request AND Hop = $hop;
                     """, [.. key, ("$message", NullableValue(observation.MessageId)),
                     ("$status", NullableValue(observation.Status is >= 100 and <= 599 ? observation.Status : null)),
-                    ("$media", NullableValue(HistoryLabel(observation.MediaType, 48))),
+                    ("$media", NullableValue(HistoryMediaType(observation.MediaType))),
                     ("$outcome", NullableValue(HistoryLabel(observation.Outcome, 36))),
                     ("$duration", NullableValue(observation.DurationMs)), ("$cache", NullableValue(observation.FromCache)),
                     ("$validation", NullableValue(HistoryLabel(observation.Validation, 48))),
@@ -230,6 +230,15 @@ public sealed partial class ChatStore
     private static string? HistoryLabel(string? value, int limit) =>
         value is { Length: > 0 } && value.Length <= limit &&
         value.All(character => char.IsAsciiLetterOrDigit(character) || " /_.+{}-".Contains(character)) ? value : null;
+
+    private static string? HistoryMediaType(string? value) => value?.ToLowerInvariant() switch
+    {
+        null or "" => null,
+        "application/json" or "application/problem+json" or "application/octet-stream" or "application/x-ndjson" or
+            "text/event-stream" or "text/html" or "text/plain" or "text/css" or "text/javascript" or "application/javascript"
+            => value.ToLowerInvariant(),
+        _ => "other"
+    };
 
     private static long CurrentProcessStart()
     {
