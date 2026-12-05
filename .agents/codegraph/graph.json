@@ -2008,6 +2008,14 @@
     {
       "from": 118,
       "to": {
+        "type": "external",
+        "name": "System.Runtime.CompilerServices"
+      },
+      "raw": "System.Runtime.CompilerServices"
+    },
+    {
+      "from": 118,
+      "to": {
         "type": "file",
         "path": 124
       },
@@ -2412,6 +2420,14 @@
         "name": "Mezhs.Configuration.Configuration"
       },
       "raw": "Mezhs.Configuration.Configuration"
+    },
+    {
+      "from": 127,
+      "to": {
+        "type": "external",
+        "name": "System.Runtime.CompilerServices"
+      },
+      "raw": "System.Runtime.CompilerServices"
     },
     {
       "from": 127,
