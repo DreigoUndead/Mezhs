@@ -307,7 +307,7 @@ try
     }
     File.WriteAllText(overrideAgent, "messages: {unknownTemplate: text}\nunknownRoot: ignored");
     var ignoredOptions = ReadAgent(agentSource, ["test", "test-alt"]);
-    Assert(ignoredOptions["low"].Settings.Messages.Initial == "Local initial {task}" &&
+    Assert(ignoredOptions["low"].Settings.Messages.Initial == options["low"].Settings.Messages.Initial &&
            !ignoredOptions["low"].Snapshot.Contains("unknownTemplate", StringComparison.Ordinal),
         "Unused keys must not change effective messages or snapshots.");
     File.WriteAllText(overrideAgent, """
