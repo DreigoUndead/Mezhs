@@ -7131,9 +7131,25 @@
       "from": 312,
       "to": {
         "type": "external",
+        "name": "Mezhs.Agent.Commands"
+      },
+      "raw": "Mezhs.Agent.Commands"
+    },
+    {
+      "from": 312,
+      "to": {
+        "type": "external",
         "name": "Mezhs.Agent.Configuration"
       },
       "raw": "Mezhs.Agent.Configuration"
+    },
+    {
+      "from": 312,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Agent.Models"
+      },
+      "raw": "Mezhs.Agent.Models"
     },
     {
       "from": 312,
@@ -7158,6 +7174,14 @@
         "name": "Mezhs.Configuration"
       },
       "raw": "Mezhs.Configuration"
+    },
+    {
+      "from": 312,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Integrations"
+      },
+      "raw": "Mezhs.Integrations"
     },
     {
       "from": 312,
@@ -7195,9 +7219,25 @@
       "from": 312,
       "to": {
         "type": "external",
+        "name": "System.Reflection"
+      },
+      "raw": "System.Reflection"
+    },
+    {
+      "from": 312,
+      "to": {
+        "type": "external",
         "name": "System.Text.Json"
       },
       "raw": "System.Text.Json"
+    },
+    {
+      "from": 312,
+      "to": {
+        "type": "external",
+        "name": "System.Text.Json.Nodes"
+      },
+      "raw": "System.Text.Json.Nodes"
     },
     {
       "from": 312,
