@@ -90,7 +90,7 @@ test("ChatGPT account JavaScript contains only native hook and browser session p
   assert.match(httpBase, /CallStreamAsync/);
   assert.match(httpBase, /http\.PollAsync\(/);
   assert.match(httpBase, /request\.MessageId, Report, cancellationToken/);
-  assert.match(protocol, /ChatGptConversationState\.Observe/);
+  assert.match(protocol, /ChatGptConversationState\.Inspect/);
   assert.match(protocol, /ChatGptAccountFiles\.UploadAsync/);
 });
 

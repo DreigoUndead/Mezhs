@@ -45,7 +45,7 @@ if (-not $messageService.Contains('running.Add(ProcessAsync(queued.Message, queu
 # The outer Agent token remains the cancellation owner. A separate provider
 # token is deliberately cancelled only after a bounded scoped Stop attempt.
 if (-not $messageService.Contains('PromptWithStopOnCancellationAsync(') -or
-    -not $messageService.Contains('integration.PromptAsync(chat, request, providerCancellation.Token)') -or
+    -not $messageService.Contains('integration.PromptWithRecoveryAsync(chat, request, providerCancellation.Token)') -or
     -not $messageService.Contains('await integration.StopAsync(chat.Id, request.MessageId, timeout.Token)') -or
     -not $messageService.Contains('providerCancellation.Cancel();') -or
     $messageService.IndexOf('await integration.StopAsync(chat.Id, request.MessageId, timeout.Token)') -gt

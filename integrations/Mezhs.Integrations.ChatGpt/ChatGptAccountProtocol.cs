@@ -31,7 +31,7 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
     private readonly ChatContext chat;
     private readonly PromptRequest request;
     private readonly bool isNew;
-    private readonly string? projectId, workspace;
+    private readonly string? projectId, workspace, accountMarker;
     private readonly ChatGptModelSelection selection;
     private readonly string sessionId = Guid.NewGuid().ToString();
     private readonly ChatGptExecution execution;
@@ -40,24 +40,28 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
     private ChatGptConversationResult? final;
 
     internal ChatGptAccountProtocol(ChatContext chat, PromptRequest request, bool isNew,
-        string? projectId, string? workspace)
+        string? projectId, string? workspace, string? accountMarker)
     {
         this.chat = chat;
         this.request = request;
         this.isNew = isNew;
         this.projectId = projectId;
         this.workspace = workspace;
+        this.accountMarker = accountMarker;
         selection = ChatGptModelSelection.Parse(request.Model);
         execution = new() {
             RequestedModel = selection.Model == "auto" ? null : selection.Model,
             RequestedThinkingEffort = selection.ThinkingEffort
         };
-        stream = new(execution, Report);
+        stream = new(execution, Report, request.MessageId, isNew ? null : chat.ProviderId);
         Report(new("preparing", "Checking ChatGPT account session."));
     }
 
     private void Report(BrowserOperationProgress progress) =>
         chat.ReportActivity?.Invoke(new(progress.State, progress.Detail, progress.Analysis));
+
+    public override string? PreferenceKey => selection.Model == "auto" ? null :
+        ChatGptModelSelection.Id(selection.Model, selection.ThinkingEffort);
 
     public override BrowserCall<JsonElement>? Preference
     {
@@ -67,30 +71,13 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
             Report(new("preparing", "Applying ChatGPT model selection."));
             return new(new(HttpMethod.Patch, "/backend-api/settings/user_last_used_model_config?model_slug=" +
                 Uri.EscapeDataString(selection.Model) + (selection.ThinkingEffort is null ? "" :
-                    "&thinking_effort=" + Uri.EscapeDataString(selection.ThinkingEffort)), Interpret: _ => default));
+                    "&thinking_effort=" + Uri.EscapeDataString(selection.ThinkingEffort)), Interpret: _ => default,
+                NativeArgs: accountMarker is null ? null : new { AccountMarker = accountMarker }));
         }
     }
 
-    public override HttpEndpoint<object, JsonElement>? CheckConversation
-    {
-        get
-        {
-            if (isNew) return null;
-            Report(new("preparing", "Checking existing ChatGPT conversation."));
-            return new(HttpMethod.Get, ConversationPath(chat.ProviderId!), HttpResultFormat.HeadersOnly,
-                Interpret: _ => default);
-        }
-    }
-
-    public override bool IsUnavailable(IntegrationHttpException error)
-    {
-        if (error.StatusCode == HttpStatusCode.NotFound && error.ProviderCode == "conversation_inaccessible")
-        {
-            Console.Error.WriteLine($"ChatGPT conversation '{chat.ProviderId}' was unavailable before submission; restoring the new remote conversation from local history.");
-            return true;
-        }
-        return false;
-    }
+    public override bool IsUnavailable(IntegrationHttpException error) =>
+        error.StatusCode == HttpStatusCode.NotFound && error.ProviderCode == "conversation_inaccessible";
 
     public override async Task UploadAsync(BrowserHttpExecutor http, CancellationToken token)
     {
@@ -100,7 +87,13 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
 
     public override BrowserCall<JsonElement>? Initialize => !isNew || projectId is null ? null : new(
         new(HttpMethod.Post, "/backend-api/conversation/init", Accept: "*/*", NativeHook: "chatgptWeb",
-            NativeArgs: new { ClientSessionId = sessionId }),
+            NativeArgs: new { ClientSessionId = sessionId }, Interpret: body =>
+            {
+                using var document = JsonDocument.Parse(body);
+                execution.InitializedDefaultModel = ChatGptJson.String(document.RootElement,
+                    "intended_default_model_slug", "default_model_slug");
+                return document.RootElement.Clone();
+            }),
         new JsonObject {
             ["gizmo_id"] = projectId, ["requested_default_model"] = null, ["conversation_id"] = null,
             ["timezone"] = Timezone(), ["timezone_offset_min"] = OffsetMinutes(), ["conversation_origin"] = null
@@ -123,16 +116,20 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
     private string? ConversationId => stream.ConversationId ?? (isNew ? null : chat.ProviderId);
     public override HttpEndpoint<object, JsonElement>? Conversation => string.IsNullOrEmpty(ConversationId)
         ? null : new(HttpMethod.Get, ConversationPath(ConversationId));
-    public override string TimeoutMessage => "ChatGPT showed no active generation for 20s after the native request completed.";
+    public override bool PollConversation => false;
 
-    public override (PromptResult? Result, bool Active, string? ProgressKey) ObserveConversation(JsonElement value)
+    public override PromptResult? CompleteStream() =>
+        projectId is null && stream.TryGetReply() is { } reply ? MapReply(reply) : null;
+
+    public override (PromptResult? Result, bool Active, string? ProgressKey) ObserveConversation(JsonElement value) =>
+        (ChatGptConversationState.Inspect(value, request.MessageId, execution) is { } reply ? MapReply(reply) : null, false, null);
+
+    private PromptResult MapReply(ChatGptConversationResult reply)
     {
-        var observation = ChatGptConversationState.Observe(value, request.MessageId, execution, Report);
-        if (observation.Result is not { } result) return (null, observation.Active, observation.ProgressKey);
-        final = result;
-        return (new PromptResult(result.Text, result.ParentMessageId, result.Model ?? request.Model ?? "default",
-            ConversationId, [], result.ParentMessageId, "https://chatgpt.com/c/" + Uri.EscapeDataString(ConversationId!)),
-            false, observation.ProgressKey);
+        final = reply;
+        Report(new("completed", execution.CompletionDetail(), reply.Analysis));
+        return new PromptResult(reply.Text, reply.ParentMessageId, reply.Model ?? request.Model ?? "default",
+            ConversationId, [], reply.ParentMessageId, "https://chatgpt.com/c/"+ Uri.EscapeDataString(ConversationId!));
     }
 
     public override async Task<PromptResult> DownloadAsync(BrowserHttpExecutor http, PromptResult result,

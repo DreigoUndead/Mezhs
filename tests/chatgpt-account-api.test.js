@@ -123,10 +123,6 @@ test("native preparation failure is classified before conversation submission", 
 
 test("native requirements failures preserve their messages and report safe progress", async () => {
   const scenarios = [
-    ["ChatGPT native requirements provider was not observed in this document (resourceEntries=3). [page=root,ready=complete,scripts=unauth_mweb,resources=unauth_mweb,jsMask=6]",
-      "ChatGPT native requirements failed (runtime_not_observed) [page=root,ready=complete,scripts=unauth_mweb,resources=unauth_mweb,jsMask=6]."],
-    ["ChatGPT native requirements provider export is unavailable (runtimeCandidates=17).",
-      "ChatGPT native requirements failed (provider_export_unavailable)."],
     ["ChatGPT requirements prepare failed with HTTP 403",
       "ChatGPT native requirements failed (requirements_prepare_http_failure)."],
     ["ChatGPT native chat requirements require login.",
@@ -158,6 +154,27 @@ test("native requirements failures preserve their messages and report safe progr
     assert.ok(progress.every(value => !JSON.stringify(value).includes(message)),
       'progress must not include private browser exception text');
   }
+  const progress = [];
+  const window = { webContents: { executeJavaScript: async () => ({
+    lookupFailure: {
+      runtimeCandidates: 2, importSuccesses: 1, importFailures: 1, moduleCaches: 0,
+      page: "root", resources: "cdn_assets", jsMask: 1,
+      rejectedExports: "private diagnostic marker", assetUrl: "https://private.example/module.js"
+    }
+  }) } };
+  await assert.rejects(executeBrowserHttp({
+    window, session: actor, args: turnArgs, reportEvent: () => {},
+    reportProgress: value => progress.push(value)
+  }, chatgpt.http), error => {
+    assert.equal(error.code, "request_not_submitted");
+    const lookup = error.message.split(" Lookup: ")[1];
+    assert.equal(progress.at(-1)?.detail,
+      "ChatGPT native requirements failed (provider_export_unavailable). Lookup: " + lookup);
+    assert.equal(JSON.parse(lookup).importFailures, 1);
+    assert.equal(JSON.parse(lookup).rejectedExports, null);
+    assert.doesNotMatch(lookup, /private|secret/);
+    return true;
+  });
   assert.equal(submitted, 0);
 });
 

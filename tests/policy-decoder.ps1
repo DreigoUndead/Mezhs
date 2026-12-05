@@ -133,12 +133,16 @@ Assert(developmentPolicy.Settings.Instructions.IndexOf("You are a MEŽS agent op
     "Development policy did not expand ordered instruction references.");
 var productionPrompts = new AgentPromptBuilder();
 Assert(productionPrompts.BuildContinue(developmentPolicy).Content.Contains("agent handoffs", StringComparison.Ordinal) &&
-       productionPrompts.BuildContinue(developmentPolicy).Content.Contains("<DONE>", StringComparison.Ordinal) &&
+       productionPrompts.BuildContinue(developmentPolicy).Content.Contains("further progress requires user input", StringComparison.Ordinal) &&
+       productionPrompts.BuildContinue(developmentPolicy).Content.Contains("completion of the current execution, not task success", StringComparison.Ordinal) &&
+       productionPrompts.BuildContinue(developmentPolicy).Content.Contains("<DONE> exactly once", StringComparison.Ordinal) &&
        !productionPrompts.BuildContinue(genericPolicy).Content.Contains("agent handoffs", StringComparison.Ordinal),
     "Development continuation override leaked or was not applied.");
 Assert(productionPrompts.BuildCommandResults(
        new[] { new Result("SH", "1", true, 0, "literal {continue}", null) },
        developmentPolicy).Content.Contains("agent handoffs", StringComparison.Ordinal) &&
+       productionPrompts.BuildCommandResults([], developmentPolicy).Content.Contains("further progress requires user input", StringComparison.Ordinal) &&
+       productionPrompts.BuildCommandResults([], developmentPolicy).Content.Contains("<DONE> exactly once", StringComparison.Ordinal) &&
        productionPrompts.BuildCommandResults(
        new[] { new Result("SH", "1", true, 0, "literal {continue}", null) },
        developmentPolicy).Content.Contains("literal {continue}", StringComparison.Ordinal),

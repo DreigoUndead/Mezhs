@@ -22,32 +22,24 @@ public abstract class BrowserAccountIntegrationBase(
         !string.IsNullOrWhiteSpace(chat.ProviderId);
 
     protected virtual bool RestoreHistoryForNewConversation(ChatContext chat) =>
-        chat.RestoreConversation || CanContinue(chat);
+        chat.RestoreConversation;
 
     protected sealed override Task<PromptResult> SendCoreAsync(
         ChatContext chat, PromptRequest request, CancellationToken cancellationToken) =>
-        AccountSession.UseAsync(async (transport, token) =>
+        AccountSession.UseAsync(async (transport, accountMarker, token) =>
         {
-            if (CanContinue(chat))
-            {
-                var continued = await SendAccountTurnAsync(transport, chat, request, false, token);
-                if (continued is not null) return continued;
-            }
-
-            var restored = RestoreHistoryForNewConversation(chat)
+            var newChat = !CanContinue(chat);
+            var restored = newChat && RestoreHistoryForNewConversation(chat)
                 ? request with { Text = await BuildRestorePromptAsync(chat, request.Text, token) }
                 : request;
-            return await SendAccountTurnAsync(transport, chat, restored, true, token)
-                ?? throw new InvalidOperationException("New account conversation did not return a result.");
+            return await SendAccountTurnAsync(transport, chat, restored, newChat, accountMarker, token);
         }, cancellationToken,
         stage => chat.ReportActivity?.Invoke(new IntegrationActivity("preparing", stage)),
         chatId: chat.Id);
 
-    // Null is reserved for an explicitly rejected continuation before submission.
-    // Exceptions (including uncertain delivery) never trigger recreation.
-    protected abstract Task<PromptResult?> SendAccountTurnAsync(
+    protected abstract Task<PromptResult> SendAccountTurnAsync(
         IChatBrowserTransport transport, ChatContext chat, PromptRequest request,
-        bool newChat, CancellationToken cancellationToken);
+        bool newChat, string? accountMarker, CancellationToken cancellationToken);
 
     public override Task LoginAsync(CancellationToken cancellationToken = default) =>
         AccountSession.LoginAsync(cancellationToken);

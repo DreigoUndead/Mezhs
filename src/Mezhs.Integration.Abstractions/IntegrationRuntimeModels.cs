@@ -43,6 +43,10 @@ public sealed class ChatContext
     public Action<IntegrationActivity>? ReportActivity { get; }
     public Action<IntegrationAdmissionWaitReason?>? ReportAdmissionWait { get; }
 
+    internal ChatContext ForConversationRestore() =>
+        new(Id, ConnectionId, providerId: null, _getHistory, restoreConversation: true,
+            reportActivity: ReportActivity, reportAdmissionWait: ReportAdmissionWait);
+
     public Task<IReadOnlyList<ChatMessage>> GetHistoryAsync(
         int? limit = null,
         int? offset = null,
@@ -87,6 +91,11 @@ public abstract class IntegrationBase(
     IntegrationConnection connection,
     IIntegrationHost host) : IAsyncDisposable
 {
+    private static readonly TimeSpan ModelCacheLifetime = TimeSpan.FromMinutes(5);
+    private readonly object _modelCatalogGate = new();
+    private (string Scope, Task Load, DateTimeOffset ExpiresAt)? _modelCatalog;
+    private (string Scope, string Model, DateTimeOffset ExpiresAt)? _modelPreference;
+
     public IntegrationConnection Connection { get; } = connection;
     protected IIntegrationHost IntegrationHost { get; } = host;
     public virtual bool AllowFiles => false;
@@ -100,9 +109,83 @@ public abstract class IntegrationBase(
         PromptRequest request,
         CancellationToken cancellationToken = default);
 
+    // Core uses this entry point so provider overrides can release resources before restoration.
+    public async Task<PromptResult> PromptWithRecoveryAsync(
+        ChatContext chat,
+        PromptRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await PromptAsync(chat, request, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var error = new IntegrationError(exception, nameof(PromptAsync), Attempt: 1,
+                SubmissionMayHaveOccurred: exception is not ConversationContinuationRejectedException);
+            var action = await HandleErrorAsync(error, cancellationToken);
+            if (action != ErrorAction.RestoreConversation || error.SubmissionMayHaveOccurred ||
+                string.IsNullOrWhiteSpace(chat.ProviderId))
+                throw;
+
+            cancellationToken.ThrowIfCancellationRequested();
+            chat.ReportActivity?.Invoke(new IntegrationActivity("warning",
+                "The provider conversation is unavailable. Continuing in a new conversation using local history."));
+            return await PromptAsync(chat.ForConversationRestore(), request, cancellationToken);
+        }
+    }
+
     public virtual Task<IReadOnlyList<IntegrationModel>> GetModelsAsync(
         CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<IntegrationModel>>([new("default", "Default")]);
+
+    protected Task<T> GetCachedModelCatalogAsync<T>(
+        string? scope, Func<CancellationToken, Task<T>> load,
+        CancellationToken cancellationToken, bool refresh = false)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (scope is null)
+            return load(cancellationToken);
+
+        lock (_modelCatalogGate)
+        {
+            if (_modelCatalog is { } cached && cached.Scope == scope &&
+                cached.Load is Task<T> pending &&
+                (!pending.IsCompleted || (!refresh && pending.IsCompletedSuccessfully &&
+                    cached.ExpiresAt > DateTimeOffset.UtcNow)))
+                return pending.WaitAsync(cancellationToken);
+
+            // A caller can stop waiting without cancelling the shared catalog request.
+            var task = load(CancellationToken.None);
+            _modelCatalog = (scope, task, DateTimeOffset.UtcNow + ModelCacheLifetime);
+            return task.WaitAsync(cancellationToken);
+        }
+    }
+
+    // Callers supply a scope only when their existing admission policy serializes sends.
+    protected async Task ApplyCachedModelPreferenceAsync(
+        string? scope, string? model, Func<CancellationToken, Task> apply,
+        CancellationToken cancellationToken)
+    {
+        if (scope is null)
+        {
+            if (model is not null)
+                await apply(cancellationToken);
+            return;
+        }
+
+        if (_modelPreference is { } cached && cached.Scope == scope && cached.Model == model &&
+            cached.ExpiresAt > DateTimeOffset.UtcNow)
+            return;
+
+        _modelPreference = null;
+        if (model is null)
+            return;
+
+        await apply(cancellationToken);
+        _modelPreference = (scope, model, DateTimeOffset.UtcNow + ModelCacheLifetime);
+    }
 
     protected virtual Task SetModelAsync(
         ChatContext chat,
@@ -133,7 +216,9 @@ public abstract class IntegrationBase(
     protected virtual Task<ErrorAction> HandleErrorAsync(
         IntegrationError error,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult(ErrorAction.Throw);
+        Task.FromResult(error.Exception is ConversationContinuationRejectedException
+            ? ErrorAction.RestoreConversation
+            : ErrorAction.Throw);
 
     // Stop is scoped to an already active local chat/request. Local cancellation is
     // definitive; an attempted provider stop is not remote confirmation.
@@ -150,6 +235,10 @@ public sealed record IntegrationError(
     int Attempt,
     bool SubmissionMayHaveOccurred);
 
+/// <summary>The provider explicitly rejected a send to an existing conversation before accepting it.</summary>
+public sealed class ConversationContinuationRejectedException(Exception innerException)
+    : Exception(innerException.Message, innerException);
+
 public enum IntegrationStopOutcome
 {
     NotActive,
@@ -161,7 +250,8 @@ public enum IntegrationStopOutcome
 public enum ErrorAction
 {
     Throw,
-    RetryIfSafe
+    RetryIfSafe,
+    RestoreConversation
 }
 
 // HTTP transport is composed rather than inherited from the browser base.

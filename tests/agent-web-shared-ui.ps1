@@ -136,7 +136,7 @@ if ($agentApp -match 'selectCategoryFilter\(category\.categoryId\)') {
 # Both web surfaces can operate against the Agent host, where group removal also
 # unassigns Agent conversations and chat deletion retains Executor audit history.
 if ($sharedApp -notmatch 'including Agent conversations if present' -or
-    $sharedApp -notmatch 'Historical Executor records and stored files may remain' -or
+    $sharedApp -notmatch 'Historical Executor records\s+and stored files may remain' -or
     $sharedApp -notmatch 'deletedChatIdsRef\.current\.has\(chat\.chatId\)' -or
     $sharedApp -notmatch 'deletedChatIdsRef\.current\.add\(id\)') {
     throw "Base chat deletion/group confirmations or stale-deletion list protection have regressed."
@@ -176,7 +176,8 @@ if ($groupWorkflow -notmatch 'groupDeleteRequest' -or
 # Covers the mitigations for an unbounded outage, an uncertain successful delete,
 # and modal keyboard focus. P1 is pending a server-contract owner decision.
 if ($sharedApp -notmatch 'modal\.showModal\(\)' -or
-    $sharedApp -notmatch 'previousFocus\.focus\(\)' -or
+    $sharedApp -notmatch 'groupDeleteButtonRef\.current\?\.focus\(\)' -or
+    $sharedApp -notmatch 'groupFilterRef\.current\?\.focus\(\)' -or
     $sharedApp -notmatch 'onCancel=\{\(event\) => \{' -or
     $baseCss -notmatch '\.group-delete-dialog::backdrop' -or
     $sharedApp -notmatch 'groupDeleteUnverified' -or

@@ -377,10 +377,10 @@ public sealed class MessageService(
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!cancellationToken.CanBeCanceled)
-            return await integration.PromptAsync(chat, request, cancellationToken);
+            return await integration.PromptWithRecoveryAsync(chat, request, cancellationToken);
 
         using var providerCancellation = new CancellationTokenSource();
-        var prompt = integration.PromptAsync(chat, request, providerCancellation.Token);
+        var prompt = integration.PromptWithRecoveryAsync(chat, request, providerCancellation.Token);
         var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         using var registration = cancellationToken.Register(() => cancelled.TrySetResult(true));
         if (await Task.WhenAny(prompt, cancelled.Task) == prompt)

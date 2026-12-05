@@ -24,14 +24,29 @@ public sealed class GrokAccountIntegration : BrowserAccountIntegrationBase
 
     protected override async Task<IReadOnlyList<IntegrationModel>> DiscoverModelsAsync(
         IChatBrowserTransport transport, string? accountMarker, CancellationToken cancellationToken) =>
-        await transport.InvokeAsync<IntegrationModel[]>("getModels", cancellationToken: cancellationToken);
+        (await GetCachedModelCatalogAsync(accountMarker, token => LoadModelCatalogAsync(transport, token),
+            cancellationToken)).Models;
 
-    protected override async Task<PromptResult?> SendAccountTurnAsync(
+    private static Task<GrokModelCatalog> LoadModelCatalogAsync(
+        IChatBrowserTransport transport, CancellationToken cancellationToken) =>
+        transport.InvokeAsync<GrokModelCatalog>("getModels", cancellationToken: cancellationToken);
+
+    protected override async Task<PromptResult> SendAccountTurnAsync(
         IChatBrowserTransport transport, ChatContext chat, PromptRequest request,
-        bool newChat, CancellationToken cancellationToken)
+        bool newChat, string? accountMarker, CancellationToken cancellationToken)
     {
+        var model = request.Model?.Trim();
+        GrokModelCatalog? catalog = null;
+        if (!string.IsNullOrEmpty(model) && !string.Equals(model, "default", StringComparison.OrdinalIgnoreCase))
+            catalog = await GetCachedModelCatalogAsync(accountMarker, fetchToken =>
+                AccountSession.UseAuthorizedAsync((catalogTransport, marker, catalogToken) =>
+                {
+                    if (marker != accountMarker)
+                        throw new IntegrationAuthorizationRequiredException("Grok account changed while loading models.");
+                    return LoadModelCatalogAsync(catalogTransport, catalogToken);
+                }, fetchToken), cancellationToken);
         var response = await transport.InvokeAsync<GrokSendResponse>(
-            "newChat", new GrokSendRequest(request.Text, request.Model, request.MessageId), cancellationToken);
+            "newChat", new GrokSendRequest(request.Text, model, request.MessageId, catalog), cancellationToken);
         return new PromptResult(response.Text, CreateMessageId(), request.Model ?? "default",
             RemoteChatUrl: response.ChatUrl);
     }
@@ -44,6 +59,7 @@ public sealed class GrokAccountIntegration : BrowserAccountIntegrationBase
         return connection;
     }
 
-    private sealed record GrokSendRequest(string Prompt, string? Model, string MessageId);
+    private sealed record GrokModelCatalog(IReadOnlyList<IntegrationModel> Models, string DefaultModelId);
+    private sealed record GrokSendRequest(string Prompt, string? Model, string MessageId, GrokModelCatalog? Catalog);
     private sealed record GrokSendResponse(string Text, string? ChatUrl);
 }

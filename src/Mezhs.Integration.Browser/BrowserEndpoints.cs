@@ -12,7 +12,7 @@ public abstract class BrowserEndpoints
     public virtual HttpEndpoint<object, ModelCatalog> BindModels(string? accountMarker) => Models;
     public abstract Task<BrowserTurnEndpoints> CreateTurnAsync(
         BrowserHttpExecutor http, IntegrationConnection connection, ChatContext chat,
-        PromptRequest request, bool isNew, CancellationToken cancellationToken);
+        PromptRequest request, bool isNew, string? accountMarker, CancellationToken cancellationToken);
 }
 
 public sealed record ModelCatalog(IReadOnlyList<IntegrationModel> Models, object? Diagnostic = null);
@@ -21,12 +21,14 @@ public sealed record BrowserCall<T>(HttpEndpoint<object, T> Definition, object? 
 public abstract class BrowserTurnEndpoints
 {
     public virtual BrowserCall<JsonElement>? Preference => null;
-    public virtual HttpEndpoint<object, JsonElement>? CheckConversation => null;
+    public virtual string? PreferenceKey => null;
     public virtual bool IsUnavailable(IntegrationHttpException error) => false;
     public virtual Task UploadAsync(BrowserHttpExecutor http, CancellationToken token) => Task.CompletedTask;
     public virtual BrowserCall<JsonElement>? Initialize => null;
     public abstract BrowserCall<PromptResult> Send { get; }
     public virtual void ObserveEvent(string data) { }
+    public virtual PromptResult? CompleteStream() => null;
+    public virtual bool PollConversation => true;
     public virtual HttpEndpoint<object, JsonElement>? Conversation => null;
     public virtual (PromptResult? Result, bool Active, string? ProgressKey) ObserveConversation(JsonElement value) =>
         throw new NotSupportedException("No conversation response mapping was defined.");

@@ -87,10 +87,10 @@ The Agent host extends the same API composition as the ordinary host. The Agent 
 
 ## Documentation and development
 
-- [Architecture](docs/architecture.md) and [engineering guidelines](.agents/batman.md)
+- [Architecture](.docs/architecture/overview.md) and [engineering guidelines](https://github.com/DreigoUndead/Gotham/blob/main/wayne/batman.md)
 - [Development workflow and agent instructions](AGENTS.md)
-- [Current behavior specifications](specifications/current/)
+- [Current behavior specifications](.docs/specifications/current/)
 - [Current release version](VERSION) and [release history](CHANGELOG.md)
-- [Agent design manifesto](AGENT_MANIFESTO.md) and [Executor design manifesto](EXECUTOR_MANIFESTO.md)
+- [Agent architecture](.docs/architecture/agent.md) and [Executor architecture](.docs/architecture/executor.md)
 
-Changes use a risk-based workflow: small edits can be handled in one chat, while more complex work receives independent review and testing. Every implementation merge requires the project owner's explicit approval.
+Development follows the shared [Gotham workflow](https://github.com/DreigoUndead/Gotham/blob/main/workflow.md), with MEŽS-specific rules in [project instructions](.gotham/project.md). Gotham defines workflow roles, verification and approval gates. Every implementation merge requires the project owner's explicit approval.

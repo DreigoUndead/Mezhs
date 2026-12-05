@@ -1,6 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const ORIGIN = "https://chatgpt.com";
 const profiles = new WeakMap();
+const nativeLookupFailure = Symbol("nativeLookupFailure");
 const API = Object.freeze({
   session: "/api/auth/session",
   conversation: "/backend-api/f/conversation",
@@ -30,15 +31,18 @@ async function nativeChatRequirementsHeaders(window, session, token) {
   const script = `
     (async () => {
       const providerCacheKey = Symbol.for("mezhs.chatgpt.nativeRequirementsProvider");
-      const resources = performance.getEntriesByType("resource");
-      // A renderer may retain loaded script tags after Resource Timing entries
-      // are cleared or truncated. Discover only same-origin ChatGPT asset URLs.
+      const resources = performance.getEntriesByType("resource")
+        .map(entry => String(entry.name || "")).filter(Boolean);
+      // Discover only same-origin ChatGPT asset URLs.
       // Versioned asset paths may have directories with ordinary asset-name characters.
-      const runtimeUrls = [...new Set([
-        ...resources.map(entry => String(entry.name || "")),
-        ...Array.from(document.scripts || [], script => String(script.src || ""))
-      ])]
+      const runtimeUrls = [...new Set(resources)]
         .filter(url => /^https:\\/\\/chatgpt\\.com\\/cdn\\/assets\\/(?:[^/?#]+|(?:[a-z0-9_-][a-z0-9._-]*\\/)+[a-z0-9_-][a-z0-9._-]*)\\.js(?:[?#].*)?$/i.test(url));
+      const lookupCounts = {
+        resourceEntries: resources.length, runtimeCandidates: runtimeUrls.length,
+        importSuccesses: 0, importFailures: 0, inspectionFailures: 0,
+        moduleCaches: 0, missingCaches: 0, unmatchedCaches: 0,
+        rejectedExports: 0, ambiguousCaches: 0
+      };
 
       // Resource Timing can be cleared or truncated without unloading the page.
       // Keep only the verified function for this renderer document, not credentials
@@ -49,9 +53,14 @@ async function nativeChatRequirementsHeaders(window, session, token) {
           /\\/(?:manifest|entry\\.client|root)-[^/?#]*\\.js(?:[?#]|$)/i.test(url));
         const candidates = [...new Set([...preferred, ...runtimeUrls.slice().reverse()])];
         for (const runtimeUrl of candidates) {
+          let imported = false;
           try {
             const runtime = await import(runtimeUrl);
+            imported = true;
+            lookupCounts.importSuccesses++;
             const moduleCache = runtime?.__webpack_require__?.c;
+            if (moduleCache == null) lookupCounts.missingCaches++;
+            else lookupCounts.moduleCaches++;
             const knownCandidate =
               moduleCache?.lXEa?.exports?.f ?? moduleCache?.lXE?.exports?.f;
             if (typeof knownCandidate === "function" && knownCandidate.length === 1) {
@@ -61,21 +70,29 @@ async function nativeChatRequirementsHeaders(window, session, token) {
                 Object.values(moduleCache || {})
                   .map(record => record?.exports?.f)
                   .filter(candidate => {
-                    if (typeof candidate !== "function" || candidate.length !== 1)
-                      return false;
-                    const source = Function.prototype.toString.call(candidate);
-                    return ["chatRequirements", "proofToken", "requirementsKey", "turnstileToken"]
-                      .every(marker => source.includes(marker));
+                    if (candidate == null) return false;
+                    if (typeof candidate === "function" && candidate.length === 1) {
+                      const source = Function.prototype.toString.call(candidate);
+                      if (["chatRequirements", "proofToken", "requirementsKey", "turnstileToken"]
+                          .every(marker => source.includes(marker))) return true;
+                    }
+                    lookupCounts.rejectedExports++;
+                    return false;
                   })
               )];
               if (semanticCandidates.length === 1)
                 provider = semanticCandidates[0];
+              else if (semanticCandidates.length > 1)
+                lookupCounts.ambiguousCaches++;
+              else if (moduleCache != null)
+                lookupCounts.unmatchedCaches++;
             }
             if (typeof provider !== "function") continue;
             globalThis[providerCacheKey] = provider;
             break;
           } catch {
-            // A loaded asset may not be importable as a module. Keep looking.
+            if (imported) lookupCounts.inspectionFailures++;
+            else lookupCounts.importFailures++;
           }
         }
       }
@@ -98,31 +115,18 @@ async function nativeChatRequirementsHeaders(window, session, token) {
           globalThis.location?.pathname === "/" ? "root" :
           (globalThis.location?.pathname || "").startsWith("/auth") ||
           (globalThis.location?.pathname || "").startsWith("/login") ? "login" : "other";
-        const ready = ["loading", "interactive", "complete"].includes(document.readyState)
-          ? document.readyState : "unknown";
-        const scripts = assetGroup(Array.from(document.scripts || [],
-          script => String(script.src || "")).filter(Boolean));
-        const resourceGroup = assetGroup(resources.map(entry => String(entry.name || "")).filter(Boolean));
+        const resourceGroup = assetGroup(resources);
         // Three bounded bits classify JS paths without reporting script URLs:
         // 1=ChatGPT CDN assets, 2=other ChatGPT paths, 4=cross-origin.
         let jsMask = 0;
-        for (const raw of [
-          ...resources.map(entry => String(entry.name || "")),
-          ...Array.from(document.scripts || [], element => String(element.src || ""))
-        ]) {
+        for (const raw of resources) {
           let source;
           try { source = new URL(raw, "https://chatgpt.com/"); } catch { continue; }
           if (!source.pathname.toLowerCase().endsWith(".js")) continue;
           jsMask |= source.origin !== "https://chatgpt.com" ? 4
             : source.pathname.startsWith("/cdn/assets/") ? 1 : 2;
         }
-        const diagnostic = " [page=" + page + ",ready=" + ready +
-          ",scripts=" + scripts + ",resources=" + resourceGroup + ",jsMask=" + jsMask + "]";
-        throw new Error((runtimeUrls.length
-          ? "ChatGPT native requirements provider export is unavailable " +
-            "(runtimeCandidates=" + runtimeUrls.length + ")."
-          : "ChatGPT native requirements provider was not observed in this document " +
-            "(resourceEntries=" + resources.length + ", cachedProvider=false).") + diagnostic);
+        return { lookupFailure: { ...lookupCounts, page, resources: resourceGroup, jsMask } };
       }
 
       let authorizationRejected = false;
@@ -184,6 +188,30 @@ async function nativeChatRequirementsHeaders(window, session, token) {
     })()
   `;
   const result = await window.webContents.executeJavaScript(script, true);
+  if (result?.lookupFailure) {
+    const lookup = result.lookupFailure;
+    const fields = ["resourceEntries", "runtimeCandidates", "importSuccesses", "importFailures",
+      "inspectionFailures", "moduleCaches", "missingCaches", "unmatchedCaches",
+      "rejectedExports", "ambiguousCaches"];
+    const counts = Object.fromEntries(fields.map(key => [
+      key, Number.isSafeInteger(lookup[key]) && lookup[key] >= 0 ? lookup[key] : null
+    ]));
+    const page = ["root", "login", "other"].includes(lookup.page) ? lookup.page : "other";
+    const resources = ["cdn_assets", "unauth_mweb", "next", "other", "none"].includes(lookup.resources)
+      ? lookup.resources : "other";
+    const jsMask = Number.isInteger(lookup.jsMask) && lookup.jsMask >= 0 && lookup.jsMask <= 7
+      ? lookup.jsMask : null;
+    const details = JSON.stringify({ ...counts, page, resources, jsMask });
+    const unavailable = counts.runtimeCandidates > 0;
+    const message = unavailable
+      ? "ChatGPT native requirements provider export is unavailable."
+      : "ChatGPT native requirements provider was not observed in this document.";
+    const error = new Error(message + " Lookup: " + details);
+    error[nativeLookupFailure] = {
+      category: unavailable ? "provider_export_unavailable" : "runtime_not_observed", details
+    };
+    throw error;
+  }
   if (result?.authorizationRejected === true) {
     forgetRejectedSession(session, token);
     throw authorizationRequired();
@@ -477,28 +505,16 @@ async function nativeAccountTurnHeaders({ window, session, args, endpoint, signa
   } catch (error) {
     if (signal?.aborted || error?.name === "AbortError") throw error;
     if (error?.code === "authorization_required") throw error;
-    // Only constant categories cross the progress boundary. Never forward browser
+    // Only fixed categories and counts cross the progress boundary. Never forward browser
     // exceptions, signed destinations, Sentinel values, headers or challenge data.
     const message = typeof error?.message === "string" ? error.message : "";
-    const category = message.includes("native requirements provider was not observed in this document")
-      ? "runtime_not_observed"
-      : message.includes("native requirements provider export is unavailable")
-        ? "provider_export_unavailable"
-        : message.includes("requirements prepare failed with HTTP")
-          ? "requirements_prepare_http_failure"
-          : message.includes("native chat requirements require login")
-            ? "login_required"
-            : "other";
-    // The browser exception is private. Forward only enumerated states.
-    const diagnostic = /\[page=(root|login|other),ready=(loading|interactive|complete|unknown),scripts=(cdn_assets|unauth_mweb|next|other|none),resources=(cdn_assets|unauth_mweb|next|other|none),jsMask=([0-7])\]/.exec(message);
-    // Electron retains only the latest progress snapshot. Preserve safe per-renderer
-    // categories in the terminal detail rather than in an immediately overwritten update.
-    const safeRuntime = diagnostic && (category === 'runtime_not_observed' ||
-        category === 'provider_export_unavailable')
-      ? ' [page=' + diagnostic[1] + ',ready=' + diagnostic[2] +
-        ',scripts=' + diagnostic[3] + ',resources=' + diagnostic[4] + ',jsMask=' + diagnostic[5] + ']' : '';
+    const lookup = error?.[nativeLookupFailure];
+    const category = lookup?.category ?? (message.includes("requirements prepare failed with HTTP")
+      ? "requirements_prepare_http_failure"
+      : message.includes("native chat requirements require login") ? "login_required" : "other");
     reportProgress?.({ state: 'preparing',
-      detail: 'ChatGPT native requirements failed (' + category + ')' + safeRuntime + '.' });
+      detail: 'ChatGPT native requirements failed (' + category + ').' +
+        (lookup ? ' Lookup: ' + lookup.details : '') });
     throw error;
   }
   const headers = await webApiHeaders(session, endpoint, args.clientSessionId, {

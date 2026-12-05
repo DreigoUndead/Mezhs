@@ -8,7 +8,10 @@ const { executeBrowserHttp } = require("../electron/browser-http");
 const chatgpt = require("../integrations/Mezhs.Integrations.ChatGpt/browser/modules/entry.js");
 
 const directory = path.resolve(__dirname, "../integrations/Mezhs.Integrations.ChatGpt");
-const request = { method: "GET", path: "/backend-api/conversation/stale-conversation" };
+const request = {
+  method: "POST", path: "/backend-api/f/conversation", accept: "text/event-stream", stream: true,
+  body: JSON.stringify({ conversation_id: "stale-conversation" })
+};
 
 function session(backendResponse) {
   return {
@@ -31,7 +34,7 @@ function responseWithCode(code) {
   }), { status: 404, headers: { "content-type": "application/json" } });
 }
 
-test("preflight preserves safe conversation_inaccessible code for C# restoration", async () => {
+test("send preserves safe conversation_inaccessible code for C# restoration", async () => {
   const result = await executeBrowserHttp({
     session: session(() => responseWithCode("conversation_inaccessible")),
     args: request
@@ -45,7 +48,7 @@ test("preflight preserves safe conversation_inaccessible code for C# restoration
   assert.match(typedProtocol, /error\.ProviderCode == "conversation_inaccessible"/);
   const httpBase = fs.readFileSync(path.resolve(__dirname,
     "../src/Mezhs.Integration.Browser/HttpAccountIntegrationBase.cs"), "utf8");
-  assert.match(httpBase, /catch \(IntegrationHttpException error\) when \(turn\.IsUnavailable\(error\)\) \{ return null; \}/);
+  assert.match(httpBase, /catch \(IntegrationHttpException error\) when \(!newChat && turn\.IsUnavailable\(error\)\)/);
 });
 
 test("unrelated conversation 404 is not treated as inaccessible-remote recovery", async () => {
@@ -90,7 +93,9 @@ test("C# stream reconciliation is never a hidden replay after an uncertain POST"
   const httpBase = fs.readFileSync(path.resolve(__dirname,
     "../src/Mezhs.Integration.Browser/HttpAccountIntegrationBase.cs"), "utf8");
   assert.match(httpBase, /must not be resent/);
-  assert.match(httpBase, /http\.PollAsync\(/);
+  assert.match(httpBase, /turn\.ObserveConversation\(await http\.CallAsync\(/);
+  assert.match(typedProtocol, /ChatGptConversationState\.Inspect/);
+  assert.match(typedProtocol, /PollConversation => false/);
   assert.doesNotMatch(typedProtocol + httpBase, /RetryIfSafe|while\s*\([^)]*post/i);
   const entry = require(path.join(directory, "browser/modules/entry.js"));
   assert.equal(entry.operations.newChat, undefined);

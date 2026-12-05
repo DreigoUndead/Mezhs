@@ -115,13 +115,13 @@ public sealed class ChatGptEndpoints : BrowserEndpoints
     };
 
     public override async Task<BrowserTurnEndpoints> CreateTurnAsync(BrowserHttpExecutor http,
-        IntegrationConnection connection, ChatContext chat, PromptRequest request, bool isNew, CancellationToken cancellationToken)
+        IntegrationConnection connection, ChatContext chat, PromptRequest request, bool isNew, string? accountMarker, CancellationToken cancellationToken)
     {
         var workspace = connection.GetSetting("workspace");
         if (isNew && !string.IsNullOrWhiteSpace(workspace))
             chat.ReportActivity?.Invoke(new("preparing", "Resolving ChatGPT project."));
         var project = isNew ? await ResolveProjectIdAsync(http, workspace, cancellationToken) : null;
-        return new ChatGptAccountProtocol(chat, request, isNew, project, workspace);
+        return new ChatGptAccountProtocol(chat, request, isNew, project, workspace, accountMarker);
     }
 
     internal static HttpEndpoint<object, ChatGptProjectsPage> Projects(string? cursor) =>

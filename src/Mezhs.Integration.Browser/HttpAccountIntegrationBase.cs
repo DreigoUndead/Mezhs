@@ -9,8 +9,6 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
     where TEndpoints : BrowserEndpoints, new()
 {
     protected TEndpoints Endpoints { get; } = new();
-    private readonly object _modelsGate = new();
-    private (string Marker, Task<ModelCatalog> Load)? _models;
 
     public override bool AllowFiles => Endpoints.AllowFiles;
     protected override bool SupportsModelSelection => true;
@@ -30,23 +28,16 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
     {
         Task<ModelCatalog> Fetch(CancellationToken ct) => new BrowserHttpExecutor(transport)
             .CallAsync(Endpoints.BindModels(marker), null, progress, ct);
-        if (!Endpoints.CacheModels || marker is null) return Fetch(token);
-        lock (_modelsGate)
-        {
-            if (_models is not { } cached || cached.Marker != marker ||
-                cached.Load.IsFaulted || cached.Load.IsCanceled || (refresh && cached.Load.IsCompleted))
-                _models = (marker, Fetch(CancellationToken.None));
-            return _models.Value.Load.WaitAsync(token);
-        }
+        return GetCachedModelCatalogAsync(Endpoints.CacheModels ? marker : null, Fetch, token, refresh);
     }
 
-    protected sealed override async Task<PromptResult?> SendAccountTurnAsync(
+    protected sealed override async Task<PromptResult> SendAccountTurnAsync(
         IChatBrowserTransport transport, ChatContext chat, PromptRequest request,
-        bool newChat, CancellationToken cancellationToken)
+        bool newChat, string? accountMarker, CancellationToken cancellationToken)
     {
         var http = new BrowserHttpExecutor(transport);
         cancellationToken.ThrowIfCancellationRequested();
-        var turn = await Endpoints.CreateTurnAsync(http, Connection, chat, request, newChat, cancellationToken);
+        var turn = await Endpoints.CreateTurnAsync(http, Connection, chat, request, newChat, accountMarker, cancellationToken);
         void Report(BrowserOperationProgress progress) =>
             chat.ReportActivity?.Invoke(new(progress.State, progress.Detail, progress.Analysis));
         async Task Call(BrowserCall<JsonElement>? call)
@@ -55,28 +46,34 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
                 await http.CallAsync(call.Definition, call.Request, cancellationToken: cancellationToken);
         }
 
-        await Call(turn.Preference);
-        if (!newChat && turn.CheckConversation is { } check)
-        {
-            try { await http.CallAsync(check, null, cancellationToken: cancellationToken); }
-            catch (IntegrationHttpException error) when (turn.IsUnavailable(error)) { return null; }
-        }
+        var preferenceScope = (Connection.Limits?.MaxParallel ?? 1) == 1 ? accountMarker : null;
+        await ApplyCachedModelPreferenceAsync(preferenceScope, turn.PreferenceKey,
+            async token =>
+            {
+                var preference = turn.Preference ?? throw new InvalidOperationException("Missing model preference endpoint.");
+                await http.CallAsync(preference.Definition, preference.Request, cancellationToken: token);
+            },
+            cancellationToken);
         await turn.UploadAsync(http, cancellationToken);
         await Call(turn.Initialize);
         var send = turn.Send;
         PromptResult result;
         if (send.Definition.Format is HttpResultFormat.ServerSentEvents or HttpResultFormat.Ndjson)
         {
+            var streamFinished = false;
             try
             {
                 await http.CallStreamAsync(send.Definition, send.Request, turn.ObserveEvent,
                     request.MessageId, Report, cancellationToken);
+                streamFinished = true;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
             catch (BrowserAuthorizationRequiredException) { throw; }
             catch (BrowserRequestNotSubmittedException) { throw; }
             catch (BrowserStreamProtocolException) { throw; }
             catch (IntegrationAuthorizationRequiredException) { throw; }
+            catch (IntegrationHttpException error) when (!newChat && turn.IsUnavailable(error))
+            { throw new ConversationContinuationRejectedException(error); }
             catch (IntegrationHttpException) { throw; }
             catch (Exception error)
             {
@@ -86,11 +83,20 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
                 Report(new("waiting", "Stream interrupted; reconciling existing conversation."));
             }
 
-            var conversation = turn.Conversation ?? throw new InvalidOperationException(
-                "Provider did not return a conversation id. The submission outcome is uncertain and must not be replayed.");
-            Report(new("retrieving", "Retrieving final response."));
-            result = await http.PollAsync(conversation, null, turn.ObserveConversation,
-                turn.PollIntervalMs, turn.InactivityTimeoutMs, turn.TimeoutMessage, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            var completed = streamFinished ? turn.CompleteStream() : null;
+            if (completed is not null) result = completed;
+            else
+            {
+                var conversation = turn.Conversation ?? throw new InvalidOperationException(
+                    "Provider did not return a conversation id. The submission outcome is uncertain and must not be replayed.");
+                Report(new("retrieving", "Retrieving final response."));
+                result = turn.PollConversation
+                    ? await http.PollAsync(conversation, null, turn.ObserveConversation,
+                        turn.PollIntervalMs, turn.InactivityTimeoutMs, turn.TimeoutMessage, cancellationToken)
+                    : turn.ObserveConversation(await http.CallAsync(conversation, null, cancellationToken: cancellationToken)).Result
+                        ?? throw new InvalidOperationException("Provider did not return a completed reply for the submitted turn.");
+            }
         }
         else
         {
