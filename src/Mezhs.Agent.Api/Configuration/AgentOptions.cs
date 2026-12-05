@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Runtime.CompilerServices;
 using Mezhs.Agent.Policy;
 using Mezhs.Configuration;
 using Config = Mezhs.Configuration.Configuration;
@@ -7,24 +8,14 @@ namespace Mezhs.Agent.Configuration;
 
 public static class AgentOptions
 {
-    private static Config? _config;
-    private static ConfigSource? _source;
-    private static Config Config => _config ?? throw new InvalidOperationException("Agent configuration has not been initialized.");
-    private static ConfigSource Source => _source ?? throw new InvalidOperationException("Agent configuration has not been initialized.");
+    private static Config Config { get; set; } = null!;
+    private static ConfigSource Source { get; set; } = null!;
 
-    public static void Initialize(ConfigSource source, IReadOnlyCollection<string>? coreConnectionIds = null)
+    public static void Initialize(ConfigSource source)
     {
         source = source with { Path = Path.GetFullPath(source.Path) };
-        var candidate = YamlConfig.LoadOverridableYaml(source);
-
-        var policies = ReadPolicies(candidate);
-        if (coreConnectionIds is not null)
-            foreach (var (id, policy) in policies)
-                if (!coreConnectionIds.Contains(policy.ConnectionId, StringComparer.OrdinalIgnoreCase))
-                    throw new InvalidOperationException($"policies.{id}.connectionId references unknown connection '{policy.ConnectionId}'.");
-
-        _source = source;
-        _config = candidate;
+        Config = YamlConfig.LoadOverridableYaml(source);
+        Source = source;
     }
 
     public static string AgentStorage => YamlConfig.ResolvePath(Source, Config.GetMemberValue<string?>() ?? "data/agent.sqlite");
@@ -37,46 +28,44 @@ public static class AgentOptions
             return directory;
         }
     }
-    public static IReadOnlyDictionary<string, PolicySettings> Policies => ReadPolicies(Config);
+    public static IReadOnlyDictionary<string, PolicySettings> Policies
+    {
+        get
+        {
+            var messageKey = Mezhs.Configuration.Configuration.MemberKey(nameof(PolicySettings.Messages));
+            var messages = Config.GetMemberSection(nameof(PolicySettings.Messages));
+            var policies = Config.GetMapping(Mezhs.Configuration.Configuration.MemberKey(nameof(Policies))).ToDictionary(
+                entry => ReadPolicyId(entry.Key),
+                entry => new PolicySettings(entry.Value.WithSection(messageKey,
+                    messages.Merge(entry.Value.GetMemberSection(nameof(PolicySettings.Messages)))), entry.Key.Trim()),
+                StringComparer.OrdinalIgnoreCase);
+            return new ReadOnlyDictionary<string, PolicySettings>(policies);
+        }
+    }
 
     public static class Server
     {
-        public static string Listen => Config.GetValue<string?>("server", "listen") ?? "http://127.0.0.1:5060";
+        public static string Listen => Config.GetMemberSection(nameof(Server)).GetMemberValue<string?>() ?? "http://127.0.0.1:5060";
     }
 
-    private static IReadOnlyDictionary<string, PolicySettings> ReadPolicies(Config candidate)
-    {
-        var messages = candidate.GetSection("messages") ?? new Config("{}");
-        var policies = new Dictionary<string, PolicySettings>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (key, section) in candidate.GetMapping("policies"))
-        {
-            var id = key.Trim();
-            if (id.Length == 0)
-                throw new InvalidOperationException("Agent policy id cannot be empty.");
-            var effective = messages.Merge(section.GetSection("messages") ?? new Config("{}"));
-            if (!policies.TryAdd(id, new PolicySettings(section.WithSection("messages", effective), id)))
-                throw new InvalidOperationException($"Duplicate agent policy id '{id}'.");
-        }
-        if (policies.Count == 0)
-            throw new InvalidOperationException("At least one agent policy must be configured.");
-        return new ReadOnlyDictionary<string, PolicySettings>(policies);
-    }
+    private static string ReadPolicyId(string key) =>
+        key.Trim() is { Length: > 0 } id ? id : throw new InvalidOperationException("Agent policy id cannot be empty.");
 }
 
 public class AgentRuntimeMessages(Config config)
 {
-    public virtual string Continue { get; } = Required(config, "continue");
-    public virtual string PolicyCorrection { get; } = Required(config, "policyCorrection");
-    public virtual string CommandCorrection { get; } = Required(config, "commandCorrection");
-    public virtual string CommandResults { get; } = Required(config, "commandResults");
-    public virtual string ProtocolIntro { get; } = Required(config, "protocolIntro");
-    public virtual string ShellContext { get; } = Required(config, "shellContext");
-    public virtual string Initial { get; } = Required(config, "initial");
-    public virtual string PolicyInstructions { get; } = Required(config, "policyInstructions");
-    public virtual string TruncationNotice { get; } = Required(config, "truncationNotice");
-    public virtual string CompletionGuidance { get; } = Required(config, "completionGuidance");
+    public virtual string Continue => Required();
+    public virtual string PolicyCorrection => Required();
+    public virtual string CommandCorrection => Required();
+    public virtual string CommandResults => Required();
+    public virtual string ProtocolIntro => Required();
+    public virtual string ShellContext => Required();
+    public virtual string Initial => Required();
+    public virtual string PolicyInstructions => Required();
+    public virtual string TruncationNotice => Required();
+    public virtual string CompletionGuidance => Required();
 
-    private static string Required(Config config, string key) =>
-        config.GetValue<string?>(key) is { } value && !string.IsNullOrWhiteSpace(value)
-            ? value : throw new InvalidOperationException($"messages.{key} is required.");
+    private string Required([CallerMemberName] string name = "") =>
+        config.GetMemberValue<string?>(name) is { } value && !string.IsNullOrWhiteSpace(value)
+            ? value : throw new InvalidOperationException($"messages.{Mezhs.Configuration.Configuration.MemberKey(name)} is required.");
 }

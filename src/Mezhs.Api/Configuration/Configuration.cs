@@ -40,18 +40,22 @@ public sealed class Configuration
         return deserializer.Deserialize<T>(yaml);
     }
 
-    public T? GetMemberValue<T>([CallerMemberName] string? name = null)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(name);
-        return GetValue<T>(char.ToLowerInvariant(name[0]) + name[1..]);
-    }
+    public static string MemberKey(string name) =>
+        char.ToLowerInvariant(name[0]) + name[1..];
+
+    public T? GetMemberValue<T>([CallerMemberName] string name = "") =>
+        GetValue<T>(MemberKey(name));
+
+    public Configuration GetMemberSection([CallerMemberName] string name = "") =>
+        GetSection(MemberKey(name)) ?? new Configuration(new YamlMappingNode());
 
     public bool Contains(params string[] keys) => FindNode(keys) is not null;
 
     public Configuration? GetSection(params string[] keys)
     {
         var node = FindNode(keys);
-        return node is null ? null : new Configuration(node as YamlMappingNode
+        return node is null || node is YamlScalarNode && GetValue<object?>(keys) is null
+            ? null : new Configuration(node as YamlMappingNode
             ?? throw new InvalidOperationException($"{string.Join(".", keys)} must be a YAML mapping."));
     }
 
@@ -68,7 +72,7 @@ public sealed class Configuration
 
     public IReadOnlyDictionary<string, Configuration> GetMapping(params string[] keys)
     {
-        var section = GetSection(keys) ?? throw new InvalidOperationException($"{string.Join(".", keys)} configuration is required.");
+        var section = GetSection(keys) ?? new Configuration(new YamlMappingNode());
         return new ReadOnlyDictionary<string, Configuration>(section.Root.Children.ToDictionary(
             entry => (entry.Key as YamlScalarNode)?.Value ?? throw new InvalidOperationException("Expected a scalar mapping key."),
             entry => new Configuration(entry.Value as YamlMappingNode ?? throw new InvalidOperationException("Expected a YAML mapping.")),

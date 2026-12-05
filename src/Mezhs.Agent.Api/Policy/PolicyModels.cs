@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Mezhs.Agent.Commands;
 using Mezhs.Agent.Configuration;
 using Config = Mezhs.Configuration.Configuration;
@@ -6,82 +7,66 @@ namespace Mezhs.Agent.Policy;
 
 public class PolicySettings(Config config, string id)
 {
-    private Config Config { get; } = config;
-    private string Id { get; } = id;
-
-    public virtual string Name { get; } = NormalizeOptional(config.GetMemberValue<string?>()) ?? id;
-    public virtual string ConnectionId { get; } = NormalizeOptional(config.GetMemberValue<string?>())
+    public virtual string Name => NormalizeOptional(config.GetMemberValue<string?>()) ?? id;
+    public virtual string ConnectionId => NormalizeOptional(config.GetMemberValue<string?>())
         ?? throw new InvalidOperationException($"policies.{id}.connectionId is required.");
-    public virtual string? DefaultModel { get; } = NormalizeOptional(config.GetMemberValue<string?>());
-    public virtual string Instructions { get; } = config.GetMemberValue<string?>()?.Trim() ?? string.Empty;
-    public virtual PolicyCommandSettings Commands { get; } = new(config.GetSection("commands") ?? throw new InvalidOperationException($"policies.{id}.commands is required."));
-    public virtual PolicyEnvironmentSettings Environment { get; } = new(config.GetSection("environment") ?? new Config("{}"));
-    public virtual PolicyCompletionSettings Completion { get; } = new(config.GetSection("completion") ?? throw new InvalidOperationException($"policies.{id}.completion is required."));
-    public virtual PolicyLimitsSettings Limits { get; } = new(config.GetSection("limits") ?? throw new InvalidOperationException($"policies.{id}.limits is required."));
-    public virtual AgentRuntimeMessages Messages { get; } = new(config.GetSection("messages") ?? throw new InvalidOperationException($"policies.{id}.messages is required."));
+    public virtual string? DefaultModel => NormalizeOptional(config.GetMemberValue<string?>());
+    public virtual string Instructions => config.GetMemberValue<string?>()?.Trim() ?? string.Empty;
+    public virtual PolicyCommandSettings Commands => new(config.GetMemberSection());
+    public virtual PolicyEnvironmentSettings Environment => new(config.GetMemberSection());
+    public virtual PolicyCompletionSettings Completion => new(config.GetMemberSection());
+    public virtual PolicyLimitsSettings Limits => new(config.GetMemberSection());
+    public virtual AgentRuntimeMessages Messages => new(config.GetMemberSection());
 
-    internal PolicySettings WithInstructions(string instructions) => new(Config.WithValue("instructions", instructions), Id);
+    internal PolicySettings WithInstructions(string instructions) =>
+        new(config.WithValue(Config.MemberKey(nameof(Instructions)), instructions), id);
 
     private static string? NormalizeOptional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 
 public class PolicyCommandSettings(Config config)
 {
-    public virtual IReadOnlyList<string> Allow { get; } = NormalizeCommandNames(config.GetMemberValue<List<string?>?>(), "commands.allow");
-    public virtual IReadOnlyList<string> Deny { get; } = NormalizeCommandNames(config.GetMemberValue<List<string?>?>(), "commands.deny");
+    public virtual IReadOnlyList<string> Allow => ReadCommands(config);
+    public virtual IReadOnlyList<string> Deny => ReadCommands(config);
 
-    internal static IReadOnlyList<string> NormalizeCommandNames(
-        IEnumerable<string?>? values,
-        string path)
-    {
-        var result = new List<string>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var raw in values ?? [])
-        {
-            var value = raw?.Trim().ToUpperInvariant() ?? string.Empty;
-            if (!Registry.TryGet(value, out var definition) || definition.Behavior == CommandBehavior.Complete)
-                throw new InvalidOperationException($"{path} contains unknown executable command '{raw}'.");
-            if (seen.Add(value))
-                result.Add(value);
-        }
-        return result.AsReadOnly();
-    }
+    internal static IReadOnlyList<string> ReadCommands(Config config, [CallerMemberName] string name = "") =>
+        Array.AsReadOnly((config.GetMemberValue<List<string?>?>(name) ?? [])
+            .Select(raw => Registry.TryGet(raw?.Trim() ?? string.Empty, out var command) && command.Behavior != CommandBehavior.Complete
+                ? command.Name : throw new InvalidOperationException($"{name} contains unknown executable command '{raw}'."))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
 }
 
 public class PolicyEnvironmentSettings(Config config)
 {
-    public virtual IReadOnlyList<string> Allow { get; } = NormalizeEnvironmentNames(config.GetMemberValue<List<string?>?>(), "environment.allow");
+    public virtual IReadOnlyList<string> Allow => Array.AsReadOnly(
+        (config.GetMemberValue<List<string?>?>() ?? []).Select(ValidateName)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
 
-    private static IReadOnlyList<string> NormalizeEnvironmentNames(
-        IEnumerable<string?>? values,
-        string path)
+    private static string ValidateName(string? raw)
     {
-        var result = new List<string>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var raw in values ?? [])
-        {
-            var value = raw?.Trim() ?? string.Empty;
-            if (value.Length == 0 || value.Contains('=') || value.Contains('\0'))
-                throw new InvalidOperationException($"{path} contains invalid environment variable name '{raw}'.");
-            if (value.StartsWith("MEZHS_", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException($"{path} cannot allow reserved MEZHS_ environment variable '{value}'.");
-            if (seen.Add(value))
-                result.Add(value);
-        }
-        return result.AsReadOnly();
+        var value = raw?.Trim() ?? string.Empty;
+        if (value.Length == 0 || value.Contains('=') || value.Contains('\0'))
+            throw new InvalidOperationException($"environment.allow contains invalid environment variable name '{raw}'.");
+        if (value.StartsWith("MEZHS_", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"environment.allow cannot allow reserved MEZHS_ environment variable '{value}'.");
+        return value;
     }
 }
 
 public class PolicyCompletionSettings(Config config)
 {
-    public virtual bool RequireDone { get; } = config.GetMemberValue<bool?>() ?? true;
-    public virtual IReadOnlyList<string> RequiredSuccessfulCommands { get; } = PolicyCommandSettings.NormalizeCommandNames(config.GetMemberValue<List<string?>?>(), "completion.requiredSuccessfulCommands");
+    public virtual bool RequireDone => config.GetMemberValue<bool?>() ?? true;
+    public virtual IReadOnlyList<string> RequiredSuccessfulCommands => PolicyCommandSettings.ReadCommands(config);
 }
 
 public class PolicyLimitsSettings(Config config)
 {
-    public virtual int CommandTimeoutSeconds { get; } = Positive(config.GetMemberValue<int?>() ?? 120);
-
-    private static int Positive(int value) =>
-        value > 0 ? value : throw new InvalidOperationException("limits.commandTimeoutSeconds must be positive.");
+    public virtual ushort CommandTimeoutSeconds
+    {
+        get
+        {
+            var value = config.GetMemberValue<ushort?>() ?? 120;
+            return value > 0 ? value : throw new InvalidOperationException($"{nameof(CommandTimeoutSeconds)} must be positive.");
+        }
+    }
 }

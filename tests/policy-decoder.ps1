@@ -54,26 +54,34 @@ foreach (var type in new[] { typeof(ConnectionOptions), typeof(ConnectionLimitsO
         $"Configuration type {type.Name} must expose only virtual get-only properties.");
 }
 
-IReadOnlyDictionary<string, PolicyContext> ReadAgent(ConfigSource source, IReadOnlyCollection<string>? connectionIds = null)
+IReadOnlyDictionary<string, PolicyContext> ReadAgent(ConfigSource source)
 {
-    AgentOptions.Initialize(source, connectionIds);
+    AgentOptions.Initialize(source);
     InstructionsConfiguration.Initialize(source);
     var registry = new PolicyRegistry(AgentOptions.Policies, InstructionsConfiguration.Texts);
     return registry.GetViews().ToDictionary(view => view.Id, view => registry.Get(view.Id), StringComparer.OrdinalIgnoreCase);
 }
 
 MezhsOptions.Initialize(new ConfigSource(args[1]));
-var options = ReadAgent(new ConfigSource(args[0]), MezhsOptions.Connections.Select(connection => connection.Id).ToArray());
+var options = ReadAgent(new ConfigSource(args[0]));
 Assert(MezhsOptions.Connections.Single(connection => connection.Id == "test").DefaultModel == "mock-fast",
     "Core connection default model was not loaded from independent Core YAML.");
-try
+var minimal = new PolicySettings(new Configuration("connectionId: test"), "minimal");
+Assert(minimal.Commands.Allow.Count == 0 && minimal.Commands.Deny.Count == 0 &&
+       minimal.Environment.Allow.Count == 0 && minimal.Completion.RequireDone &&
+       minimal.Completion.RequiredSuccessfulCommands.Count == 0 && minimal.Limits.CommandTimeoutSeconds == 120,
+    "Absent sections must use property defaults.");
+var invalidTimeout = new PolicyLimitsSettings(new Configuration("commandTimeoutSeconds: 0"));
+try { _ = invalidTimeout.CommandTimeoutSeconds; throw new Exception("Zero timeout was accepted."); }
+catch (InvalidOperationException ex) when (ex.Message.Contains("must be positive", StringComparison.Ordinal)) { }
+foreach (var value in new[] { "-1", "65536" })
 {
-    ReadAgent(new ConfigSource(args[0]), ["unknown"]);
-    throw new InvalidOperationException("Invalid policy connection was accepted.");
+    var limits = new PolicyLimitsSettings(new Configuration($"commandTimeoutSeconds: {value}"));
+    try { _ = limits.CommandTimeoutSeconds; throw new Exception("Out-of-range timeout was accepted."); }
+    catch (OverflowException) { }
 }
-catch (InvalidOperationException ex) when (ex.Message.Contains("references unknown connection", StringComparison.Ordinal))
-{
-}
+try { _ = minimal.Messages.Initial; throw new Exception("Missing required template was accepted."); }
+catch (InvalidOperationException ex) when (ex.Message.Contains("messages.initial", StringComparison.Ordinal)) { }
 var legacyConfig = Path.Combine(Path.GetTempPath(), $"mezhs-legacy-agent-{Guid.NewGuid():N}.yaml");
 try
 {
@@ -214,7 +222,7 @@ try
     Assert(MezhsOptions.Connections.Count > 0 && !File.Exists(localCore) &&
            File.ReadAllText(overrideCore).TrimStart().StartsWith('#'),
         "Core YAML loading did not remove its legacy copy and create a comment-only override.");
-    var initialAgent = ReadAgent(agentSource, ["test", "test-alt"]);
+    var initialAgent = ReadAgent(agentSource);
     Assert(initialAgent.Count > 0 && !File.Exists(localAgent) && !File.Exists(localTexts) &&
            File.ReadAllText(overrideAgent).TrimStart().StartsWith('#') &&
            File.ReadAllText(overrideTexts).TrimStart().StartsWith('#'),
@@ -254,7 +262,7 @@ try
         "instructions: Complete the assigned deterministic test task.",
         "instructions: \"{mezhs_default}\"", StringComparison.Ordinal);
     File.WriteAllText(defaultAgent, referencedAgent);
-    var mergedAgent = ReadAgent(agentSource, ["test", "test-alt"]);
+    var mergedAgent = ReadAgent(agentSource);
     Assert(mergedAgent["low"].Name == "Overridden policy" &&
            mergedAgent["low"].Settings.Instructions.Contains("Personal instructions", StringComparison.Ordinal),
         "Agent and instruction overrides did not use the shared recursive merge.");
@@ -277,7 +285,7 @@ try
               truncationNotice: Local truncation
               completionGuidance: "Local completion {done}"
         """);
-    var messageOptions = ReadAgent(agentSource, ["test", "test-alt"]);
+    var messageOptions = ReadAgent(agentSource);
     var localPolicy = messageOptions["low"];
     var fallbackPolicy = messageOptions["mid"];
     var localPrompts = new AgentPromptBuilder();
@@ -300,13 +308,14 @@ try
     {
         File.WriteAllText(overrideAgent, invalid);
         var rejected = false;
-        try { AgentOptions.Initialize(agentSource); }
-        catch (Exception) { rejected = true; }
-        Assert(rejected && AgentOptions.Policies["low"].Messages.Initial == "Local initial {task}",
-            "Invalid Agent configuration was accepted or replaced published settings: " + invalid);
+        AgentOptions.Initialize(agentSource);
+        try { _ = AgentOptions.Policies["low"].Messages.Initial; }
+        catch (InvalidOperationException) { rejected = true; }
+        Assert(rejected && localPolicy.Settings.Messages.Initial == "Local initial {task}",
+            "Invalid template was accepted on access or changed detached policy settings: " + invalid);
     }
     File.WriteAllText(overrideAgent, "messages: {unknownTemplate: text}\nunknownRoot: ignored");
-    var ignoredOptions = ReadAgent(agentSource, ["test", "test-alt"]);
+    var ignoredOptions = ReadAgent(agentSource);
     Assert(ignoredOptions["low"].Settings.Messages.Initial == options["low"].Settings.Messages.Initial &&
            !ignoredOptions["low"].Snapshot.Contains("unknownTemplate", StringComparison.Ordinal),
         "Unused keys must not change effective messages or snapshots.");
@@ -319,7 +328,7 @@ try
             completion: {requireDone: null}
             limits: {commandTimeoutSeconds: null}
         """);
-    var nullableDefaults = ReadAgent(agentSource, ["test", "test-alt"]);
+    var nullableDefaults = ReadAgent(agentSource);
     Assert(AgentOptions.Server.Listen == "http://127.0.0.1:5060" &&
            AgentOptions.AgentStorage == YamlConfig.ResolvePath(agentSource, "data/agent.sqlite") &&
            AgentOptions.Workspace.FullName == YamlConfig.ResolvePath(agentSource, ".") &&
@@ -379,7 +388,7 @@ try
     catch (NotSupportedException) { mutationRejected = true; }
     Assert(mutationRejected && completed["low"].Settings.Commands.Allow.SequenceEqual(new[] { "SH" }), "Effective command permissions were mutable.");
     File.WriteAllText(explicitAgent, completeYaml);
-    var noSidecar = ReadAgent(new ConfigSource(explicitAgent), ["test", "test-alt"]);
+    var noSidecar = ReadAgent(new ConfigSource(explicitAgent));
     Assert(noSidecar["low"].Settings.Instructions == "Complete the assigned deterministic test task.",
         "Explicit legacy policy should load without an instructions sidecar.");
 
@@ -388,18 +397,18 @@ try
         "instructions: Complete the assigned deterministic test task.",
         "instructions: \"{mezhs_default}\"", StringComparison.Ordinal);
     File.WriteAllText(explicitAgent, referencedExternalAgent);
-    var explicitWithSidecar = ReadAgent(new ConfigSource(explicitAgent), ["test", "test-alt"]);
+    var explicitWithSidecar = ReadAgent(new ConfigSource(explicitAgent));
     Assert(explicitWithSidecar["low"].Settings.Instructions == "Custom sidecar text",
         "Explicit Agent config failed to use its manually supplied instructions sidecar.");
 
     File.WriteAllText(explicitAgent, File.ReadAllText(args[0]).Replace(
         "instructions: Complete the assigned deterministic test task.",
         "instructions: \"Print {shell} literally.\"", StringComparison.Ordinal));
-    var literalPolicy = ReadAgent(new ConfigSource(explicitAgent), ["test", "test-alt"]);
+    var literalPolicy = ReadAgent(new ConfigSource(explicitAgent));
     Assert(literalPolicy["low"].Settings.Instructions == "Print {shell} literally.",
         "Literal braces in a non-reference policy instruction were incorrectly expanded.");
 
-    var plainPolicies = ReadAgent(new ConfigSource(defaultAgent), ["test", "test-alt"]);
+    var plainPolicies = ReadAgent(new ConfigSource(defaultAgent));
     Assert(mergedAgent["low"].Settings.Instructions.Contains("Personal instructions", StringComparison.Ordinal) &&
            plainPolicies["low"].Settings.Instructions == "Default text",
         "Override and base instruction files were not selected independently.");
@@ -409,7 +418,7 @@ try
     var legacyText = "texts:\n  mezhs_default: |\n    Older personalized text.\n    Escape examples never execute.\n    Example: " +
         string.Concat((char)60, "SH", (char)62, "echo EXAMPLE", (char)60, "/SH", (char)62) + "\n";
     File.WriteAllText(overrideTexts, legacyText);
-    var upgraded = ReadAgent(agentSource, ["test", "test-alt"]);
+    var upgraded = ReadAgent(agentSource);
     var upgradedInstructions = upgraded["low"].ModelInstructions;
     Assert(upgradedInstructions.Contains("Older personalized text", StringComparison.Ordinal) &&
            upgradedInstructions.Contains("Authoritative runtime protocol", StringComparison.Ordinal) &&
@@ -421,14 +430,14 @@ try
         "Loading rewrote personalized instruction overrides.");
 
     File.WriteAllText(overrideTexts, "texts:\n  some_other_id: Unrelated\n");
-    var preservedBaseText = ReadAgent(agentSource, ["test", "test-alt"]);
+    var preservedBaseText = ReadAgent(agentSource);
     Assert(preservedBaseText["low"].Settings.Instructions == "Default text",
         "Unrelated instruction override removed the base text.");
 
     File.WriteAllText(overrideTexts, "texts:\n  mezhs_default: \"{nested}\" \n");
     try
     {
-        ReadAgent(agentSource, ["test", "test-alt"]);
+        ReadAgent(agentSource);
         throw new Exception("Nested instruction reference was accepted.");
     }
     catch (InvalidOperationException ex) when (ex.Message.Contains("another reference", StringComparison.Ordinal)) { }
@@ -436,7 +445,7 @@ try
     File.WriteAllText(overrideTexts, "texts:\n  mezhs_default: one\n  mezhs_default: two\n");
     try
     {
-        ReadAgent(agentSource, ["test", "test-alt"]);
+        ReadAgent(agentSource);
         throw new Exception("Duplicate instruction ID was accepted.");
     }
     catch (InvalidOperationException ex) when (ex.Message.Contains("Invalid instructions file", StringComparison.Ordinal)) { }
@@ -448,7 +457,7 @@ finally
 }
 
 MezhsOptions.Initialize(new ConfigSource(args[1]));
-AgentOptions.Initialize(new ConfigSource(args[0]), MezhsOptions.Connections.Select(connection => connection.Id).ToArray());
+AgentOptions.Initialize(new ConfigSource(args[0]));
 var normal = options["test"];
 var done = options["test-done"];
 var evidencePolicy = options["test-evidence"];

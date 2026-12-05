@@ -13,15 +13,15 @@ Each configuration file must have one root class that defines its contents. Repe
 - Use one static root configuration class per file. Use composition, not inheritance.
 - Initialize static roots explicitly before host startup. Share file selection, file reading and override loading. The Configuration constructor accepts YAML content, not a file path.
 - Configuration implements GetValue<T>(params string[] keys) and GetMemberValue<T> for properties with matching camel-case YAML keys. Typed declarations use this container or typed child sections. The container does not access files.
-- Nested sections use immutable in-memory data without serializing and parsing each section again. Connections and policies are ordinary independent instances. Use virtual get-only instance properties. Declare defaults with nullable typed reads and ??.
-- Keep static configuration access at application composition boundaries. Give reusable services only their required values or typed sections.
-- Preserve YAML override merging, explicit path semantics, relative path resolution and defaults. Keep typed connection/policy construction at their owning boundaries; do not add generic root Validate passes.
-- Remove unused Core and Agent version keys and Core transport.type. Use ushort for idleMinutes. Permit empty Core connection lists and duplicate display names. Keep unique connection IDs.
+- Nested sections use immutable in-memory data without serializing and parsing each section again. Connections and policies are ordinary independent instances. Use virtual get-only instance properties with validation on access. Declare defaults with nullable typed reads and ??. Use member names for matching YAML keys, including sections. Trust explicit startup initialization.
+- Keep Core options in Mezhs.Api and Agent options in Mezhs.Agent.Api. Give reusable services only required values or typed sections; preserve browser project boundaries.
+- Preserve YAML override merging, explicit path semantics, relative path resolution and defaults. Validate values on property access or at the consuming boundary. Initialization loads configuration only. Missing sections use property defaults; do not validate cross-configuration connection references during initialization.
+- Remove unused Core and Agent version keys and Core transport.type. Use ushort for idleMinutes and positive commandTimeoutSeconds. Use unsigned conversion for nonnegative browser limits, preserving the existing int range. Permit empty Core connection lists and duplicate display names. Keep unique connection IDs.
 - Return the Agent workspace as DirectoryInfo and create the resolved directory on access.
 - Keep the default Agent API listener on loopback. Remove the mandatory Agent API loopback binding check. The deployment environment controls network access. Preserve Agent Web, client, CORS and diagnostic restrictions.
 - Ignore unused configuration keys. Do not add schema or reflection validation for unknown keys.
 - Use one typed policy hierarchy for configured and effective policy data. Effective execution policies refer to detached, read-only trees.
-- Preserve policy enforcement, command permissions, completion evidence, and snapshot contents. Restart recovery semantics remain unchanged.
+- Preserve the existing command registry, command behavior and action decision enums, YAML policy structure, policy enforcement, command permissions, completion evidence, and snapshot contents. Restart recovery semantics remain unchanged.
 - Do not introduce a live reload service, watchers, a template engine, or parallel configuration mechanisms.
 - Extract the initial message, policy instruction heading, truncation notice and completion guidance from AgentPromptBuilder into YAML. Reject an invalid null completion error instead of masking it.
 - Preserve command-result trust guidance, task and result data, nonrecursive replacement, prompt origins and custom DONE-required policy behavior.

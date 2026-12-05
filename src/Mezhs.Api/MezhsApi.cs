@@ -31,8 +31,8 @@ public static class MezhsApi
         builder.Services.AddSingleton(_ => new ChatStore(storageRoot));
         builder.Services.AddSingleton<ChatService>();
         builder.Services.AddSingleton(_ => new FileStore(storageRoot));
-        builder.Services.AddSingleton<IIntegrationHost>(services => new IntegrationHost(browserIdleMinutes, electronDirectory, services.GetRequiredService<ChatStore>()));
-        builder.Services.AddSingleton(services => new IntegrationRegistry(connections, services.GetRequiredService<IIntegrationHost>()));
+        builder.Services.AddSingleton(services => new IntegrationRegistry(connections,
+            new IntegrationHost(browserIdleMinutes, electronDirectory, services.GetRequiredService<ChatStore>())));
         builder.Services.AddSingleton<MessageService>();
         builder.Services.AddHostedService<MessageService>(
             services => services.GetRequiredService<MessageService>());

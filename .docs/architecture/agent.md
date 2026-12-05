@@ -39,7 +39,7 @@ The **policy** defines behavior.
 
 ### 5. Policy-Driven Behavior
 
-MEŽS uses the shared immutable YAML configuration container. `AgentOptions` loads configuration and materializes typed policy settings before publication. `InstructionsConfiguration` validates its optional sidecar. `PolicyRegistry` compiles effective policy settings and instruction references before host startup. Compiled policies are independent of later root initialization. `AgentPromptBuilder` uses effective YAML templates and substitutes values without interpreting placeholders in inserted text.
+MEŽS uses the shared immutable YAML configuration container. `AgentOptions` loads YAML at startup and exposes typed policy settings. `InstructionsConfiguration` loads its optional sidecar. Values are converted and checked on access. `PolicyRegistry` compiles effective policy settings and instruction references before host startup. Compiled policies are independent of later root initialization. `AgentPromptBuilder` uses effective YAML templates and substitutes values without interpreting placeholders in inserted text.
 
 Policies may define things such as:
 

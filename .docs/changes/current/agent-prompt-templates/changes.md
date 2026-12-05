@@ -179,3 +179,12 @@ Execution: exec_c94862f5e83441e1883e56b05e1065b7
 Execution: exec_710c3a1e9d404951b2b930dad5356599
 
 - Owner approved removing defensive initialization accessors. Use direct static configuration and source properties initialized explicitly before startup. Access before initialization is a programming error.
+
+### 2026-12-05 — CodeReview — Property names and implementation
+
+Execution: exec_07271446db9c4274834101f1d0fd27fc
+
+- Owner approved deriving YAML keys from property names where they match. Use explicit keys for external protocol names and structurally different paths only.
+- Applied approved corrections: roots load YAML without semantic validation, typed getters validate on access, optional sections default to empty mappings, nullable/unsigned conversion replaces custom numeric validation, command registry remains authoritative. Removed eager cross-configuration reference validation.
+- Kept browser project and lifecycle unchanged. IntegrationHost receives required values and is constructed by the registry factory rather than registered separately.
+- Updated design, specifications and regression fixtures. Automated verification and independent review remain pending. No finalization.

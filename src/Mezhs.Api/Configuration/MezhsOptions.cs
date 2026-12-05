@@ -5,70 +5,61 @@ namespace Mezhs.Configuration;
 
 public static class MezhsOptions
 {
-    private static Configuration? _config;
-    private static ConfigSource? _source;
-    private static Configuration Config => _config ?? throw new InvalidOperationException("Core configuration has not been initialized.");
-    private static ConfigSource Source => _source ?? throw new InvalidOperationException("Core configuration has not been initialized.");
+    private static Configuration Config { get; set; } = null!;
+    private static ConfigSource Source { get; set; } = null!;
 
     public static void Initialize(ConfigSource source)
     {
         source = source with { Path = Path.GetFullPath(source.Path) };
-        var candidate = YamlConfig.LoadOverridableYaml(source);
-
-        _ = candidate.GetSections("connections").Select(section => new ConnectionOptions(section)).ToArray();
-
-        _source = source;
-        _config = candidate;
+        Config = YamlConfig.LoadOverridableYaml(source);
+        Source = source;
     }
 
-    public static IReadOnlyList<ConnectionOptions> Connections => Array.AsReadOnly(Config.GetSections("connections").Select(section => new ConnectionOptions(section)).ToArray());
+    public static IReadOnlyList<ConnectionOptions> Connections => Array.AsReadOnly(
+        Config.GetSections(Configuration.MemberKey(nameof(Connections))).Select(section => new ConnectionOptions(section)).ToArray());
     public static IReadOnlyDictionary<string, object?> Extensions => new ReadOnlyDictionary<string, object?>(Config.GetMemberValue<Dictionary<string, object?>?>() ?? new());
 
     public static class Server
     {
-        public static string Listen => Config.GetValue<string?>("server", "listen") ?? "http://127.0.0.1:5050";
+        public static string Listen => Config.GetMemberSection(nameof(Server)).GetMemberValue<string?>() ?? "http://127.0.0.1:5050";
     }
 
     public static class Transport
     {
-        public static ushort IdleMinutes => Config.GetValue<ushort?>("transport", "idleMinutes") ?? 15;
-        public static string ElectronDirectory => YamlConfig.ResolvePath(Source, Config.GetValue<string?>("transport", "electronDirectory") ?? "electron");
+        public static ushort IdleMinutes => Config.GetMemberSection(nameof(Transport)).GetMemberValue<ushort?>() ?? 15;
+        public static string ElectronDirectory => YamlConfig.ResolvePath(Source, Config.GetMemberSection(nameof(Transport)).GetMemberValue<string?>() ?? "electron");
     }
 
     public static class Storage
     {
-        public static string Root => YamlConfig.ResolvePath(Source, Config.GetValue<string?>("storage", "root") ?? "data");
+        public static string Root => YamlConfig.ResolvePath(Source, Config.GetMemberSection(nameof(Storage)).GetMemberValue<string?>() ?? "data");
     }
-
 }
 
 public class ConnectionOptions(Configuration config)
 {
-    public virtual string Id { get; } = ReadId(config);
-    private string? ConfiguredName { get; } = NormalizeOptional(config.GetValue<string?>("name"));
-    public virtual string Name => ConfiguredName ?? Id;
-    public virtual string Integration { get; } = NormalizeOptional(config.GetMemberValue<string?>())
-        ?? throw new InvalidOperationException($"Integration is required on connection '{config.GetValue<string?>("id")}'.");
-    public virtual string? Workspace { get; } = NormalizeOptional(config.GetMemberValue<string?>());
-    public virtual string? DefaultModel { get; } = NormalizeOptional(config.GetMemberValue<string?>());
-    public virtual ConnectionLimitsOptions Limits { get; } = new(config.GetSection("limits") ?? new Configuration("{}"));
-
-    private static string ReadId(Configuration config)
+    public virtual string Id
     {
-        var id = config.GetValue<string?>("id")?.Trim() ?? string.Empty;
-        if (!Regex.IsMatch(id, "^[A-Za-z0-9_-]+$"))
-            throw new InvalidOperationException($"Connection id '{id}' must contain only letters, numbers, '-' or '_'.");
-        return id;
+        get
+        {
+            var id = config.GetMemberValue<string?>()?.Trim() ?? string.Empty;
+            return Regex.IsMatch(id, "^[A-Za-z0-9_-]+$")
+                ? id : throw new InvalidOperationException($"Connection id '{id}' must contain only letters, numbers, '-' or '_'.");
+        }
     }
+
+    public virtual string Name => NormalizeOptional(config.GetMemberValue<string?>()) ?? Id;
+    public virtual string Integration => NormalizeOptional(config.GetMemberValue<string?>())
+        ?? throw new InvalidOperationException($"Integration is required on connection '{Id}'.");
+    public virtual string? Workspace => NormalizeOptional(config.GetMemberValue<string?>());
+    public virtual string? DefaultModel => NormalizeOptional(config.GetMemberValue<string?>());
+    public virtual ConnectionLimitsOptions Limits => new(config.GetMemberSection());
 
     private static string? NormalizeOptional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 
 public class ConnectionLimitsOptions(Configuration config)
 {
-    public virtual int MaxParallel { get; } = Nonnegative(config.GetMemberValue<int?>() ?? 1, "maxParallel");
-    public virtual int MinInterval { get; } = Nonnegative(config.GetMemberValue<int?>() ?? 0, "minInterval");
-
-    private static int Nonnegative(int value, string name) =>
-        value >= 0 ? value : throw new InvalidOperationException($"limits.{name} must be nonnegative.");
+    public virtual int MaxParallel => checked((int)(config.GetMemberValue<uint?>() ?? 1));
+    public virtual int MinInterval => checked((int)(config.GetMemberValue<uint?>() ?? 0));
 }

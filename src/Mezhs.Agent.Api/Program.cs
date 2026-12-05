@@ -18,7 +18,7 @@ using Mezhs.Services;
 var configPath = ConfigPath.FindWithOverride(args, "agent.yaml");
 var coreConfigPath = ConfigPath.FindWithOverride(args, "mezhs.yaml", "--mezhs-config");
 MezhsOptions.Initialize(coreConfigPath);
-AgentOptions.Initialize(configPath, MezhsOptions.Connections.Select(connection => connection.Id).ToArray());
+AgentOptions.Initialize(configPath);
 InstructionsConfiguration.Initialize(configPath);
 var policies = new PolicyRegistry(AgentOptions.Policies, InstructionsConfiguration.Texts);
 var workspace = AgentOptions.Workspace.FullName;

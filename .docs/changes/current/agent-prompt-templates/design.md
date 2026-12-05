@@ -9,7 +9,9 @@ File: src/Mezhs.Api/Configuration/Configuration.cs
 - Add: public Configuration(string yaml) // Parse YAML content, not a path.
 - Add: private Configuration(YamlMappingNode root) // Internal child view over immutable memory.
 - Add: public T? GetValue<T>(params string[] keys) // Convert a value at the selected path.
-- Add: public T? GetMemberValue<T>([CallerMemberName] string? name = null) // Reject missing or empty names. Convert the initial character to lowercase and use GetValue. Explicit paths remain case-sensitive.
+- Add: public static string MemberKey(string name) // Lowercase initial character.
+- Add: public T? GetMemberValue<T>([CallerMemberName] string name = "") // Use member key.
+- Add: public Configuration GetMemberSection([CallerMemberName] string name = "") // Empty mapping when missing or null.
 - Add: public bool Contains(params string[] keys) // Distinguish absent keys from explicit null where required.
 - Add: public Configuration? GetSection(params string[] keys) // Mapping section; no serialization or parsing.
 - Add: public IReadOnlyList<Configuration> GetSections(params string[] keys) // Sequence of mapping sections.
@@ -34,11 +36,9 @@ File: src/Mezhs.Api/Configuration/YamlConfig.cs
 File: src/Mezhs.Api/Configuration/MezhsOptions.cs
 
 - Mod: public static class MezhsOptions // Root of mezhs.yaml.
-- Add: private static Configuration? _config
-- Add: private static ConfigSource? _source
-- Add: private static Configuration Config { get; } // Reject access before initialization.
+- Add: private static Configuration Config { get; set; } // Explicitly initialized before startup.
 - Add: public static void Initialize(ConfigSource source) // Explicit startup initialization and validation.
-- Mod: public static void Initialize(ConfigSource source) // Materialize typed connection sections before publication.
+- Mod: public static void Initialize(ConfigSource source) // Load YAML only.
 - Rem: public static int Version { get; } // Unused configuration key.
 - Mod: public static IReadOnlyList<ConnectionOptions> Connections { get; }
 - Mod: public static IReadOnlyDictionary<string, object?> Extensions { get; }
@@ -66,11 +66,9 @@ File: src/Mezhs.Api/Configuration/MezhsConfigLoader.cs
 File: src/Mezhs.Agent.Api/Configuration/AgentOptions.cs
 
 - Mod: public static class AgentOptions
-- Add: private static Configuration? _config
-- Add: private static ConfigSource? _source
-- Add: private static Configuration Config { get; }
-- Mod: public static void Initialize(ConfigSource source, IReadOnlyCollection<string>? coreConnectionIds = null) // Materialize typed policies and check Core connection references before publication.
-- Add: private static IReadOnlyDictionary<string, PolicySettings> ReadPolicies(Configuration candidate)
+- Add: private static Configuration Config { get; set; } // Explicitly initialized before startup.
+- Mod: public static void Initialize(ConfigSource source) // Load YAML only.
+- Add: private static string ReadPolicyId(string key) // Reject empty IDs on access.
 - Rem: public static int Version { get; } // Unused configuration key.
 - Mod: public static string AgentStorage { get; }
 - Mod: public static DirectoryInfo Workspace { get; } // Resolve the configured path and create the directory on access.
@@ -106,8 +104,7 @@ File: src/Mezhs.Agent.Api/Configuration/InstructionTextLoader.cs
 File: src/Mezhs.Agent.Api/Configuration/InstructionsConfiguration.cs
 
 - Add: public static class InstructionsConfiguration
-- Add: private static Configuration? _config
-- Add: public static void Initialize(ConfigSource agentSource) // Load optional adjacent sidecar. Validate candidate before publication; absent sidecar gives an empty texts mapping.
+- Add: public static void Initialize(ConfigSource agentSource) // Load optional sidecar; values are checked on access.
 - Add: public static IReadOnlyDictionary<string,string> Texts { get; }
 - Move: existing instruction ID and value validation from InstructionTextLoader.
 
@@ -138,7 +135,7 @@ File: src/Mezhs.Agent.Api/Policy/PolicyModels.cs
 - Mod: public virtual bool RequireDone { get; }
 - Mod: public virtual IReadOnlyList<string> RequiredSuccessfulCommands { get; }
 - Mod: public class PolicyLimitsSettings(Configuration config)
-- Mod: public virtual int CommandTimeoutSeconds { get; }
+- Mod: public virtual ushort CommandTimeoutSeconds { get; }
 - Move: existing command and environment normalization helpers from PolicyDecoder. Share command normalization between Commands and Completion.
 
 File: src/Mezhs.Agent.Api/Policy/PolicyDecoder.cs
@@ -226,11 +223,11 @@ ConfigPath -> YamlConfig -> Configuration(yaml content) -> static root initializ
 
 Configuration stores an immutable parsed mapping. GetValue converts selected scalar values with Convert.ChangeType and uses YamlDotNet for structured values. GetSection, GetSections and GetMapping return views over immutable memory. No file read or YAML reparse occurs when creating a section. Merge, WithSection and WithValue return independent configurations and never change their inputs. Use nullable types for optional values. Missing and explicit null values use the same property default through ??. Invalid scalar conversions surface from Convert.ChangeType. Use GetMemberValue for matching property names; keep explicit paths and differently named keys. Remove unused version and transport.type keys from shipped YAML and fixtures. Unsigned idleMinutes rejects values outside 0 through 65535. Core may have no connections or duplicate display names. Agent passes Workspace.FullName to services. Agent API uses its configured listener directly; other exposure restrictions remain unchanged.
 
-Static root initialization loads the candidate before publishing it. Core constructs typed connections before publication. Read other scalar values through their typed properties. Agent materializes typed policy settings and checks cross-configuration connection references before publication; it has no separate generic Validate pass. Initialization is sequential and must finish before consumers start; concurrent reinitialization is not supported. Failed initialization must not replace a previously valid configuration. Initialization is a startup operation, not a live reload feature. Existing services capture their required configuration values at composition time.
+Static root initialization loads the candidate before publishing it. Core and Agent read typed values on access; initialization loads YAML only. Agent connection lookup remains at the consuming boundary. Initialization is sequential and must finish before consumers start; concurrent reinitialization is not supported. Failed YAML loading must not replace a previously loaded configuration. Semantic value failures occur on access, not during loading. Initialization is a startup operation, not a live reload feature. Existing services capture their required configuration values at composition time.
 
 Ignore unused mapping keys. Do not maintain a second schema or implement reflection validation. Global messages are potentially incomplete defaults. Merge messages for each policy before validating required message values. Preserve instruction sidecar root tolerance and optional-file behavior.
 
-Core connection normalization belongs to ConnectionOptions. Initialize materializes typed connection sections before publication. IntegrationRegistry owns connection registration and duplicate-ID failure. Construct independent IntegrationLimits at the integration boundary.
+Core connection normalization belongs to ConnectionOptions. Typed connection properties validate values on access. IntegrationRegistry owns connection registration and duplicate-ID failure. Construct independent IntegrationLimits at the integration boundary.
 
 AgentOptions constructs typed policy instances over immutable effective mappings. PolicyDecoder expands instruction references through WithInstructions and compiles policy enforcement. Serialize existing effective policy fields and four new message fields only. Exclude container internals and configuration metadata. Existing compiled policies retain independent immutable settings when a root is initialized again. Restart recovery semantics remain unchanged.
 
@@ -238,7 +235,7 @@ Prompt composition uses nonrecursive substitution over the original template. Th
 
 ## PlanReview clarifications
 
-- Keep Core typed connection construction, and Agent policy/reference materialization, at their owning boundaries. Do not add generic root Validate passes. Compile cross-file instruction references and policy enforcement before host startup. Root initialization does not promise a transaction across separate configuration files.
+- Keep validation at the typed property or consuming boundary. Do not add generic root Validate passes. Compile cross-file instruction references and policy enforcement before host startup. Root initialization does not promise a transaction across separate configuration files.
 - Preserve trimmed, case-insensitive policy IDs and duplicate detection. Keep instruction text IDs case-sensitive and validate scalar, nonempty values, duplicate IDs and file-specific diagnostics.
 - Put defaults in virtual get-only instance properties and static root getters. Use nullable typed reads with ??. Explicit null overrides therefore use the same defaults as omitted values. Wrong scalar types fail through Convert.ChangeType. Returned collection values must not expose mutable backing YAML nodes. Test these boundaries without introducing another configuration abstraction.
 
@@ -272,7 +269,7 @@ File: .docs/architecture/core.md, .docs/architecture/agent.md, .docs/specificati
 
 - Mod: configuration and prompt contracts.
 
-Run Release build, architecture probes, policy decoder, browser limits, store, attachment, recovery and Agent API tests. Verify standalone migration, base and override merge, required values and ignored unused keys, optional sidecar, memory-only access, independent policies and effective snapshots. Include incomplete global message defaults completed by policy overrides, invalid effective messages, mutation attempts against exposed collections, and snapshot field-set comparison. Verify invalid policies fail before host startup. Test repeated initialization, failure without publication, and retention of existing service and policy settings. Verify prompt parity, raw task and JSON, literal placeholders and truncation boundary. Run isolated live Agent verification per project Testing override.
+Run Release build, architecture probes, policy decoder, browser limits, store, attachment, recovery and Agent API tests. Verify standalone migration, base and override merge, required values and ignored unused keys, optional sidecar, memory-only access, independent policies and effective snapshots. Include incomplete global message defaults completed by policy overrides, invalid effective messages, mutation attempts against exposed collections, and snapshot field-set comparison. Verify invalid policies fail before host startup. Test repeated initialization, failures on access, and retention of existing service and policy settings. Verify prompt parity, raw task and JSON, literal placeholders and truncation boundary. Run isolated live Agent verification per project Testing override.
 
 ## Change summary
 
@@ -286,3 +283,12 @@ Run Release build, architecture probes, policy decoder, browser limits, store, a
 - Verification files: 10 modified. Documentation files: 3 modified.
 - No new package, inheritance hierarchy, live reload service or separate template engine.
 - Independent PlanReview and owner approval required before Development.
+
+## Owner-approved simplification correction (2026-12-05)
+
+- Property getters derive matching YAML names from CallerMemberName. Keep explicit names for actual external contracts.
+- Static roots store directly assigned configuration and source properties. Do not validate references or values in Initialize. PolicyRegistry compilation still consumes effective policy fields before host startup.
+- Missing or null mapping sections use an empty mapping; optional policies and command collections may be empty. Required values fail on access.
+- Preserve the existing signed int browser limits range using unsigned conversion and a checked cast. Use positive ushort command timeout (1–65535 seconds).
+- Keep existing browser project, host interface and session lifetime. Remove only the independent IntegrationHost DI registration; construct the adapter where the registry needs it, with its required values. No new singleton or configuration project.
+- Keep command registry and enums. Use registry lookup and distinct read-only command lists, with default denial and reserved environment checks intact.

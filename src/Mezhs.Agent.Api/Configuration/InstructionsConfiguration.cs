@@ -7,16 +7,14 @@ namespace Mezhs.Agent.Configuration;
 
 public static class InstructionsConfiguration
 {
-    private static Config? _config;
+    private static Config Configuration { get; set; } = null!;
 
     public static void Initialize(ConfigSource agentSource)
     {
         var path = YamlConfig.ResolvePath(agentSource, "instructions.yaml");
         try
         {
-            var candidate = File.Exists(path) ? YamlConfig.LoadOverridableYaml(new ConfigSource(path, agentSource.Overridable)) : new Config("texts: {}");
-            _ = ReadTexts(candidate);
-            _config = candidate;
+            Configuration = File.Exists(path) ? YamlConfig.LoadOverridableYaml(new ConfigSource(path, agentSource.Overridable)) : new Config("{}");
         }
         catch (Exception ex) when (ex is not IOException and not UnauthorizedAccessException)
         {
@@ -24,12 +22,11 @@ public static class InstructionsConfiguration
         }
     }
 
-    public static IReadOnlyDictionary<string, string> Texts => ReadTexts(_config ?? throw new InvalidOperationException("Instructions configuration has not been initialized."));
+    public static IReadOnlyDictionary<string, string> Texts => ReadTexts();
 
-    private static IReadOnlyDictionary<string, string> ReadTexts(Config candidate)
+    private static IReadOnlyDictionary<string, string> ReadTexts()
     {
-        _ = candidate.GetSection("texts") ?? throw new InvalidOperationException("Expected a single YAML document with a 'texts' mapping.");
-        var values = candidate.GetValue<Dictionary<string, string?>>("texts") ?? throw new InvalidOperationException("Instruction texts are required.");
+        var values = Configuration.GetMemberValue<Dictionary<string, string?>?>(nameof(Texts)) ?? new();
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (id, value) in values)
         {
@@ -37,8 +34,7 @@ public static class InstructionsConfiguration
                 throw new InvalidOperationException("Instruction text IDs must be lowercase alphanumeric names (with _ or -).");
             if (string.IsNullOrWhiteSpace(value))
                 throw new InvalidOperationException($"Instruction text '{id}' must have a nonempty text value.");
-            if (!result.TryAdd(id, value.Trim()))
-                throw new InvalidOperationException($"Duplicate instruction text '{id}'.");
+            result.Add(id, value.Trim());
         }
         return new ReadOnlyDictionary<string, string>(result);
     }

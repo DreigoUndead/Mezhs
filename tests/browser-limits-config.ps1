@@ -46,14 +46,16 @@ static void Assert(bool value, string message)
 
 void Reject(string limits, string reason)
 {
-    try { Read(limits); }
-    catch (Exception) { return; }
+    var settings = Read(limits)[0].Limits;
+    try { _ = settings.MaxParallel; _ = settings.MinInterval; }
+    catch (OverflowException) { return; }
     throw new InvalidOperationException(reason);
 }
 
 void RejectConversion(string limits, string reason)
 {
-    try { Read(limits); }
+    var settings = Read(limits)[0].Limits;
+    try { _ = settings.MaxParallel; }
     catch (FormatException) { return; }
     throw new InvalidOperationException(reason);
 }
@@ -98,8 +100,8 @@ RejectConversion("""
         limits:
           maxParallel: unlimited
     """, "Nonnumeric limits did not fail through Convert.ChangeType.");
-Assert(MezhsOptions.Connections[0].Limits.MaxParallel == 3 && defaults[0].Limits.MaxParallel == 1,
-    "Failed initialization replaced published configuration or changed a captured connection.");
+Assert(bounded[0].Limits.MaxParallel == 3 && defaults[0].Limits.MaxParallel == 1,
+    "Reinitialization changed a captured connection.");
 var ignored = Read("""
     
         limits:
@@ -115,6 +117,20 @@ var nulls = Read("""
     """);
 Assert(nulls[0].Limits.MaxParallel == 1 && nulls[0].Limits.MinInterval == 0,
     "Explicit null limits must use the same property defaults as omitted limits.");
+var missingSection = Read("""
+    
+        limits: null
+    """);
+Assert(missingSection[0].Limits.MaxParallel == 1 && missingSection[0].Limits.MinInterval == 0,
+    "Null limits section must use defaults.");
+var memberProbe = new MemberProbe(new Configuration("idleMinutes: 7\nIdleMinutes: 9"));
+Assert(memberProbe.IdleMinutes == 7 && memberProbe.ExplicitValue == 9,
+    "Caller member lookup must use camel-case; explicit paths must remain case-sensitive.");
+File.WriteAllText(configPath, "connections: [{id: one, name: same, integration: mock}, {id: two, name: same, integration: mock}]");
+MezhsOptions.Initialize(new ConfigSource(configPath));
+Assert(MezhsOptions.Connections.Select(item => item.Id).SequenceEqual(new[] { "one", "two" }) &&
+       MezhsOptions.Connections.All(item => item.Name == "same"),
+    "Duplicate display names with distinct IDs must be allowed.");
 var pathSource = new ConfigSource(configPath);
 var configDirectory = Path.GetDirectoryName(Path.GetFullPath(configPath))!;
 foreach (var path in new[] { @"data", @"..\data", @"\data", Path.GetPathRoot(configDirectory)! + "data", Path.GetPathRoot(Environment.CurrentDirectory)!.TrimEnd((char)92) + "data", Path.GetPathRoot(configDirectory)!.TrimEnd((char)92) + "data" })
@@ -169,6 +185,12 @@ foreach (var id in new[] { "chatgpt-guest", "gemini-guest", "grok-account" })
 }
 
 Console.WriteLine("PASS: Browser YAML limits defaults, explicit unlimited, bounded values, invalid values and configured provider limits.");
+
+sealed class MemberProbe(Configuration config)
+{
+    public ushort IdleMinutes => config.GetMemberValue<ushort>()!;
+    public ushort ExplicitValue => config.GetValue<ushort>("IdleMinutes")!;
+}
 '@ | Set-Content -LiteralPath (Join-Path $temp 'Program.cs') -Encoding UTF8
 
     dotnet run --project (Join-Path $temp 'Test.csproj') -c Release -- $temp $root
