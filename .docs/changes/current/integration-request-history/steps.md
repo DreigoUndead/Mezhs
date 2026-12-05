@@ -22,4 +22,4 @@ Independent review confirmed the need for durable correlation, distinct HTTP and
 
 Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
 
-The owner rejected the call-site capture boundary. Replace it with mandatory session observation, verify it in Electron `34.5.8`, record the original review miss, and hand the revised plan to an independent reviewer.
+The owner rejected the call-site capture boundary. Replace it with mandatory session observation. Verify the transport boundaries with Electron `34.5.8` and direct C# loopback probes. Record the original review miss. The independent re-review confirmed the corrections and cleared the design for owner approval.
