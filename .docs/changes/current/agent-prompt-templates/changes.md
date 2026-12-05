@@ -167,3 +167,9 @@ Execution: exec_8a5465838d4b481ca871f97910c01b71
 - Owner approved validation at property access rather than separate eager validation passes. Use appropriate nullable and unsigned types and property defaults. Validate additional semantic constraints at the property or consuming boundary.
 - Owner approved treating missing configuration sections as empty mappings where properties provide defaults. Required individual values fail on access.
 - Pending: command enum design, remaining simplifications and automated verification. These decisions are recorded before implementation.
+
+### 2026-12-05 — CodeReview — Command identity decision
+
+Execution: exec_c94862f5e83441e1883e56b05e1065b7
+
+- Owner approved keeping the existing command registry, CommandBehavior and PolicyActionRuleDecision enums and YAML policy structure. Do not introduce a command-name enum or a second source of truth. Simplify normalization while retaining registry-based validation and policy enforcement.
