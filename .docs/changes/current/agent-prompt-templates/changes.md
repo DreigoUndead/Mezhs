@@ -158,3 +158,12 @@ Execution: exec_2bbda9da640441288c0e143322d6d677
 - Owner approved ignoring unused YAML keys. Remove explicit key lists and ValidateKeys. Do not add reflection-based schema validation in this task.
 - Retain consumed-value validation and policy enforcement until separately reviewed. Update affected tests and documentation; retain exact snapshot field-set checks in tests.
 - Pending: automated verification and resolution of remaining owner feedback before approval.
+
+### 2026-12-05 — CodeReview — Configuration access decisions
+
+Execution: exec_8a5465838d4b481ca871f97910c01b71
+
+- Owner confirmed that Core options belong to Mezhs.Api and Agent options to Mezhs.Agent.Api. Preserve project separation. Do not relocate the configuration roots or refactor the browser architecture in this task. Supply the isolated browser library with its required parameters or configuration object.
+- Owner approved validation at property access rather than separate eager validation passes. Use appropriate nullable and unsigned types and property defaults. Validate additional semantic constraints at the property or consuming boundary.
+- Owner approved treating missing configuration sections as empty mappings where properties provide defaults. Required individual values fail on access.
+- Pending: command enum design, remaining simplifications and automated verification. These decisions are recorded before implementation.
