@@ -10,8 +10,8 @@ const { accessToken, nativeChatRequirementsHeaders: getNativeHeaders } = require
 
 function testBrowser({ requirements, returnedHeaders, status = 200, providerAvailable = true,
   resourceNames = ["https://chatgpt.com/cdn/assets/manifest-currentbuild.js"],
-  scriptNames = [], providerResourceName = resourceNames[0], providerModuleId = "lXEa",
-  prepareResponse = null, pageUrl = "https://chatgpt.com/", readyState = "complete" }) {
+  providerResourceName = resourceNames[0], providerModuleId = "lXEa", importRuntime = null,
+  prepareResponse = null, pageUrl = "https://chatgpt.com/" }) {
   const calls = [];
   const imports = [];
   let resourceVisible = true;
@@ -30,12 +30,12 @@ function testBrowser({ requirements, returnedHeaders, status = 200, providerAvai
   // must share the same global object even when Resource Timing entries disappear.
   const context = vm.createContext({
     TextDecoder, URL, location: new URL(pageUrl),
-    document: { readyState, scripts: scriptNames.map(src => ({ src })) },
     performance: { getEntriesByType: () => resourceVisible
       ? resourceNames.map(name => ({ name }))
       : [] },
     __testImport: async url => {
       imports.push(url);
+      if (importRuntime) return importRuntime(url);
       return url === providerResourceName ? { __webpack_require__: loader } : {};
     },
     fetch: async (url, options) => {
@@ -100,8 +100,7 @@ test("native requirements discover versioned ChatGPT CDN runtime assets", async 
   const { window, imports, calls } = testBrowser({
     requirements: { token: "issued" },
     returnedHeaders: { "OpenAI-Sentinel-Chat-Requirements-Token": "issued" },
-    resourceNames: [runtime],
-    scriptNames: [manifest],
+    resourceNames: [runtime, manifest],
     providerResourceName: runtime
   });
 
@@ -134,13 +133,12 @@ test("nested native runtime discovery rejects paths outside the asset allowlist"
   assert.equal(calls.length, 0);
 });
 
-test("script tags supply ChatGPT asset candidates when Resource Timing is empty", async () => {
+test("Resource Timing supplies unique ChatGPT asset candidates without a DOM", async () => {
   const runtimeAsset = "https://chatgpt.com/cdn/assets/4813494d-currentbuild.js";
   const { window, imports, calls } = testBrowser({
     requirements: { token: "issued" },
     returnedHeaders: { "OpenAI-Sentinel-Chat-Requirements-Token": "issued" },
-    resourceNames: [],
-    scriptNames: [
+    resourceNames: [
       "https://attacker.example/cdn/assets/fake.js",
       "https://chatgpt.com/other/path/manifest.js",
       "https://chatgpt.com/cdn/assets/entry.client-currentbuild.js",
@@ -158,35 +156,20 @@ test("script tags supply ChatGPT asset candidates when Resource Timing is empty"
   assert.equal(calls.length, 1, "only one requirements prepare request");
 });
 
-test("untrusted script URLs cannot replace missing ChatGPT runtime", async () => {
-  const { window, imports, calls } = testBrowser({
-    requirements: { token: "issued" },
-    returnedHeaders: { "OpenAI-Sentinel-Chat-Requirements-Token": "issued" },
-    resourceNames: [],
-    scriptNames: ["https://untrusted.example/cdn/assets/manifest.js"]
-  });
-  await assert.rejects(
-    getNativeHeaders(window, {}, "access-secret"),
-    /not observed in this document/
-  );
-  assert.equal(imports.length, 0);
-  assert.equal(calls.length, 0);
-});
-
 test("failed discovery reports only fixed asset categories from the current renderer", async () => {
   const { window, calls, imports } = testBrowser({
-    resourceNames: ["https://chatgpt.com/unauth-mweb/runtime.js", "https://chatgpt.com/cdn/assets/theme.css"],
-    scriptNames: ["https://chatgpt.com/unauth-mweb/app.js",
-      "https://malicious.example/private-secret.js"],
-    pageUrl: "https://chatgpt.com/",
-    readyState: "complete"
+    resourceNames: ["https://chatgpt.com/unauth-mweb/runtime.js",
+      "https://chatgpt.com/cdn/assets/theme.css", "https://malicious.example/private-secret.js"]
   });
   await assert.rejects(
     getNativeHeaders(window, {}, "private-auth-secret"),
     error => {
       assert.match(error.message, /not observed in this document/);
-      assert.match(error.message,
-        /\[page=root,ready=complete,scripts=unauth_mweb,resources=cdn_assets,jsMask=6\]/);
+      const lookup = JSON.parse(error.message.split(" Lookup: ")[1]);
+      assert.equal(lookup.page, "root");
+      assert.equal(lookup.resources, "cdn_assets");
+      assert.equal(lookup.jsMask, 6);
+      assert.equal(lookup.runtimeCandidates, 0);
       assert.doesNotMatch(error.message, /private-secret|malicious\.example|private-auth-secret/);
       return true;
     }
@@ -200,13 +183,12 @@ test("native runtime diagnostics do not classify non-JavaScript suffixes as scri
     resourceNames: [
       "https://chatgpt.com/cdn/assets/not-a-script-jsonjs",
       "https://chatgpt.com/other/not-a-script-xjs"
-    ],
-    scriptNames: ["https://untrusted.example/not-a-script-xjs"]
+    ]
   });
   await assert.rejects(
     getNativeHeaders(window, {}, "synthetic-secret"),
     error => {
-      assert.match(error.message, /jsMask=0/);
+      assert.match(error.message, /"jsMask":0/);
       assert.match(error.message, /not observed in this document/);
       assert.doesNotMatch(error.message, /synthetic-secret/);
       return true;
@@ -261,7 +243,7 @@ test("missing runtime on a new renderer document still fails closed", async () =
   setResourceVisible(false);
   await assert.rejects(
     getNativeHeaders(window, {}, "access-secret"),
-    /not observed in this document \(resourceEntries=0, cachedProvider=false\)/
+    /not observed in this document\. Lookup: \{"resourceEntries":0,"runtimeCandidates":0/
   );
   assert.equal(imports.length, 0);
   assert.equal(calls.length, 0);
@@ -273,6 +255,38 @@ test("native requirements fail closed when frontend provider is unavailable", as
     getNativeHeaders(window, {}, "access-secret"),
     /native requirements provider export is unavailable/
   );
+  assert.equal(calls.length, 0);
+});
+
+test("failed lookup distinguishes imports, inspection failures, caches, and exports", async () => {
+  const asset = name => "https://chatgpt.com/cdn/assets/" + name + ".js";
+  const makeCandidate = () => callback =>
+    callback({ chatRequirements: null, proofToken: null, requirementsKey: null, turnstileToken: null });
+  const { window, calls } = testBrowser({
+    resourceNames: ["import-error", "inspection-error", "no-cache", "no-export", "rejected", "ambiguous"].map(asset),
+    importRuntime(url) {
+      if (url === asset("import-error")) throw new Error("private import error");
+      if (url === asset("inspection-error"))
+        return { get __webpack_require__() { throw new Error("private inspection error"); } };
+      if (url === asset("no-cache")) return {};
+      const record = f => ({ exports: { f } });
+      const cache = url === asset("no-export") ? { empty: { exports: {} } }
+        : url === asset("rejected") ? { invalid: record(() => "private export") }
+        : { first: record(makeCandidate()), second: record(makeCandidate()) };
+      return { __webpack_require__: { c: cache } };
+    }
+  });
+  await assert.rejects(getNativeHeaders(window, {}, "private-auth-secret"), error => {
+    assert.match(error.message, /native requirements provider export is unavailable/);
+    assert.deepEqual(JSON.parse(error.message.split(" Lookup: ")[1]), {
+      resourceEntries: 6, runtimeCandidates: 6, importSuccesses: 5, importFailures: 1,
+      inspectionFailures: 1, moduleCaches: 3, missingCaches: 1, unmatchedCaches: 2,
+      rejectedExports: 1, ambiguousCaches: 1,
+      page: "root", resources: "cdn_assets", jsMask: 1
+    });
+    assert.doesNotMatch(error.message, /https:\/\/|private/);
+    return true;
+  });
   assert.equal(calls.length, 0);
 });
 

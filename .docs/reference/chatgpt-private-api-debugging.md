@@ -57,8 +57,8 @@ Compare a **same-build, same-session** working request with the failing one. Kee
 
 | Symptom | What is established / next check |
 | --- | --- |
-| No verified native provider / missing Resource Timing entry | Check document lifecycle, loaded bundle and coordinator cache; do **not** infer unload or blindly resend |
-| Native export `lXE.f` unavailable | Frontend internals may have changed; inspect the current runtime interface |
+| Native requirements provider was not observed | Check `resourceEntries` and `runtimeCandidates` in the failed turn's `Lookup` object. Compare the renderer document with a working turn. |
+| Native requirements provider export is unavailable | Check import and inspection failures, then `missingCaches`, `unmatchedCaches`, `rejectedExports`, and `ambiguousCaches`. Use the first failing step to guide inspection of the current runtime. |
 | Requirements prepare HTTP 403 | Pre-submission authentication/requirements failed; inspect browser behavior, do not invent proof |
 | Conversation POST HTTP 403 | Backend rejected request; compare sequence and **header names**, not guessed server motives |
 | Conversation polling HTTP 429 | Read was rate-limited; back off, never resubmit an uncertain accepted turn |
@@ -69,7 +69,7 @@ Compare a **same-build, same-session** working request with the failing one. Kee
 
 ## Regressions and verification
 
-- `tests/chatgpt-rspack-signature.test.js`: genuine coordinator script in a synthetic Rspack cache, prepare callback, header filtering, lost Resource Timing and fresh-document fail-closed.
+- `tests/chatgpt-rspack-signature.test.js`: synthetic Rspack cache, prepare callback, header filtering, bounded lookup counts, lost Resource Timing and fresh-document fail-closed.
 - `tests/chatgpt-account-api.test.js`: semantic request, response ancestry and model metadata, polling/rate limits, citation handling and replay safety.
 - `tests/chatgpt-guest-composer.test.js`: delayed or empty guest text, login requirement, bounded timeouts and no replay in existing chats.
 - `tests/electron-rspack-inspection.test.js`: export diagnostics must not invoke private functions.

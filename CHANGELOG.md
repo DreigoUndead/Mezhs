@@ -2,6 +2,19 @@
 
 This changelog records project releases. One approved implementation merge creates one release version. Earlier work is recorded in Git history.
 
+## [0.11.5] - 2026-12-05
+
+### Changed
+- Report bounded lookup counts when ChatGPT's signed-in browser request preparation fails. The counts distinguish failed imports, missing caches, and unrecognized or ambiguous exports without recording credentials or response content.
+- Discover ChatGPT runtime assets through Resource Timing and reuse the verified function within its renderer document.
+
+### Verification and approval
+- The owner approved merging the published diagnostic. Isolated signed-in tests on `4a695b98` completed a new turn and a follow-up with matching replies and request parents.
+- The integrated candidate passed 144 Node tests, the typed C# ChatGPT protocol checks, and the Agent API Release build with zero warnings and errors.
+
+### Known limitations
+- The original lookup failure did not recur in the captured live test. The additional diagnostic is available to identify the failing step if it recurs.
+
 ## [0.11.4] - 2026-12-04
 
 ### Changed
