@@ -19,6 +19,18 @@ Write ordinary Markdown by default. Use supported declarative elements when layo
 </box>
 ```
 
+## Cite
+
+Use `Cite` with a literal reference ID (`<Cite ref="turn0search0"/>`) or a
+literal array (`<Cite refs={["turn0search0","turn0search1"]}/>`). Use only one
+of these attributes. Order and duplicate IDs are preserved. When the current
+message carries matching native `search_result_groups` data, each valid source
+opens its validated HTTP(S) URL. The label is the source title or URL host.
+Missing, malformed, conflicting or unsafe sources display `[source unavailable]`.
+Model-authored destination and title attributes are not accepted. The control
+cannot resolve references from other messages. Providers that do not supply
+source data continue to display unavailable indicators.
+
 ## Markdown inside declarative layout
 
 Whitespace used to indent nested rich controls is presentation formatting. In a known or Unknown rich container, **four leading spaces do not create an implicit code block**. Use an explicit fenced block or `CodeBlock` when source code is intended. Outside rich containers, ordinary Markdown still supports four-space indented code. This is a scope rule in the canonical Markdown parser, not a renderer-specific workaround.
