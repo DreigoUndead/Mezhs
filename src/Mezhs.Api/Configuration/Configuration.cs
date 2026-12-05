@@ -19,9 +19,11 @@ public sealed class Configuration
         if (node is null)
             return default;
 
+        var yaml = Serialize(node);
+        var deserializer = new DeserializerBuilder().Build();
         if (node is YamlScalarNode scalar)
         {
-            var value = new DeserializerBuilder().Build().Deserialize<object>(Serialize(node));
+            var value = deserializer.Deserialize<object>(yaml);
             if (value is null)
                 return default;
 
@@ -34,7 +36,7 @@ public sealed class Configuration
                 return (T?)Convert.ChangeType(scalar.Value, targetType, CultureInfo.InvariantCulture);
         }
 
-        return new DeserializerBuilder().Build().Deserialize<T>(Serialize(node));
+        return deserializer.Deserialize<T>(yaml);
     }
 
     public bool Contains(params string[] keys) => FindNode(keys) is not null;
@@ -66,11 +68,12 @@ public sealed class Configuration
             StringComparer.Ordinal));
     }
 
-    public void ValidateKeys(params string[] allowedKeys)
+    public Configuration ValidateKeys(params string[] allowedKeys)
     {
         foreach (var key in Root.Children.Keys)
             if (key is not YamlScalarNode scalar || !allowedKeys.Contains(scalar.Value, StringComparer.Ordinal))
                 throw new InvalidOperationException($"Unknown configuration key '{key}'.");
+        return this;
     }
 
     public Configuration Merge(Configuration overlay)

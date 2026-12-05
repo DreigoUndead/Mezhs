@@ -46,6 +46,14 @@ using Mezhs.Api.RichUi;
 using Mezhs.Api.Contracts.RichUi;
 using Microsoft.Data.Sqlite;
 
+foreach (var type in new[] { typeof(ConnectionOptions), typeof(ConnectionLimitsOptions), typeof(PolicySettings),
+    typeof(PolicyCommandSettings), typeof(PolicyEnvironmentSettings), typeof(PolicyCompletionSettings),
+    typeof(PolicyLimitsSettings), typeof(AgentRuntimeMessages) })
+{
+    Assert(type.GetProperties().All(property => property.GetMethod is { IsVirtual: true, IsFinal: false } && property.SetMethod is null),
+        $"Configuration type {type.Name} must expose only virtual get-only properties.");
+}
+
 IReadOnlyDictionary<string, PolicyContext> ReadAgent(ConfigSource source, IReadOnlyCollection<string>? connectionIds = null)
 {
     AgentOptions.Initialize(source, connectionIds);
@@ -293,7 +301,7 @@ try
         "Policy snapshot did not retain effective message overrides.");
     File.WriteAllText(overrideAgent, "policies:\n  low:\n    name: Overridden policy\n");
 
-    foreach (var invalid in new[] { "messages: {initial: null}", "messages: {unknownTemplate: text}" })
+    foreach (var invalid in new[] { "messages: {initial: null}", "messages: {initial: '   '}", "messages: {unknownTemplate: text}" })
     {
         File.WriteAllText(overrideAgent, invalid);
         var rejected = false;

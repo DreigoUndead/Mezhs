@@ -13,7 +13,7 @@ File: src/Mezhs.Api/Configuration/Configuration.cs
 - Add: public Configuration? GetSection(params string[] keys) // Mapping section; no serialization or parsing.
 - Add: public IReadOnlyList<Configuration> GetSections(params string[] keys) // Sequence of mapping sections.
 - Add: public IReadOnlyDictionary<string, Configuration> GetMapping(params string[] keys) // Dynamic mapping of sections.
-- Add: public void ValidateKeys(params string[] allowedKeys) // Reject unknown keys in a closed section.
+- Add: public Configuration ValidateKeys(params string[] allowedKeys) // Reject unknown keys in a closed section and return the same container.
 - Add: public Configuration Merge(Configuration overlay) // Return an independent merged configuration.
 - Add: public Configuration WithSection(string key, Configuration section) // Replace one section in an independent configuration.
 - Add: public Configuration WithValue(string key, string value) // Replace one scalar in an independent configuration.
@@ -47,16 +47,16 @@ File: src/Mezhs.Api/Configuration/MezhsOptions.cs
 - Add: public static class Server { public static string Listen { get; } }
 - Add: public static class Transport { public static string Type { get; } public static int IdleMinutes { get; } public static string ElectronDirectory { get; } }
 - Add: public static class Storage { public static string Root { get; } }
-- Mod: public sealed class ConnectionOptions(Configuration config) // Independent configuration section.
-- Mod: public string Id { get; }
-- Mod: public string Name { get; }
-- Mod: public string Integration { get; }
-- Mod: public string? Workspace { get; }
-- Mod: public string? DefaultModel { get; }
-- Mod: public ConnectionLimitsOptions Limits { get; }
-- Add: public sealed class ConnectionLimitsOptions(Configuration config)
-- Add: public int MaxParallel { get; }
-- Add: public int MinInterval { get; }
+- Mod: public class ConnectionOptions(Configuration config) // Independent configuration section.
+- Mod: public virtual string Id { get; }
+- Mod: public virtual string Name { get; }
+- Mod: public virtual string Integration { get; }
+- Mod: public virtual string? Workspace { get; }
+- Mod: public virtual string? DefaultModel { get; }
+- Mod: public virtual ConnectionLimitsOptions Limits { get; }
+- Add: public class ConnectionLimitsOptions(Configuration config)
+- Add: public virtual int MaxParallel { get; }
+- Add: public virtual int MinInterval { get; }
 - Move: existing Core normalization and validation helpers from MezhsConfigLoader to the root and connection classes.
 
 File: src/Mezhs.Api/Configuration/MezhsConfigLoader.cs
@@ -79,17 +79,17 @@ File: src/Mezhs.Agent.Api/Configuration/AgentOptions.cs
 - Rem: public sealed class AgentServerOptions
 - Rem: public Dictionary<string, object?> PolicyDefinitions { get; set; }
 - Rem: public AgentRuntimeMessages Messages { get; set; } // Global defaults are not a complete effective section.
-- Mod: public sealed class AgentRuntimeMessages(Configuration config)
-- Mod: public string Continue { get; }
-- Mod: public string PolicyCorrection { get; }
-- Mod: public string CommandCorrection { get; }
-- Mod: public string CommandResults { get; }
-- Mod: public string ProtocolIntro { get; }
-- Mod: public string ShellContext { get; }
-- Add: public string Initial { get; }
-- Add: public string PolicyInstructions { get; }
-- Add: public string TruncationNotice { get; }
-- Add: public string CompletionGuidance { get; }
+- Mod: public class AgentRuntimeMessages(Configuration config)
+- Mod: public virtual string Continue { get; }
+- Mod: public virtual string PolicyCorrection { get; }
+- Mod: public virtual string CommandCorrection { get; }
+- Mod: public virtual string CommandResults { get; }
+- Mod: public virtual string ProtocolIntro { get; }
+- Mod: public virtual string ShellContext { get; }
+- Add: public virtual string Initial { get; }
+- Add: public virtual string PolicyInstructions { get; }
+- Add: public virtual string TruncationNotice { get; }
+- Add: public virtual string CompletionGuidance { get; }
 
 File: src/Mezhs.Agent.Api/Configuration/AgentConfigLoader.cs
 
@@ -118,27 +118,27 @@ File: src/Mezhs.Agent.Api/Policy/PolicyModels.cs
 - Rem: public sealed class PolicyEnvironmentDefinition
 - Rem: public sealed class PolicyCompletionDefinition
 - Rem: public sealed class PolicyLimitsDefinition
-- Mod: public sealed class PolicySettings(Configuration config, string id)
+- Mod: public class PolicySettings(Configuration config, string id)
 - Add: internal PolicySettings WithInstructions(string instructions)
-- Mod: public string Name { get; }
-- Mod: public string ConnectionId { get; }
-- Mod: public string? DefaultModel { get; }
-- Mod: public string Instructions { get; }
-- Mod: public PolicyCommandSettings Commands { get; }
-- Mod: public PolicyEnvironmentSettings Environment { get; }
-- Mod: public PolicyCompletionSettings Completion { get; }
-- Mod: public PolicyLimitsSettings Limits { get; }
-- Mod: public AgentRuntimeMessages Messages { get; }
-- Mod: public sealed class PolicyCommandSettings(Configuration config)
-- Mod: public IReadOnlyList<string> Allow { get; }
-- Mod: public IReadOnlyList<string> Deny { get; }
-- Mod: public sealed class PolicyEnvironmentSettings(Configuration config)
-- Mod: public IReadOnlyList<string> Allow { get; }
-- Mod: public sealed class PolicyCompletionSettings(Configuration config)
-- Mod: public bool RequireDone { get; }
-- Mod: public IReadOnlyList<string> RequiredSuccessfulCommands { get; }
-- Mod: public sealed class PolicyLimitsSettings(Configuration config)
-- Mod: public int CommandTimeoutSeconds { get; }
+- Mod: public virtual string Name { get; }
+- Mod: public virtual string ConnectionId { get; }
+- Mod: public virtual string? DefaultModel { get; }
+- Mod: public virtual string Instructions { get; }
+- Mod: public virtual PolicyCommandSettings Commands { get; }
+- Mod: public virtual PolicyEnvironmentSettings Environment { get; }
+- Mod: public virtual PolicyCompletionSettings Completion { get; }
+- Mod: public virtual PolicyLimitsSettings Limits { get; }
+- Mod: public virtual AgentRuntimeMessages Messages { get; }
+- Mod: public class PolicyCommandSettings(Configuration config)
+- Mod: public virtual IReadOnlyList<string> Allow { get; }
+- Mod: public virtual IReadOnlyList<string> Deny { get; }
+- Mod: public class PolicyEnvironmentSettings(Configuration config)
+- Mod: public virtual IReadOnlyList<string> Allow { get; }
+- Mod: public class PolicyCompletionSettings(Configuration config)
+- Mod: public virtual bool RequireDone { get; }
+- Mod: public virtual IReadOnlyList<string> RequiredSuccessfulCommands { get; }
+- Mod: public class PolicyLimitsSettings(Configuration config)
+- Mod: public virtual int CommandTimeoutSeconds { get; }
 - Move: existing command and environment normalization helpers from PolicyDecoder. Share command normalization between Commands and Completion.
 
 File: src/Mezhs.Agent.Api/Policy/PolicyDecoder.cs
@@ -226,7 +226,7 @@ ConfigPath -> YamlConfig -> Configuration(yaml content) -> static root initializ
 
 Configuration stores an immutable parsed mapping. GetValue converts selected scalar values with Convert.ChangeType and uses YamlDotNet for structured values. GetSection, GetSections and GetMapping return views over immutable memory. No file read or YAML reparse occurs when creating a section. Merge, WithSection and WithValue return independent configurations and never change their inputs. Use nullable types for optional values. Missing and explicit null values use the same property default through ??. Invalid scalar conversions surface from Convert.ChangeType.
 
-Static root initialization loads the candidate before publishing it. Core retains its host and connection constraints. Agent checks closed root keys, materializes typed policy settings and checks cross-configuration connection references before publication; it has no separate generic Validate pass. Initialization is sequential and must finish before consumers start; concurrent reinitialization is not supported. Failed initialization must not replace a previously valid configuration. Initialization is a startup operation, not a live reload feature. Existing services capture their required configuration values at composition time.
+Static root initialization loads the candidate before publishing it. Core constructs typed connections before publication. Read other scalar values through their typed properties. Agent checks closed root keys, materializes typed policy settings and checks cross-configuration connection references before publication; it has no separate generic Validate pass. Initialization is sequential and must finish before consumers start; concurrent reinitialization is not supported. Failed initialization must not replace a previously valid configuration. Initialization is a startup operation, not a live reload feature. Existing services capture their required configuration values at composition time.
 
 Validate closed mapping keys and preserve existing open mapping contracts. Global messages are potentially incomplete defaults. Merge messages for each policy before validating required message values. Preserve instruction sidecar root tolerance and optional-file behavior.
 
@@ -240,7 +240,7 @@ Prompt composition uses nonrecursive substitution over the original template. Th
 
 - Keep Core closed-key checks and typed connection construction, and Agent policy/reference materialization, at their owning boundaries. Do not add generic root Validate passes. Compile cross-file instruction references and policy enforcement before host startup. Root initialization does not promise a transaction across separate configuration files.
 - Preserve trimmed, case-insensitive policy IDs and duplicate detection. Keep instruction text IDs case-sensitive and validate scalar, nonempty values, duplicate IDs and file-specific diagnostics.
-- Put defaults in get-only properties and use nullable typed reads with ??. Explicit null overrides therefore use the same defaults as omitted values. Wrong scalar types fail through Convert.ChangeType. Returned collection values must not expose mutable backing YAML nodes. Test these boundaries without introducing another configuration abstraction.
+- Put defaults in virtual get-only instance properties and static root getters. Use nullable typed reads with ??. Explicit null overrides therefore use the same defaults as omitted values. Wrong scalar types fail through Convert.ChangeType. Returned collection values must not expose mutable backing YAML nodes. Test these boundaries without introducing another configuration abstraction.
 
 ## Owner decisions
 

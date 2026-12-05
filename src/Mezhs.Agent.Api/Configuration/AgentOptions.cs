@@ -58,34 +58,20 @@ public static class AgentOptions
     }
 }
 
-public sealed class AgentRuntimeMessages
+public class AgentRuntimeMessages(Config config)
 {
-    public AgentRuntimeMessages(Config config)
-    {
-        config.ValidateKeys("continue", "policyCorrection", "commandCorrection", "commandResults", "protocolIntro", "shellContext", "initial", "policyInstructions", "truncationNotice", "completionGuidance");
-        Continue = Required(config, "continue");
-        PolicyCorrection = Required(config, "policyCorrection");
-        CommandCorrection = Required(config, "commandCorrection");
-        CommandResults = Required(config, "commandResults");
-        ProtocolIntro = Required(config, "protocolIntro");
-        ShellContext = Required(config, "shellContext");
-        Initial = Required(config, "initial");
-        PolicyInstructions = Required(config, "policyInstructions");
-        TruncationNotice = Required(config, "truncationNotice");
-        CompletionGuidance = Required(config, "completionGuidance");
-    }
-
-    public string Continue { get; }
-    public string PolicyCorrection { get; }
-    public string CommandCorrection { get; }
-    public string CommandResults { get; }
-    public string ProtocolIntro { get; }
-    public string ShellContext { get; }
-    public string Initial { get; }
-    public string PolicyInstructions { get; }
-    public string TruncationNotice { get; }
-    public string CompletionGuidance { get; }
+    public virtual string Continue { get; } = Required(config.ValidateKeys("continue", "policyCorrection", "commandCorrection", "commandResults", "protocolIntro", "shellContext", "initial", "policyInstructions", "truncationNotice", "completionGuidance"), "continue");
+    public virtual string PolicyCorrection { get; } = Required(config, "policyCorrection");
+    public virtual string CommandCorrection { get; } = Required(config, "commandCorrection");
+    public virtual string CommandResults { get; } = Required(config, "commandResults");
+    public virtual string ProtocolIntro { get; } = Required(config, "protocolIntro");
+    public virtual string ShellContext { get; } = Required(config, "shellContext");
+    public virtual string Initial { get; } = Required(config, "initial");
+    public virtual string PolicyInstructions { get; } = Required(config, "policyInstructions");
+    public virtual string TruncationNotice { get; } = Required(config, "truncationNotice");
+    public virtual string CompletionGuidance { get; } = Required(config, "completionGuidance");
 
     private static string Required(Config config, string key) =>
-        config.GetValue<string?>(key) ?? throw new InvalidOperationException($"messages.{key} is required.");
+        config.GetValue<string?>(key) is { } value && !string.IsNullOrWhiteSpace(value)
+            ? value : throw new InvalidOperationException($"messages.{key} is required.");
 }

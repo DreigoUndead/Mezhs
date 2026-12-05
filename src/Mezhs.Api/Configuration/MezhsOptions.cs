@@ -19,13 +19,6 @@ public static class MezhsOptions
         candidate.GetSection("transport")?.ValidateKeys("type", "idleMinutes", "electronDirectory");
         candidate.GetSection("storage")?.ValidateKeys("root");
 
-        _ = candidate.GetValue<int?>("version");
-        _ = candidate.GetValue<string?>("server", "listen");
-        _ = candidate.GetValue<string?>("transport", "type");
-        _ = candidate.GetValue<int?>("transport", "idleMinutes");
-        _ = candidate.GetValue<string?>("transport", "electronDirectory");
-        _ = candidate.GetValue<string?>("storage", "root");
-        _ = candidate.GetValue<Dictionary<string, object?>?>("extensions");
         _ = candidate.GetSections("connections").Select(section => new ConnectionOptions(section)).ToArray();
 
         _source = source;
@@ -55,42 +48,33 @@ public static class MezhsOptions
 
 }
 
-public sealed class ConnectionOptions
+public class ConnectionOptions(Configuration config)
 {
-    public ConnectionOptions(Configuration config)
-    {
-        config.ValidateKeys("id", "name", "integration", "workspace", "defaultModel", "limits");
-        Id = config.GetValue<string?>("id")?.Trim() ?? string.Empty;
-        if (!Regex.IsMatch(Id, "^[A-Za-z0-9_-]+$"))
-            throw new InvalidOperationException($"Connection id '{Id}' must contain only letters, numbers, '-' or '_'.");
-        Name = NormalizeOptional(config.GetValue<string?>("name")) ?? Id;
-        Integration = NormalizeOptional(config.GetValue<string?>("integration")) ?? throw new InvalidOperationException($"Integration is required on connection '{Id}'.");
-        Workspace = NormalizeOptional(config.GetValue<string?>("workspace"));
-        DefaultModel = NormalizeOptional(config.GetValue<string?>("defaultModel"));
-        Limits = new ConnectionLimitsOptions(config.GetSection("limits") ?? new Configuration("{}"));
-        if (Limits.MaxParallel < 0 || Limits.MinInterval < 0)
-            throw new InvalidOperationException($"Connection '{Id}' limits must be nonnegative integers.");
-    }
+    public virtual string Id { get; } = ReadId(config.ValidateKeys("id", "name", "integration", "workspace", "defaultModel", "limits"));
+    private string? ConfiguredName { get; } = NormalizeOptional(config.GetValue<string?>("name"));
+    public virtual string Name => ConfiguredName ?? Id;
+    public virtual string Integration { get; } = NormalizeOptional(config.GetValue<string?>("integration"))
+        ?? throw new InvalidOperationException($"Integration is required on connection '{config.GetValue<string?>("id")}'.");
+    public virtual string? Workspace { get; } = NormalizeOptional(config.GetValue<string?>("workspace"));
+    public virtual string? DefaultModel { get; } = NormalizeOptional(config.GetValue<string?>("defaultModel"));
+    public virtual ConnectionLimitsOptions Limits { get; } = new(config.GetSection("limits") ?? new Configuration("{}"));
 
-    public string Id { get; }
-    public string Name { get; }
-    public string Integration { get; }
-    public string? Workspace { get; }
-    public string? DefaultModel { get; }
-    public ConnectionLimitsOptions Limits { get; }
+    private static string ReadId(Configuration config)
+    {
+        var id = config.GetValue<string?>("id")?.Trim() ?? string.Empty;
+        if (!Regex.IsMatch(id, "^[A-Za-z0-9_-]+$"))
+            throw new InvalidOperationException($"Connection id '{id}' must contain only letters, numbers, '-' or '_'.");
+        return id;
+    }
 
     private static string? NormalizeOptional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 
-public sealed class ConnectionLimitsOptions
+public class ConnectionLimitsOptions(Configuration config)
 {
-    public ConnectionLimitsOptions(Configuration config)
-    {
-        config.ValidateKeys("maxParallel", "minInterval");
-        MaxParallel = config.GetValue<int?>("maxParallel") ?? MaxParallel;
-        MinInterval = config.GetValue<int?>("minInterval") ?? MinInterval;
-    }
+    public virtual int MaxParallel { get; } = Nonnegative(config.ValidateKeys("maxParallel", "minInterval").GetValue<int?>("maxParallel") ?? 1, "maxParallel");
+    public virtual int MinInterval { get; } = Nonnegative(config.GetValue<int?>("minInterval") ?? 0, "minInterval");
 
-    public int MaxParallel { get; } = 1;
-    public int MinInterval { get; } = 0;
+    private static int Nonnegative(int value, string name) =>
+        value >= 0 ? value : throw new InvalidOperationException($"limits.{name} must be nonnegative.");
 }

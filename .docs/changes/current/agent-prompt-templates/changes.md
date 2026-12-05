@@ -118,3 +118,13 @@ Execution: exec_fd385fbf4272491289091e72119f6993
 - Changed: Removed `MezhsOptions.Validate` as well. Core initialization now checks closed mapping keys and materializes typed connection sections before publishing the candidate. Scalar conversion remains in `Configuration.GetValue<T>`; defaults remain in the property declarations.
 - Preserved: Invalid connection values still fail before the new Core configuration is published. Connection identity and limits constraints remain in `ConnectionOptions`; duplicate connection IDs fail naturally when `IntegrationRegistry` builds its dictionary.
 - Changed: Updated the design and architecture test to prevent either root-level Validate pass from returning.
+
+### 2026-12-05 — CodeReview — Owner correction
+
+Execution: exec_c816aaf472474163adc2fd54d557c8ad
+
+- Completed: Release build (13678), browser configuration (13680), policy and override regression tests (13681), Core architecture (13684) and Agent architecture (13685) passed at 49a82da1. Existing compiler and npm warnings remain.
+- Changed: Implemented virtual get-only instance configuration properties with defaults in property declarations. Kept eager typed instance construction and removed repeated Core scalar reads during initialization. Closed-key checks return the same configuration to support property initialization.
+- Preserved: Required templates must be nonblank. Connection limit and policy timeout constraints remain in their owning typed settings.
+- Changed: Added a reflection test for the requested property contract and a blank-template override regression test.
+- Pending: Repeat affected verification and independent review before owner approval. Prior partial live verification and accepted waiver remain recorded above; assess whether the correction invalidates that evidence.

@@ -4,52 +4,31 @@ using Config = Mezhs.Configuration.Configuration;
 
 namespace Mezhs.Agent.Policy;
 
-public sealed class PolicySettings
+public class PolicySettings(Config config, string id)
 {
-    private Config Config { get; }
-    private string Id { get; }
+    private Config Config { get; } = config.ValidateKeys("name", "connectionId", "defaultModel", "instructions", "commands", "environment", "completion", "limits", "messages");
+    private string Id { get; } = id;
 
-    public PolicySettings(Config config, string id)
-    {
-        Config = config;
-        Id = id;
-        Config.ValidateKeys("name", "connectionId", "defaultModel", "instructions", "commands", "environment", "completion", "limits", "messages");
-        Name = config.GetValue<string?>("name")?.Trim() is { Length: > 0 } name ? name : id;
-        ConnectionId = config.GetValue<string?>("connectionId")?.Trim() is { Length: > 0 } connectionId
-            ? connectionId : throw new InvalidOperationException($"policies.{id}.connectionId is required.");
-        DefaultModel = config.GetValue<string?>("defaultModel")?.Trim() is { Length: > 0 } model ? model : null;
-        Instructions = config.GetValue<string?>("instructions")?.Trim() ?? string.Empty;
-        Commands = new PolicyCommandSettings(config.GetSection("commands") ?? throw new InvalidOperationException($"policies.{id}.commands is required."));
-        Environment = new PolicyEnvironmentSettings(config.GetSection("environment") ?? new Config("{}"));
-        Completion = new PolicyCompletionSettings(config.GetSection("completion") ?? throw new InvalidOperationException($"policies.{id}.completion is required."));
-        Limits = new PolicyLimitsSettings(config.GetSection("limits") ?? throw new InvalidOperationException($"policies.{id}.limits is required."));
-        Messages = new AgentRuntimeMessages(config.GetSection("messages") ?? throw new InvalidOperationException($"policies.{id}.messages is required."));
-    }
+    public virtual string Name { get; } = NormalizeOptional(config.GetValue<string?>("name")) ?? id;
+    public virtual string ConnectionId { get; } = NormalizeOptional(config.GetValue<string?>("connectionId"))
+        ?? throw new InvalidOperationException($"policies.{id}.connectionId is required.");
+    public virtual string? DefaultModel { get; } = NormalizeOptional(config.GetValue<string?>("defaultModel"));
+    public virtual string Instructions { get; } = config.GetValue<string?>("instructions")?.Trim() ?? string.Empty;
+    public virtual PolicyCommandSettings Commands { get; } = new(config.GetSection("commands") ?? throw new InvalidOperationException($"policies.{id}.commands is required."));
+    public virtual PolicyEnvironmentSettings Environment { get; } = new(config.GetSection("environment") ?? new Config("{}"));
+    public virtual PolicyCompletionSettings Completion { get; } = new(config.GetSection("completion") ?? throw new InvalidOperationException($"policies.{id}.completion is required."));
+    public virtual PolicyLimitsSettings Limits { get; } = new(config.GetSection("limits") ?? throw new InvalidOperationException($"policies.{id}.limits is required."));
+    public virtual AgentRuntimeMessages Messages { get; } = new(config.GetSection("messages") ?? throw new InvalidOperationException($"policies.{id}.messages is required."));
 
     internal PolicySettings WithInstructions(string instructions) => new(Config.WithValue("instructions", instructions), Id);
 
-    public string Name { get; }
-    public string ConnectionId { get; }
-    public string? DefaultModel { get; }
-    public string Instructions { get; }
-    public PolicyCommandSettings Commands { get; }
-    public PolicyEnvironmentSettings Environment { get; }
-    public PolicyCompletionSettings Completion { get; }
-    public PolicyLimitsSettings Limits { get; }
-    public AgentRuntimeMessages Messages { get; }
+    private static string? NormalizeOptional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }
 
-public sealed class PolicyCommandSettings
+public class PolicyCommandSettings(Config config)
 {
-    public PolicyCommandSettings(Config config)
-    {
-        config.ValidateKeys("allow", "deny");
-        Allow = NormalizeCommandNames(config.GetValue<List<string?>?>("allow"), "commands.allow");
-        Deny = NormalizeCommandNames(config.GetValue<List<string?>?>("deny"), "commands.deny");
-    }
-
-    public IReadOnlyList<string> Allow { get; }
-    public IReadOnlyList<string> Deny { get; }
+    public virtual IReadOnlyList<string> Allow { get; } = NormalizeCommandNames(config.ValidateKeys("allow", "deny").GetValue<List<string?>?>("allow"), "commands.allow");
+    public virtual IReadOnlyList<string> Deny { get; } = NormalizeCommandNames(config.GetValue<List<string?>?>("deny"), "commands.deny");
 
     internal static IReadOnlyList<string> NormalizeCommandNames(
         IEnumerable<string?>? values,
@@ -69,15 +48,9 @@ public sealed class PolicyCommandSettings
     }
 }
 
-public sealed class PolicyEnvironmentSettings
+public class PolicyEnvironmentSettings(Config config)
 {
-    public PolicyEnvironmentSettings(Config config)
-    {
-        config.ValidateKeys("allow");
-        Allow = NormalizeEnvironmentNames(config.GetValue<List<string?>?>("allow"), "environment.allow");
-    }
-
-    public IReadOnlyList<string> Allow { get; }
+    public virtual IReadOnlyList<string> Allow { get; } = NormalizeEnvironmentNames(config.ValidateKeys("allow").GetValue<List<string?>?>("allow"), "environment.allow");
 
     private static IReadOnlyList<string> NormalizeEnvironmentNames(
         IEnumerable<string?>? values,
@@ -99,28 +72,16 @@ public sealed class PolicyEnvironmentSettings
     }
 }
 
-public sealed class PolicyCompletionSettings
+public class PolicyCompletionSettings(Config config)
 {
-    public PolicyCompletionSettings(Config config)
-    {
-        config.ValidateKeys("requireDone", "requiredSuccessfulCommands");
-        RequireDone = config.GetValue<bool?>("requireDone") ?? RequireDone;
-        RequiredSuccessfulCommands = PolicyCommandSettings.NormalizeCommandNames(config.GetValue<List<string?>?>("requiredSuccessfulCommands"), "completion.requiredSuccessfulCommands");
-    }
-
-    public bool RequireDone { get; } = true;
-    public IReadOnlyList<string> RequiredSuccessfulCommands { get; }
+    public virtual bool RequireDone { get; } = config.ValidateKeys("requireDone", "requiredSuccessfulCommands").GetValue<bool?>("requireDone") ?? true;
+    public virtual IReadOnlyList<string> RequiredSuccessfulCommands { get; } = PolicyCommandSettings.NormalizeCommandNames(config.GetValue<List<string?>?>("requiredSuccessfulCommands"), "completion.requiredSuccessfulCommands");
 }
 
-public sealed class PolicyLimitsSettings
+public class PolicyLimitsSettings(Config config)
 {
-    public PolicyLimitsSettings(Config config)
-    {
-        config.ValidateKeys("commandTimeoutSeconds");
-        CommandTimeoutSeconds = config.GetValue<int?>("commandTimeoutSeconds") ?? CommandTimeoutSeconds;
-        if (CommandTimeoutSeconds < 1)
-            throw new InvalidOperationException("limits.commandTimeoutSeconds must be positive.");
-    }
+    public virtual int CommandTimeoutSeconds { get; } = Positive(config.ValidateKeys("commandTimeoutSeconds").GetValue<int?>("commandTimeoutSeconds") ?? 120);
 
-    public int CommandTimeoutSeconds { get; } = 120;
+    private static int Positive(int value) =>
+        value > 0 ? value : throw new InvalidOperationException("limits.commandTimeoutSeconds must be positive.");
 }
