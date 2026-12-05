@@ -1118,6 +1118,14 @@
       "raw": "../../architecture/agent.md"
     },
     {
+      "from": 65,
+      "to": {
+        "type": "file",
+        "path": 6
+      },
+      "raw": "../../architecture/security.md"
+    },
+    {
       "from": 66,
       "to": {
         "type": "file",
