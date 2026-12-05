@@ -277,6 +277,49 @@ var commentPass = commentDoc.Document.Valid && commentDoc.Commands.Count == 1 &&
     commentDoc.Document.Nodes.SelectMany(Walk).Any(n => n.Kind == "element" && n.Name == "text");
 Console.WriteLine($"{(commentPass ? "PASS" : "FAIL")}: HTML literal lowering restores rich elements");
 if (!commentPass) failures++;
+var citationParser = new RichDocumentParser(Registry.RichTags);
+var citationArray = citationParser.Parse("""<Cite refs={["turn0search0",null,"turn0search0"]}/>""");
+var citationArrayNode = citationArray.Document.Nodes.SelectMany(Walk)
+    .SingleOrDefault(n => n.Kind == "element" && n.Name == "Cite");
+var citationArrayPass = citationArray.Document.Valid && citationArray.Commands.Count == 0 &&
+    citationArrayNode?.Attributes?.TryGetValue("refs", out var encodedRefs) == true &&
+    encodedRefs.StartsWith("json:") &&
+    Uri.UnescapeDataString(encodedRefs[5..]) == """["turn0search0",null,"turn0search0"]""";
+Console.WriteLine($"{(citationArrayPass ? "PASS" : "FAIL")}: Cite accepts bounded literal refs with exact order");
+if (!citationArrayPass) failures++;
+var citationInvalid = new[]
+{
+    """<Cite refs="json:%5B%22turn0search0%22%5D"/>""",
+    "<Cite refs/>",
+    "<Cite refs={true}/>",
+    "<Cite refs={42}/>",
+    "<Cite refs={{id:1}}/>",
+    "<box gap={[1,2]}>x</box>",
+    """<Cite ref="turn0search0" url="https://evil.test"/>""",
+    """<Cite ref="turn0search0" title="Fake"/>""",
+    "<Cite refs={[\"" + new string('x', 2048) + "\"]}/>"
+};
+var citationInvalidPass = citationInvalid.All(source =>
+{
+    var parsed = citationParser.Parse(source);
+    return parsed.Document.Valid && parsed.Commands.Count == 0 &&
+        !parsed.Document.Nodes.SelectMany(Walk).Any(n => n.Kind == "element" && n.Name is "Cite" or "box");
+});
+Console.WriteLine($"{(citationInvalidPass ? "PASS" : "FAIL")}: Cite arrays are restricted to registered attributes and limits");
+if (!citationInvalidPass) failures++;
+var citationNestedPass = new[]
+{
+    """<Link url="https://outer.test"><Cite ref="turn0search0"/></Link>""",
+    """[<Cite ref="turn0search0"/>](https://outer.test)"""
+}.All(source =>
+{
+    var parsed = citationParser.Parse(source);
+    return parsed.Document.Valid && parsed.Commands.Count == 0 &&
+        !parsed.Document.Nodes.SelectMany(Walk).Any(n => n.Kind == "element" && n.Name == "Cite");
+});
+Console.WriteLine($"{(citationNestedPass ? "PASS" : "FAIL")}: Cite cannot nest inside interactive links");
+if (!citationNestedPass) failures++;
+
 var citeFenceTag = "<Cite ref=\"turn0search0\"/>";
 var citeFenceInputs = new[] {
     "~~~jsx\n" + citeFenceTag,
