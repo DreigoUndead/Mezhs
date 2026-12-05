@@ -40,6 +40,7 @@ export type ChatMessage = {
   origin: string;
   content: string;
   document?: RichDocument | null;
+  data?: unknown;
   model?: string | null;
   parentMessageId?: string | null;
   files: ApiFile[];

@@ -35,6 +35,7 @@ public sealed record RichTagDefinition(
         new HashSet<string>(StringComparer.Ordinal);
 
     public IReadOnlySet<string>? RequiredAncestors { get; init; }
+    public IReadOnlySet<string>? LiteralArrayAttributes { get; init; }
     public bool Inline { get; init; }
     public bool Interactive { get; init; }
     public RichTagSyntax Syntax { get; init; } = RichTagSyntax.Paired;
@@ -131,7 +132,8 @@ public static class RichTagRegistry
             Tag("icon", RichTagRole.Leaf, inline: true),
             Tag("Chart", RichTagRole.Leaf),
             // Citation provenance is a security-sensitive namespace, not general presentation.
-            Tag("Cite", RichTagRole.Leaf, inline: true, attributes: ["ref", "refs"]),
+            Tag("Cite", RichTagRole.Leaf, inline: true, interactive: true, attributes: ["ref", "refs"])
+                with { LiteralArrayAttributes = new HashSet<string>(StringComparer.Ordinal) { "refs" } },
             Tag("CodeBlock", RichTagRole.RawEditor, attributes: ["language", "editable"]),
             Tag("WritingBlock", RichTagRole.RawEditor, attributes: ["variant", "recipient", "cc", "bcc", "subject", "id"]),
             Tag("escape", RichTagRole.OpaqueLiteral, attributes: ["char"])

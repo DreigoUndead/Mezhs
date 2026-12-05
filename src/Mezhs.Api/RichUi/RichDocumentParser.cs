@@ -736,6 +736,8 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
                 return false;
             }
             source = source[i..].TrimStart();
+            var literalArray = definition.LiteralArrayAttributes?.Contains(name) == true;
+            var parsedArray = false;
             string value;
             if (source.Length == 0 || source[0] != '=') value = "true";
             else
@@ -777,11 +779,12 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
                         // Literal validation is data-only; malformed syntax is
                         // an ordinary status result, not a thrown exception.
                         if (!new SafeLiteralReader(expression).TryRead(out var literal) ||
-                            literal is not Dictionary<string, object?>)
+                            (literalArray ? literal is not List<object?> : literal is not Dictionary<string, object?>))
                         {
                             reason = "Unsupported non-literal attribute expression.";
                             return false;
                         }
+                        parsedArray = literalArray;
                         value = "json:" + Uri.EscapeDataString(JsonSerializer.Serialize(literal));
                     }
                     source = source[(stop + 1)..];
@@ -791,6 +794,11 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
                     reason = "Attribute must be quoted or a bounded literal.";
                     return false;
                 }
+            }
+            if (literalArray && !parsedArray)
+            {
+                reason = "Attribute must be a bounded literal array.";
+                return false;
             }
             if (value.Length > 2_048)
             {

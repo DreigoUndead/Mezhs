@@ -314,6 +314,7 @@ public sealed class MessageService(
                 Role = "assistant",
                 Origin = "assistant",
                 Content = result.Text,
+                Data = result.Data?.Clone(),
                 Model = result.Model,
                 FileIds = replyFileIds,
                 ParentMessageId = message.MessageId,
