@@ -49,3 +49,12 @@ Execution: exec_e6e15e5d8d7c4a7aa63c2951ae0630f5
 - Kept the owner-approved architecture and production file inventory unchanged.
 - Live source coverage, raw metadata safety, stream and recovery parity, and application behavior remain unverified. Preserve the existing escalation conditions.
 - PlanReview passed. Owner approval is required before Development.
+
+### 2026-12-05 — 5 — PlanReview (owner decision)
+
+Execution: exec_20a35330a657412e99c776a2031c1993
+
+- Owner removed the requirement to change ChatGPT files and authorized Development.
+- Removed all provider implementation changes and provider-specific tests from the scope. Retained the optional shared Data contract, persistence, forwarding, parser and Cite component.
+- Deferred provider extraction, raw provider metadata safety, stream/recovery parity and live provider source links to a separate producer task. Verify shared rendering with fixture-backed messages and preserve the no-data fallback.
+- Updated the specification and design. This reduces the production inventory from 19 to 16 files without adding abstractions.
