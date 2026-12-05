@@ -58,8 +58,8 @@ Assert ($options -notmatch 'ManualChats|AgentManualChatOptions' -and
         $agentClient -notmatch 'ManualChat') "Redundant manual Agent chat configuration/API still exists."
 Assert ($policyContext -match 'DefaultModel' -and
         $policyContext -match 'Name => Settings\.Name' -and
-        $policyModels -match 'public virtual string\? DefaultModel \{ get; \} = NormalizeOptional\(config\.GetMemberValue' -and
-        $policyModels -match 'public virtual string Name \{ get; \} = NormalizeOptional\(config\.GetMemberValue' -and
+        $policyModels -match 'public virtual string\? DefaultModel => NormalizeOptional\(config\.GetMemberValue' -and
+        $policyModels -match 'public virtual string Name => NormalizeOptional\(config\.GetMemberValue' -and
         $agentService -match 'policy\.DefaultModel') "Policy-owned names/model defaults are not compiled and applied by Agent."
 
 Assert ($worker -match 'Channel\.CreateBounded<bool>' -and $worker -match 'SignalWork' -and $worker -notmatch 'Channel\.CreateBounded<string>|_queuedCount|_activeCount') "Agent worker still owns execution IDs/state instead of using a wake-only channel."
