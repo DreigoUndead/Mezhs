@@ -15,7 +15,7 @@ Each configuration file must have one root class that defines its contents. Repe
 - Configuration implements GetValue<T>(params string[] keys). Typed declarations use this container or typed child sections. The container does not access files.
 - Nested sections use immutable in-memory data without serializing and parsing each section again. Connections and policies are ordinary independent instances.
 - Keep static configuration access at application composition boundaries. Give reusable services only their required values or typed sections.
-- Preserve YAML override merging, explicit path semantics, relative path resolution and defaults. Keep Core host constraints, Agent policy/reference requirements and the Agent loopback security boundary at their owning boundaries; do not add a generic Agent Validate pass.
+- Preserve YAML override merging, explicit path semantics, relative path resolution and defaults. Keep closed-key checks, typed connection/policy construction and the Agent loopback security boundary at their owning boundaries; do not add generic root Validate passes.
 - Preserve unknown-key rejection, except for existing open mapping contracts.
 - Use one typed policy hierarchy for configured and effective policy data. Effective execution policies refer to detached, read-only trees.
 - Preserve policy enforcement, command permissions, completion evidence, and snapshot contents. Restart recovery semantics remain unchanged.

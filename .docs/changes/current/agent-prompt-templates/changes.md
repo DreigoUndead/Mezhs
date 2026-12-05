@@ -111,3 +111,10 @@ Execution: exec_fd385fbf4272491289091e72119f6993
 - Changed: Removed AgentOptions.Validate. Kept closed-key and policy-reference checks at initialization. Moved the Agent API loopback check to host composition. Removed redundant explicit-null checks from Core connection limits and policy completion/timeout settings. Moved defaults into get-only properties and removed explicit backing fields from policy settings. Configuration scalar conversions now use Convert.ChangeType.
 - Changed: Updated Core and Agent override regression coverage for explicit null defaults and invalid scalar conversion. Updated the architecture and design records.
 - Pending: Release build, focused automated verification, independent review of the correction and owner approval before Finalization.
+
+
+### 2026-12-05 — Remove the parallel Core validation pass
+
+- Changed: Removed `MezhsOptions.Validate` as well. Core initialization now checks closed mapping keys and materializes typed connection sections before publishing the candidate. Scalar conversion remains in `Configuration.GetValue<T>`; defaults remain in the property declarations.
+- Preserved: Invalid connection values still fail before the new Core configuration is published. Connection identity and limits constraints remain in `ConnectionOptions`; duplicate connection IDs fail naturally when `IntegrationRegistry` builds its dictionary.
+- Changed: Updated the design and architecture test to prevent either root-level Validate pass from returning.

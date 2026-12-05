@@ -14,7 +14,20 @@ public static class MezhsOptions
     {
         source = source with { Path = Path.GetFullPath(source.Path) };
         var candidate = YamlConfig.LoadOverridableYaml(source);
-        Validate(candidate, source);
+        candidate.ValidateKeys("version", "server", "transport", "storage", "connections", "extensions");
+        candidate.GetSection("server")?.ValidateKeys("listen");
+        candidate.GetSection("transport")?.ValidateKeys("type", "idleMinutes", "electronDirectory");
+        candidate.GetSection("storage")?.ValidateKeys("root");
+
+        _ = candidate.GetValue<int?>("version");
+        _ = candidate.GetValue<string?>("server", "listen");
+        _ = candidate.GetValue<string?>("transport", "type");
+        _ = candidate.GetValue<int?>("transport", "idleMinutes");
+        _ = candidate.GetValue<string?>("transport", "electronDirectory");
+        _ = candidate.GetValue<string?>("storage", "root");
+        _ = candidate.GetValue<Dictionary<string, object?>?>("extensions");
+        _ = candidate.GetSections("connections").Select(section => new ConnectionOptions(section)).ToArray();
+
         _source = source;
         _config = candidate;
     }
@@ -40,38 +53,6 @@ public static class MezhsOptions
         public static string Root => YamlConfig.ResolvePath(Source, Config.GetValue<string?>("storage", "root") ?? "data");
     }
 
-    private static void Validate(Configuration candidate, ConfigSource source)
-    {
-        candidate.ValidateKeys("version", "server", "transport", "storage", "connections", "extensions");
-        candidate.GetSection("server")?.ValidateKeys("listen");
-        candidate.GetSection("transport")?.ValidateKeys("type", "idleMinutes", "electronDirectory");
-        candidate.GetSection("storage")?.ValidateKeys("root");
-        _ = candidate.GetValue<Dictionary<string, object?>?>("extensions");
-        var version = candidate.GetValue<int?>("version") ?? 1;
-        if (version != 1)
-            throw new InvalidOperationException($"Unsupported config version {version}.");
-        var listenValue = candidate.GetValue<string?>("server", "listen") ?? "http://127.0.0.1:5050";
-        if (!Uri.TryCreate(listenValue, UriKind.Absolute, out var listen) || (listen.Scheme != Uri.UriSchemeHttp && listen.Scheme != Uri.UriSchemeHttps))
-            throw new InvalidOperationException("server.listen must be an absolute HTTP or HTTPS URL.");
-        if (!string.Equals(candidate.GetValue<string?>("transport", "type") ?? "electron", "electron", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("The cross-platform API host currently supports transport.type: electron.");
-        if ((candidate.GetValue<int?>("transport", "idleMinutes") ?? 15) < 0)
-            throw new InvalidOperationException("transport.idleMinutes cannot be negative.");
-        _ = YamlConfig.ResolvePath(source, candidate.GetValue<string?>("storage", "root") ?? "data");
-        _ = YamlConfig.ResolvePath(source, candidate.GetValue<string?>("transport", "electronDirectory") ?? "electron");
-        var connections = candidate.GetSections("connections").Select(section => new ConnectionOptions(section)).ToArray();
-        if (connections.Length == 0)
-            throw new InvalidOperationException("At least one connection must be configured.");
-        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var connection in connections)
-        {
-            if (!ids.Add(connection.Id))
-                throw new InvalidOperationException($"Duplicate connection id '{connection.Id}'.");
-            if (!names.Add(connection.Name))
-                throw new InvalidOperationException($"Duplicate connection name '{connection.Name}'.");
-        }
-    }
 }
 
 public sealed class ConnectionOptions

@@ -38,7 +38,7 @@ File: src/Mezhs.Api/Configuration/MezhsOptions.cs
 - Add: private static ConfigSource? _source
 - Add: private static Configuration Config { get; } // Reject access before initialization.
 - Add: public static void Initialize(ConfigSource source) // Explicit startup initialization and validation.
-- Add: private static void Validate(Configuration candidate, ConfigSource source) // Preserve Core validation before publication.
+- Mod: public static void Initialize(ConfigSource source) // Check closed keys and materialize typed connection sections before publication.
 - Mod: public static int Version { get; }
 - Mod: public static IReadOnlyList<ConnectionOptions> Connections { get; }
 - Mod: public static IReadOnlyDictionary<string, object?> Extensions { get; }
@@ -230,7 +230,7 @@ Static root initialization loads the candidate before publishing it. Core retain
 
 Validate closed mapping keys and preserve existing open mapping contracts. Global messages are potentially incomplete defaults. Merge messages for each policy before validating required message values. Preserve instruction sidecar root tolerance and optional-file behavior.
 
-Core connection normalization belongs to ConnectionOptions. Validate all sections and cross-connection constraints before host startup. Construct independent IntegrationLimits at the integration boundary.
+Core connection normalization belongs to ConnectionOptions. Initialize checks closed mapping keys and materializes typed connection sections before publication. IntegrationRegistry owns connection registration and duplicate-ID failure. Construct independent IntegrationLimits at the integration boundary.
 
 AgentOptions constructs typed policy instances over immutable effective mappings. PolicyDecoder expands instruction references through WithInstructions and compiles policy enforcement. Serialize existing effective policy fields and four new message fields only. Exclude container internals and configuration metadata. Existing compiled policies retain independent immutable settings when a root is initialized again. Restart recovery semantics remain unchanged.
 
@@ -238,7 +238,7 @@ Prompt composition uses nonrecursive substitution over the original template. Th
 
 ## PlanReview clarifications
 
-- Keep Core host constraints and Agent policy/reference materialization at their owning boundaries. Do not add a generic Agent Validate pass. Compile cross-file instruction references and policy enforcement before host startup. Root initialization does not promise a transaction across separate configuration files.
+- Keep Core closed-key checks and typed connection construction, and Agent policy/reference materialization, at their owning boundaries. Do not add generic root Validate passes. Compile cross-file instruction references and policy enforcement before host startup. Root initialization does not promise a transaction across separate configuration files.
 - Preserve trimmed, case-insensitive policy IDs and duplicate detection. Keep instruction text IDs case-sensitive and validate scalar, nonempty values, duplicate IDs and file-specific diagnostics.
 - Put defaults in get-only properties and use nullable typed reads with ??. Explicit null overrides therefore use the same defaults as omitted values. Wrong scalar types fail through Convert.ChangeType. Returned collection values must not expose mutable backing YAML nodes. Test these boundaries without introducing another configuration abstraction.
 
