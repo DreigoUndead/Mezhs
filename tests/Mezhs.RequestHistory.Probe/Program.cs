@@ -1,0 +1,168 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Reflection;
+using Mezhs;
+using Mezhs.Api.Contracts;
+using Mezhs.Browser;
+using Mezhs.Configuration;
+using Mezhs.Integrations;
+using Mezhs.Integrations.Browser;
+using Mezhs.Models;
+using Mezhs.Services;
+using Microsoft.Data.Sqlite;
+
+var root = Directory.CreateTempSubdirectory("mezhs-request-history-test-");
+try
+{
+    var providerBuilder = WebApplication.CreateSlimBuilder();
+    providerBuilder.Logging.ClearProviders();
+    await using var provider = providerBuilder.Build();
+    provider.Urls.Add("http://127.0.0.1:0");
+    provider.MapGet("/", () => Results.Text("<!doctype html><title>History probe</title>", "text/html"));
+    provider.MapGet("/backend-api/models", () => Results.Json(new { ok = true }));
+    provider.MapPost("/backend-api/f/conversation/prepare", () => Results.Json(new { conduit_token = 7 }));
+    provider.MapGet("/redirect", () => Results.Redirect("/ok?secret=synthetic-query-secret"));
+    provider.MapGet("/ok", () => Results.Text("synthetic-response-secret", "text/plain"));
+    provider.MapGet("/broken", async (HttpContext http) =>
+    {
+        http.Response.ContentLength = 100;
+        await http.Response.WriteAsync("incomplete");
+    });
+    await provider.StartAsync();
+
+    var repository = new DirectoryInfo(AppContext.BaseDirectory);
+    while (!File.Exists(Path.Combine(repository.FullName, "Mezhs.sln")))
+        repository = repository.Parent ?? throw new InvalidOperationException("Could not find the Mezhs repository.");
+    var options = new MezhsOptions { Storage = new() { Root = root.FullName },
+        Transport = new() { ElectronDirectory = Path.Combine(repository.FullName, "electron") },
+        Connections = [new() { Id = "probe", Name = "Probe", Integration = "mock" }] };
+    var coreBuilder = WebApplication.CreateBuilder([]);
+    coreBuilder.Logging.ClearProviders();
+    coreBuilder.AddMezhsApi(options, "http://127.0.0.1:0");
+    await using var core = coreBuilder.Build();
+    core.UseMezhsApi().MapMezhsApi();
+    await core.StartAsync();
+
+    var store = core.Services.GetRequiredService<ChatStore>();
+    var host = core.Services.GetRequiredService<IIntegrationHost>();
+    var unverified = Path.Combine(AppContext.BaseDirectory, "Mezhs.Integrations.UnverifiedHistoryProbe.dll");
+    File.Copy(Path.Combine(AppContext.BaseDirectory, "Mezhs.Integrations.Mock.dll"), unverified);
+    try
+    {
+        try { _ = new IntegrationRegistry(options, host); throw new Exception("Unexpected unverified provider admission."); }
+        catch (InvalidOperationException error) when (error.Message.Contains("not verified for request history")) { }
+    }
+    finally { File.Delete(unverified); }
+    var chat = store.CreateChat(null);
+    var message = new StoredMessage { MessageId = "msg_test", ChatId = chat.ChatId, ConnectionId = "probe",
+        Role = "user", Content = "synthetic-prompt-secret", Status = MessageStatus.Completed };
+    store.SaveMessageAndTouchChat(message, chat);
+    using (var client = host.CreateProviderHttpClient("probe", new(provider.Urls.Single()), message.MessageId))
+    {
+        try { await client.GetAsync<object>("/redirect"); throw new Exception("Unexpected automatic redirect."); }
+        catch (IntegrationHttpException error) when (error.StatusCode == HttpStatusCode.Redirect) { }
+        await client.CallAsync(new HttpEndpoint<object, string>(HttpMethod.Get,
+            "/ok?secret=synthetic-query-secret", HttpResultFormat.Text), null);
+        try { await client.GetAsync<object>("/broken"); throw new Exception("Broken response unexpectedly completed."); }
+        catch (HttpRequestException) { }
+        catch (IOException) { }
+    }
+
+    using var api = new HttpClient { BaseAddress = new(core.Urls.Single()) };
+    var route = $"/v1/integration-requests?chatId={chat.ChatId}";
+    var first = await api.GetFromJsonAsync<IntegrationRequestPage>(route + "&limit=2");
+    Require(first?.Requests.Count == 2 && first.NextBefore is not null, "History must return a bounded page.");
+    Require(first!.Requests.All(row => row.MessageId == message.MessageId), "Turn rows must reuse the persisted message ID.");
+    Require(first.Requests[0] is { Status: 200, Outcome: "body_failure" }, "HTTP status must survive body failure.");
+    Require(first.Requests[1] is { Status: 200, Outcome: "completed", MediaType: "text/plain" }, "Successful body outcome is missing.");
+    var older = await api.GetFromJsonAsync<IntegrationRequestPage>(route + $"&before={first.NextBefore}");
+    Require(older?.Requests is [{ Status: 302 }], "The explicit redirect must have its own row.");
+    var persisted = await api.GetStringAsync(route);
+    Require(!persisted.Contains("synthetic-", StringComparison.Ordinal), "Payload or query data escaped redaction.");
+
+    // The first browser observation can arrive before a local attribution marker is resolved.
+    const string epoch = "late-attribution";
+    InvokeStore(store, "BeginRequestHistory", epoch, "probe", null);
+    InvokeStore(store, "ObserveRequestHistory", epoch, "probe", new BrowserHttpObservation(1, "session", "request", 0,
+        StartedAt: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), Method: "POST", Route: "provider request", Category: "request"));
+    store.DeleteChats([chat.ChatId]);
+    InvokeStore(store, "ObserveRequestHistory", epoch, "probe", new BrowserHttpObservation(2, "session", "request", 0,
+        MessageId: message.MessageId));
+    InvokeStore(store, "ObserveRequestHistory", epoch, "probe", new BrowserHttpObservation(3, "session", "request", 0,
+        Status: 200, Outcome: "completed"));
+    InvokeStore(store, "EndRequestHistory", epoch, 3L);
+    InvokeStore(store, "BeginRequestHistory", "empty-interruption", "probe", null);
+    InvokeStore(store, "EndRequestHistory", "empty-interruption", null);
+    var reopenedStore = new ChatStore(options);
+    reopenedStore.Initialize();
+    var after = await api.GetFromJsonAsync<IntegrationRequestPage>("/v1/integration-requests?connectionId=probe");
+    Require(after?.Requests.Count == 0 && after.Gaps.Count == 1, "Deleted requests or the empty interruption were not reconciled.");
+    Require(reopenedStore.GetIntegrationRequests(null, "probe", null, 50, false).Gaps.Count == 1,
+        "Capture gap was not persisted across store initialization.");
+
+    var package = Path.Combine(options.Transport.ElectronDirectory, "node_modules", "electron");
+    if (File.Exists(Path.Combine(package, "path.txt")))
+    {
+        var browserChat = store.CreateChat(null);
+        var browserMessage = new StoredMessage { MessageId = "msg_browser", ChatId = browserChat.ChatId,
+            ConnectionId = "probe", Role = "user", Content = "browser fixture", Status = MessageStatus.Completed };
+        store.SaveMessageAndTouchChat(browserMessage, browserChat);
+        var module = Path.Combine(root.FullName, "loopback-provider.cjs");
+        await File.WriteAllTextAsync(module, $$"""
+            const origin = {{System.Text.Json.JsonSerializer.Serialize(provider.Urls.Single())}};
+            module.exports = { name: "Loopback", homeUrl: origin + "/", operations: {}, http: {
+              origin, pathPrefix: "/backend-api/",
+              fetch: ({providerFetch, endpoint, options}) => providerFetch(origin + endpoint, options),
+              nativeHooks: {
+                async fixturePrepare({providerFetch, annotateResponse}) {
+                  const response = await providerFetch(origin + "/backend-api/f/conversation/prepare", {method:"POST"}, true);
+                  const payload = await response.json();
+                  if (typeof payload.conduit_token === "number") {
+                    annotateResponse(response, "token_wrong_type", "field_number");
+                    throw new Error("Synthetic prepare failure.");
+                  }
+                  return {};
+                }
+              }
+            } };
+            """);
+        await using (var browser = ((IBrowserIntegrationHost)host).CreateBrowserTransport("probe"))
+        {
+            await browser.InitializeAsync(new(Path.Combine(root.FullName, "browser-profile"), module));
+            await using var context = browser.ForContext(browserChat.ChatId, false, browserMessage.MessageId);
+            var result = await context.InvokeAsync<HttpTransportResponse>("typedHttp",
+                new HttpTransportRequest("GET", "/backend-api/models", null, "application/json"));
+            Require(result.StatusCode == 200, "Loopback typed browser operation failed.");
+            try
+            {
+                await context.InvokeAsync<HttpTransportResponse>("typedHttp",
+                    new HttpTransportRequest("POST", "/backend-api/f/conversation", "{}", "application/json",
+                        NativeHook: "fixturePrepare"));
+                throw new Exception("Failed fixture prepare unexpectedly submitted the conversation.");
+            }
+            catch (BrowserRequestNotSubmittedException) { }
+        }
+        var history = await api.GetFromJsonAsync<IntegrationRequestPage>($"/v1/integration-requests?chatId={browserChat.ChatId}");
+        Require(history?.Requests is [
+            { Method: "POST", Route: "/backend-api/f/conversation/prepare", Status: 200, Validation: "token_wrong_type", ResponseShape: "field_number", MessageId: "msg_browser" },
+            { Method: "GET", Route: "/backend-api/models", Status: 200, Outcome: "completed", MessageId: "msg_browser" }
+        ], "Observed Electron requests must retain status, turn, and validation, with no conversation POST.");
+        Console.WriteLine("PASS: real Electron sidecar to Core history, including failed prepare and no conversation POST.");
+    }
+    else if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")))
+        throw new InvalidOperationException("Electron must be installed for the CI history probe.");
+    Console.WriteLine("PASS: Core request-history API, observed direct HTTP, pagination, late attribution, deletion, and capture gaps.");
+}
+finally
+{
+    SqliteConnection.ClearAllPools();
+    root.Delete(recursive: true);
+}
+
+static void Require(bool pass, string message)
+{
+    if (!pass) throw new InvalidOperationException(message);
+}
+
+static void InvokeStore(ChatStore store, string method, params object?[] parameters) =>
+    typeof(ChatStore).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(store, parameters);

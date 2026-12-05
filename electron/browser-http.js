@@ -145,7 +145,8 @@ class StreamFramer {
   }
 }
 
-async function executeBrowserHttp({ window, session, args, signal, reportProgress, reportEvent }, policy) {
+async function executeBrowserHttp({ window, session, args, signal, reportProgress, reportEvent,
+  providerFetch, annotateResponse }, policy) {
   if (!policy || typeof policy.fetch !== "function" || !policy.origin ||
       !policy.pathPrefix?.startsWith("/"))
     throw new Error("Provider does not declare a valid browser HTTP policy.");
@@ -157,7 +158,7 @@ async function executeBrowserHttp({ window, session, args, signal, reportProgres
     try {
       nativeHeaders = checkedHeaders(await policy.nativeHooks[request.hook]({
         window, session, args: args.nativeArgs, endpoint: request.endpoint, signal,
-        reportProgress
+        reportProgress, providerFetch, annotateResponse
       }));
     } catch (error) {
       if (signal?.aborted || error?.name === "AbortError") throw error;
@@ -178,7 +179,7 @@ async function executeBrowserHttp({ window, session, args, signal, reportProgres
   let response;
   try {
     response = await policy.fetch({
-      session, endpoint: request.endpoint, args: args.nativeArgs, options: {
+      session, endpoint: request.endpoint, args: args.nativeArgs, providerFetch, options: {
         method: request.method, headers,
         ...(request.body == null ? {} : { body: request.body }),
         signal

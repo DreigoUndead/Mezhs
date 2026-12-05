@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Check, Pencil, Plus, Settings, Trash2, X } from "lucide-react";
+import { RequestHistory } from "./RequestHistory";
 import {
   apiJson,
   readChatRenameValue,
@@ -1869,6 +1870,7 @@ useEffect(() => {
                 {executions.length === 0 && <p>No execution records yet.</p>}
               </div>
             </details>
+            <RequestHistory key={selectedChat.chatId} chatId={selectedChat.chatId} connectionId={connectionId} />
           </>
         )}
       </main>

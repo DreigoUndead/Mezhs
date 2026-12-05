@@ -67,3 +67,11 @@ and required browser-page security hooks. Uncertain prompt submissions are
 never automatically replayed. The existing provider-level model preference
 PATCH remains in place; concurrent distinct-model behavior awaits isolated
 live-provider verification.
+
+## Provider request history
+
+Electron observes Chromium HTTP at the session level. It installs the observer before loading provider modules and observes new sessions as Electron creates them. This covers renderer and main-process requests, including authentication, signed transfers, and page assets, without a provider choosing to log a call. Direct C# provider HTTP uses the Core-created observed HTTP handler. Provider assemblies must match the host build's verified artifacts. The provider architecture check prevents supported providers from opening raw Node HTTP or unobserved direct clients.
+
+Core stores sanitized request metadata in `chats.sqlite`. Each observed redirect hop has a row. A conversation POST and its response stream share a row. Chromium's internal transport retries can share one request ID, so history represents the hops Electron exposes. The recorded HTTP status remains visible when body processing or provider validation fails. A verified turn uses its existing message ID. Other requests use their capture epoch's connection reference. Prompts, replies, credentials, headers, query strings, and raw bodies stay out of request history.
+
+The provider history stream is independent of invoke polling. Core persists the committed history sequence and records incomplete intervals when it detects lost updates or a capture ends without confirming its final sequence. It reconciles capture loss without treating missing evidence as proof that a request was never sent. The [Agent Web entry point](../reference/agent-tools.md#request-history) describes the user-facing view.

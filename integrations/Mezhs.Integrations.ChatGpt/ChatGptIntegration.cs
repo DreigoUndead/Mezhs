@@ -129,7 +129,7 @@ public sealed class ChatGptAccountIntegration : BrowserAccountIntegrationBase
                 response.ChatUrl);
         }, cancellationToken,
         stage => chat.ReportActivity?.Invoke(new IntegrationActivity("preparing", stage)),
-        chatId: chat.Id);
+        chatId: chat.Id, historyMessageId: request.MessageId);
 
     private static async Task<string?> ResolveProjectIdAsync(
         IChatBrowserTransport transport,

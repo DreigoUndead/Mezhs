@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, session } = require("electron");
 const { randomUUID } = require("node:crypto");
+const { mkdirSync } = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
 const {
@@ -9,6 +10,15 @@ const {
 const { invokeDiagnostic } = require("./diagnostics");
 const { executeBrowserHttp } = require("./browser-http");
 const { executeBinaryTransfer } = require("./browser-transfer");
+const { createNetworkHistory } = require("./session-network-history");
+
+if (process.env.MEZHS_PROFILE_DIRECTORY) {
+  const defaultProfile = path.resolve(process.env.MEZHS_PROFILE_DIRECTORY, "sidecar-default");
+  mkdirSync(defaultProfile, { recursive: true });
+  app.setPath("userData", defaultProfile);
+}
+const networkHistory = createNetworkHistory(process.stdout);
+app.on("session-created", networkHistory.attach);
 
 let browserModule = null;
 let authenticatedSession = null;
@@ -232,7 +242,7 @@ function createContext(ephemeral) {
   if (!browserSession)
     throw new Error("Authenticated browser session is unavailable.");
   if (ephemeral)
-    configureSessionBrowserIdentity(browserSession);
+    configureSessionBrowserIdentity(browserSession, process, networkHistory.setClientHints);
   const context = { window: null, session: browserSession, ephemeral, busy: 0, retire: false, closed: false };
   const pending = createWindow(browserSession, false, false, window => {
     context.window = window;
@@ -290,11 +300,12 @@ function releaseContext(contextId) {
 
 async function initialize({ profileDirectory, showBrowser, modulePath, requireAuthorization }) {
   await app.whenReady();
+  networkHistory.attach(session.defaultSession);
   browserModule = loadBrowserModule(modulePath);
   keepVisible = Boolean(showBrowser);
   if (!guest) {
     authenticatedSession = session.fromPath(path.resolve(profileDirectory));
-    configureSessionBrowserIdentity(authenticatedSession);
+    configureSessionBrowserIdentity(authenticatedSession, process, networkHistory.setClientHints);
     const window = await createWindow(authenticatedSession, keepVisible, true);
     management = { window, session: authenticatedSession, busy: 0, closed: false };
     if (requireAuthorization) {
@@ -336,16 +347,17 @@ async function authorizeRequest(interactive, first) {
   return { ...authorization, dismissed: interactive && managementAuthorizationDismissed };
 }
 
-function invokeProvider(context, { operation, arguments: args }, reportProgress, signal, reportEvent) {
+function invokeProvider(context, { operation, arguments: args, historyMessageId }, reportProgress, signal, reportEvent) {
   if (!browserModule || !context || context.closed)
     throw new Error("Electron browser is not initialized.");
   const { window, session: browserSession } = context;
+  const providerFetch = networkHistory.fetchFor(browserSession, historyMessageId);
   if (operation === "binaryTransfer")
     return executeBinaryTransfer({ session: browserSession, args: args ?? {},
-      reportProgress, signal }, browserModule.transfer);
+      providerFetch, reportProgress, signal }, browserModule.transfer);
   if (operation === "typedHttp")
     return executeBrowserHttp({ window, session: browserSession, args: args ?? {},
-      reportProgress, reportEvent, signal }, browserModule.http);
+      providerFetch, annotateResponse: networkHistory.annotate, reportProgress, reportEvent, signal }, browserModule.http);
   if (String(operation || "").startsWith("$diagnostics/"))
     return invokeDiagnostic(String(operation).slice("$diagnostics/".length), args ?? {},
       { window, browserModule, sleep });
@@ -415,6 +427,9 @@ function queueProviderOperation(request) {
       if (state.cancelled || context.closed) return;
       context.busy++;
       state.dispatched = true;
+      const releaseHistoryWindow = context.ephemeral && request.historyMessageId
+        ? networkHistory.bindWindow(context.session, context.window.webContents.id, request.historyMessageId)
+        : null;
       try {
         state.result = await invokeProvider(context, request, progress => {
           if (state.cancelled || !progress || typeof progress !== "object") return;
@@ -428,6 +443,7 @@ function queueProviderOperation(request) {
         }, state.abortController.signal, value => queueOperationEvent(state, value));
         if (!state.cancelled) state.status = "completed";
       } finally {
+        releaseHistoryWindow?.();
         context.busy--;
         if (ephemeral) closeContext(context);
         else if (context.retire && context.busy === 0)
@@ -601,4 +617,9 @@ start();
 
 app.on("window-all-closed", event => {
   if (!shuttingDown) event.preventDefault();
+});
+
+app.on("will-quit", event => {
+  event.preventDefault();
+  void networkHistory.close().finally(() => app.exit(0));
 });

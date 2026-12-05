@@ -255,12 +255,12 @@ public enum ErrorAction
 }
 
 // HTTP transport is composed rather than inherited from the browser base.
-// Concrete API providers supply their configured HttpClient when HTTP is needed.
+// Core constructs the outbound handler so provider calls share request observation.
 public abstract class ApiIntegrationBase(
     IntegrationConnection connection, IIntegrationHost host) : IntegrationBase(connection, host)
 {
-    protected static IntegrationHttpClient Http(HttpClient client) =>
-        IntegrationHttpClient.ForHttpClient(client);
+    protected IntegrationHttpClient Http(Uri origin, string? messageId = null) =>
+        IntegrationHost.CreateProviderHttpClient(Connection.Id, origin, messageId);
 }
 
 public abstract class LocalModelIntegrationBase(

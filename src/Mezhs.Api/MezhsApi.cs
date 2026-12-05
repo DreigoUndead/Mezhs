@@ -56,6 +56,21 @@ public static class MezhsApi
         app.MapGet("/v1/connections", (IntegrationRegistry integrations) =>
             Results.Ok(integrations.GetConnections()));
 
+        app.MapGet("/v1/integration-requests", (string? chatId, string? connectionId, long? before,
+            int? limit, bool? includeAssets, ChatStore store, IntegrationRegistry integrations) =>
+        {
+            chatId = string.IsNullOrWhiteSpace(chatId) ? null : chatId.Trim();
+            connectionId = string.IsNullOrWhiteSpace(connectionId) ? null : connectionId.Trim();
+            if ((chatId is null) == (connectionId is null))
+                throw new RequestValidationException("Specify one chat or one connection for request history.");
+            if (before is <= 0 || limit is < 1 or > 100)
+                throw new RequestValidationException("The history cursor or page size is invalid.");
+            if (chatId is not null && store.GetChat(chatId) is null)
+                throw new ResourceNotFoundException($"Chat '{chatId}' was not found.");
+            if (connectionId is not null) integrations.Get(connectionId);
+            return Results.Ok(store.GetIntegrationRequests(chatId, connectionId, before, limit ?? 50, includeAssets ?? false));
+        });
+
         app.MapGet("/v1/connections/{connectionId}/models", async (
             string connectionId,
             IntegrationRegistry integrations,

@@ -64,7 +64,7 @@ public sealed class GrokAccountIntegration : BrowserAccountIntegrationBase
             return new PromptResult(
                 response.Text, CreateMessageId(), request.Model ?? "default",
                 RemoteChatUrl: response.ChatUrl);
-        }, cancellationToken, chatId: chat.Id);
+        }, cancellationToken, chatId: chat.Id, historyMessageId: request.MessageId);
 
     private static IntegrationConnection Validate(IntegrationConnection connection)
     {

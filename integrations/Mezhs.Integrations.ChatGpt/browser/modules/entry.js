@@ -20,9 +20,9 @@ module.exports = {
       "x-ms-blob-type": "BlockBlob",
       "x-ms-version": "2020-04-08"
     },
-    async sameOriginDownload(session, url, signal) {
+    async sameOriginDownload(session, url, signal, providerFetch = (target, options) => session.fetch(target, options)) {
       const token = await requireToken(session);
-      const response = await session.fetch(url, {
+      const response = await providerFetch(url, {
         method: "GET", credentials: "include", redirect: "error",
         headers: { Authorization: "Bearer " + token },
         signal
@@ -34,8 +34,8 @@ module.exports = {
   http: {
     origin: ORIGIN,
     pathPrefix: "/backend-api/",
-    async fetch({ session, endpoint, options, args }) {
-      return apiFetch(session, await requireToken(session, args?.accountMarker), endpoint, options);
+    async fetch({ session, endpoint, options, args, providerFetch }) {
+      return apiFetch(session, await requireToken(session, args?.accountMarker), endpoint, options, providerFetch);
     },
     nativeHooks: {
       chatgptTurn: nativeAccountTurnHeaders,

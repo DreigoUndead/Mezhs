@@ -46,7 +46,8 @@ public sealed class IntegrationHttpClient(
     Func<HttpTransportRequest, Action<HttpTransferProgress>?, CancellationToken,
         Task<HttpTransportResponse>> execute,
     Func<HttpTransportRequest, Action<string>, Action<HttpTransferProgress>?, CancellationToken,
-        Task<HttpTransportResponse>>? executeStream = null)
+        Task<HttpTransportResponse>>? executeStream = null,
+    IDisposable? lifetime = null) : IDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     public const int MaxResponseBytes = 16 * 1024 * 1024;
@@ -154,7 +155,9 @@ public sealed class IntegrationHttpClient(
         return result;
     }
 
-    public static IntegrationHttpClient ForHttpClient(HttpClient client)
+    public void Dispose() => lifetime?.Dispose();
+
+    public static IntegrationHttpClient ForHttpClient(HttpClient client, Action<HttpRequestMessage, string> bodyOutcome)
     {
         ArgumentNullException.ThrowIfNull(client);
         return new IntegrationHttpClient(async (request, progress, cancellationToken) =>
@@ -166,27 +169,41 @@ public sealed class IntegrationHttpClient(
                 message.Headers.TryAddWithoutValidation("Accept", request.Accept);
             using var response = await client.SendAsync(
                 message, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            // A headers-only probe must not consume a potentially enormous body,
-            // including for the plain HttpClient adapter.
-            if (request.HeadersOnly)
-                return new HttpTransportResponse((int)response.StatusCode, "",
-                    response.Content.Headers.ContentType?.MediaType);
-            await using var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            using var buffer = new MemoryStream();
-            var chunk = new byte[16 * 1024];
-            int count;
-            while ((count = await contentStream.ReadAsync(chunk, cancellationToken)) != 0)
+            try
             {
-                if (buffer.Length + count > MaxResponseBytes)
-                    throw new InvalidOperationException("HTTP response exceeded the 16 MiB limit.");
-                buffer.Write(chunk, 0, count);
-                progress?.Invoke(new HttpTransferProgress("retrieving",
-                    $"Received {buffer.Length} bytes."));
+                var body = request.HeadersOnly ? "" : await ReadBodyAsync(response, progress, cancellationToken);
+                bodyOutcome(message, "completed");
+                return new HttpTransportResponse((int)response.StatusCode, body,
+                    response.Content.Headers.ContentType?.MediaType);
             }
-            return new HttpTransportResponse((int)response.StatusCode,
-                Encoding.UTF8.GetString(buffer.ToArray()),
-                response.Content.Headers.ContentType?.MediaType);
-        });
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                bodyOutcome(message, "cancelled");
+                throw;
+            }
+            catch
+            {
+                bodyOutcome(message, "body_failure");
+                throw;
+            }
+        }, lifetime: client);
+    }
+
+    private static async Task<string> ReadBodyAsync(HttpResponseMessage response,
+        Action<HttpTransferProgress>? progress, CancellationToken cancellationToken)
+    {
+        await using var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[16 * 1024];
+        int count;
+        while ((count = await contentStream.ReadAsync(chunk, cancellationToken)) != 0)
+        {
+            if (buffer.Length + count > MaxResponseBytes)
+                throw new InvalidOperationException("HTTP response exceeded the 16 MiB limit.");
+            buffer.Write(chunk, 0, count);
+            progress?.Invoke(new HttpTransferProgress("retrieving", $"Received {buffer.Length} bytes."));
+        }
+        return Encoding.UTF8.GetString(buffer.ToArray());
     }
 
     public static void ValidatePath(string path)

@@ -29,6 +29,7 @@ window.fixtureChats = [
 ];
 window.fixtureMessages = {};
 window.fixtureExecutions = {};
+const historyQueries = [];
 // A nontrivial history makes transcript re-rendering during typing observable.
 window.fixtureMessages["chat-b"] = Array.from({ length: 45 }, (_, index) => ({
   messageId: "history-" + index, chatId: "chat-b", connectionId: "mock",
@@ -79,6 +80,17 @@ window.fetch = async (input, init = {}) => {
   if (pathname === "/v1/connections/mock/models" || pathname === "/v1/connections/mock2/models")
     return response([{ id: "default", name: "Default" }]);
   if (pathname === "/v1/categories") return response([]);
+  if (pathname === "/v1/integration-requests") {
+    const query = new URL(requestUrl, "https://fixture.test").searchParams;
+    historyQueries.push(query);
+    const entry = { id: 2, method: "POST", route: "/backend-api/f/conversation/prepare",
+      startedAt: date, status: 200, outcome: "completed", validation: "token_missing",
+      responseShape: "field_absent", messageId: "fixture-message", durationMs: 21 };
+    if (query.has("before")) return response({ requests: [{ ...entry, id: 1, route: "older provider request" }], gaps: [] });
+    if (query.has("connectionId")) return response({ requests: [{ ...entry, route: "connection-only fixture" }], gaps: [] });
+    if (query.get("includeAssets") === "true") return response({ requests: [{ ...entry, route: "browser asset" }], gaps: [] });
+    return response({ requests: [entry], nextBefore: 2, gaps: [] });
+  }
   if (pathname === "/v1/agent-chats") return response(window.fixtureChats);
   if (pathname === "/v1/chats/chat-b" && init.method === "PATCH") {
     const target = window.fixtureChats.find(item => item.chatId === "chat-b");
@@ -150,6 +162,25 @@ async function run() {
     requireCondition(getComputedStyle(dot("chat-b").querySelector(".agent-status-dot")).backgroundColor === "rgb(65, 163, 106)", "Read completion did not become green");
     requireCondition(JSON.parse(localStorage.getItem("mezhs.agent.read-executions.v1"))["chat-b"] === "execution-b1", "Read marker was not persisted");
     checked.push("blue-to-green-on-open");
+
+    const historyPanel = [...document.querySelectorAll("details")]
+      .find(detail => detail.querySelector("summary")?.textContent === "Request history");
+    requireCondition(historyPanel && historyQueries.length === 0, "Request history loaded before opening");
+    historyPanel.querySelector("summary").click();
+    await until(() => historyPanel.textContent.includes("token_missing"), "prepare response rendered in request history");
+    requireCondition(historyQueries[0].get("chatId") === "chat-b" && historyQueries[0].get("includeAssets") === "false",
+      "Request history initial scope or asset filter is wrong");
+    [...historyPanel.querySelectorAll("button")].find(button => button.textContent === "Older requests").click();
+    await until(() => historyPanel.textContent.includes("older provider request"), "history pagination");
+    historyPanel.querySelector('input[type="checkbox"]').click();
+    await until(() => historyPanel.textContent.includes("browser asset"), "assets included after filter change");
+    const historyScope = historyPanel.querySelector("select");
+    historyScope.value = "connection";
+    historyScope.dispatchEvent(new Event("change", { bubbles: true }));
+    await until(() => historyPanel.textContent.includes("connection-only fixture"), "connection history selected");
+    requireCondition(historyQueries.at(-1).get("connectionId") === "mock", "Connection scope was not requested");
+    historyPanel.querySelector("summary").click();
+    checked.push("request-history-on-demand");
 
     // Instrument the actual shared transcript component, not a test-only stand-in.
     // Draft-only updates must not invoke it for every typed character.
@@ -357,7 +388,7 @@ test("Agent status: compact label, unread completion and read-on-open in real Ch
     const report = /<pre id="agent-status-browser-results" data-status="([^"]+)">([^<]*)<\/pre>/.exec(result.stdout);
     assert.ok(report, "Browser did not report: " + result.stdout.slice(-1500) + " " + result.stderr);
     assert.equal(report[1], "pass", report[2]);
-    for (const expected of ["compact-hover-focus", "blue-to-green-on-open", "selected-auto-read", "new-unselected-execution", "waiting-orange-running-recovery", "capacity-spacing-provider-separation", "draft-skips-long-transcript", "draft-does-not-render-app", "unchanged-chat-poll-skips-transcript", "message-update-refreshes-transcript", "rename-tail-truncation", "draft-survives-target-change", "delete-without-confirmation"])
+    for (const expected of ["compact-hover-focus", "blue-to-green-on-open", "request-history-on-demand", "selected-auto-read", "new-unselected-execution", "waiting-orange-running-recovery", "capacity-spacing-provider-separation", "draft-skips-long-transcript", "draft-does-not-render-app", "unchanged-chat-poll-skips-transcript", "message-update-refreshes-transcript", "rename-tail-truncation", "draft-survives-target-change", "delete-without-confirmation"])
       assert.ok(report[2].includes(expected), "Missing scenario " + expected);
   } finally {
     // A Chrome child process can briefly retain a file handle after the headless

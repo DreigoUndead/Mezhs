@@ -24,3 +24,21 @@ Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
 - Correction: Observe each Electron session before it can send traffic. Cover direct C# at its shared outbound adapter. Treat provider response validation as an annotation to the network row. Keep static requests in storage and filter them in the default UI view.
 - Independent re-review: Register observation before loading provider modules. Verify both the main and preload egress paths. Admit verified provider artifacts only. Persist a capture epoch with a clean-close watermark and recover it only after confirming that its owner left. Cover deletion racing late attribution. Count the conversation POST and its response stream as one request. Preserve the prepare HTTP status even when body decoding fails.
 - Pending: Owner approval of the corrected design and the verified-provider boundary before development.
+
+### 2026-12-06 — Step 5 — Development
+
+Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
+
+- Agreed: The owner approved the corrected design at `42eec2c2`.
+- Implemented: Observe outgoing Chromium HTTP at each Electron session and direct provider HTTP at the Core host handler. Verify packaged provider artifacts before loading. Persist metadata and known capture gaps. Add the Agent Web Request history disclosure.
+- Implemented: Record the ChatGPT prepare response shape and rejection reason on its HTTP row. Require a string before token validation. Keep the existing single-submit behavior.
+- Joker check: Kept session observation independent from message progress and provider parsing. Used one request row per reported hop. Bounded the capture output, preserved the underlying provider outcome, and surfaced known gaps.
+
+### 2026-12-06 — Step 6 — Testing
+
+Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
+
+- Verified: The 148 Node tests passed with installed Electron. The Core integration probe verified launch and persistence through the real Electron sidecar, unknown provider rejection, HTTP 200 on failed prepare, zero conversation POSTs, direct HTTP, pagination, late attribution, deletion, and capture gaps.
+- Verified: Agent API Release build, the Agent admission fixture, typed C# ChatGPT protocol checks, and ChatGPT account login and browser session fixtures passed. Agent Web built, and the Chromium fixture passed on-demand history loading, pagination, asset filtering, and connection scope.
+- Finding: Chromium can retry a broken socket under one webRequest request ID. History records the request and outcome Chromium exposes. It cannot count those lower-level attempts as independent HTTP hops.
+- Pending: Authenticated verification against live ChatGPT in a separately authorized profile. The isolated loopback browser did not use an owner's provider session.

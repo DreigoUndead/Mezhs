@@ -23,3 +23,15 @@ Independent review confirmed the need for durable correlation, distinct HTTP and
 Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
 
 The owner rejected the call-site capture boundary. Replace it with mandatory session observation. Verify the transport boundaries with Electron `34.5.8` and direct C# loopback probes. Record the original review miss. The independent re-review confirmed the corrections and cleared the design for owner approval.
+
+### #5 — Development
+
+Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
+
+Record owner approval of `42eec2c2`. Implement mandatory browser and direct capture, provider verification, durable history, ChatGPT prepare diagnostics, and the Agent Web view. Apply the Joker check and add focused regressions.
+
+### #6 — Testing
+
+Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
+
+Run the Agent API and Web builds, Node and Chromium tests, account and typed protocol fixtures, and isolated Core and Electron history probe. The loopback application checks passed. Authenticated live ChatGPT verification remains open.

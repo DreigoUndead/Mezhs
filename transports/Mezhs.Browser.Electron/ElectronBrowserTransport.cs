@@ -5,7 +5,8 @@ using Mezhs.Browser;
 
 namespace Mezhs.Browser.Electron;
 
-public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBrowserTransport
+public sealed class ElectronBrowserTransport(string electronDirectory, BrowserHttpHistorySink? history = null)
+    : IChatBrowserTransport
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan OperationPollInterval = TimeSpan.FromSeconds(2);
@@ -65,8 +66,17 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
         startInfo.Environment["MEZHS_GUEST"] = options.Guest ? "1" : "0";
         startInfo.Environment["MEZHS_PARENT_PROCESS_ID"] = Environment.ProcessId.ToString();
 
-        _process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Could not start Electron.");
+        ReportHistory(() => history?.Begin());
+        try
+        {
+            _process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Could not start Electron.");
+        }
+        catch
+        {
+            ReportHistory(() => history?.End(null));
+            throw;
+        }
         _stdoutTask = ReadStdoutAsync(_process);
         _stderrTask = ReadStderrAsync(_process);
 
@@ -103,7 +113,7 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
         CancellationToken cancellationToken,
         string? contextId,
         bool ephemeral,
-        Action<JsonElement>? reportEvent = null)
+        Action<JsonElement>? reportEvent = null, string? historyMessageId = null)
     {
         EnsureRunning();
         string? operationId = null;
@@ -111,7 +121,7 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
         {
         using var startResponse = await _http.PostAsJsonAsync(
             "invoke",
-            new { operation, arguments, contextId, ephemeral },
+            new { operation, arguments, contextId, ephemeral, historyMessageId },
             JsonOptions,
             cancellationToken);
         if (!startResponse.IsSuccessStatusCode)
@@ -271,7 +281,10 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
     }
 
     public IChatBrowserTransport ForContext(string chatId, bool ephemeral = false) =>
-        new ContextView(this, chatId, ephemeral);
+        new ContextView(this, chatId, ephemeral, null);
+
+    public IChatBrowserTransport ForContext(string chatId, bool ephemeral, string historyMessageId) =>
+        new ContextView(this, chatId, ephemeral, historyMessageId);
 
     public async Task ReleaseContextAsync(string chatId, CancellationToken cancellationToken = default)
     {
@@ -304,7 +317,8 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
 
     private sealed record AuthorizationState(bool Authorized, bool Dismissed = false, string? AccountMarker = null);
 
-    private sealed class ContextView(ElectronBrowserTransport owner, string chatId, bool ephemeral)
+    private sealed class ContextView(ElectronBrowserTransport owner, string chatId, bool ephemeral,
+        string? historyMessageId)
         : IChatBrowserTransport
     {
         public string Name => owner.Name;
@@ -312,15 +326,17 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
             throw new InvalidOperationException("A browser context cannot initialize the host.");
         public Task<TResult> InvokeAsync<TResult>(string operation, object? arguments = null,
             CancellationToken cancellationToken = default) =>
-            owner.InvokeCoreAsync<TResult>(operation, arguments, null, cancellationToken, chatId, ephemeral);
+            owner.InvokeCoreAsync<TResult>(operation, arguments, null, cancellationToken, chatId, ephemeral,
+                historyMessageId: historyMessageId);
         public Task<TResult> InvokeWithProgressAsync<TResult>(string operation, object? arguments,
             Action<BrowserOperationProgress>? reportProgress, CancellationToken cancellationToken = default) =>
-            owner.InvokeCoreAsync<TResult>(operation, arguments, reportProgress, cancellationToken, chatId, ephemeral);
+            owner.InvokeCoreAsync<TResult>(operation, arguments, reportProgress, cancellationToken, chatId, ephemeral,
+                historyMessageId: historyMessageId);
         public Task<TResult> InvokeWithEventsAsync<TResult>(string operation, object? arguments,
             Action<JsonElement> reportEvent, Action<BrowserOperationProgress>? reportProgress = null,
             CancellationToken cancellationToken = default) =>
             owner.InvokeCoreAsync<TResult>(operation, arguments, reportProgress,
-                cancellationToken, chatId, ephemeral, reportEvent);
+                cancellationToken, chatId, ephemeral, reportEvent, historyMessageId);
         public Task ShowAsync(CancellationToken cancellationToken = default) => owner.ShowAsync(cancellationToken);
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
@@ -364,9 +380,10 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
 
     private async Task ReadStdoutAsync(Process process)
     {
+        long? historyClose = null;
         try
         {
-            while (await process.StandardOutput.ReadLineAsync() is { } line)
+            await foreach (var line in ReadBoundedLinesAsync(process.StandardOutput))
             {
                 if (string.IsNullOrWhiteSpace(line))
                     continue;
@@ -388,7 +405,18 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
                     var eventName = root.TryGetProperty("event", out var eventValue)
                         ? eventValue.GetString()
                         : null;
-                    if (eventName == "ready" && root.TryGetProperty("port", out var port))
+                    if (eventName == "http-observation" && history is not null)
+                    {
+                        ReportHistory(() =>
+                        {
+                            var observation = root.Deserialize<BrowserHttpObservation>(JsonOptions);
+                            if (observation is not null) history.Observe(observation);
+                        });
+                    }
+                    else if (eventName == "http-history-closed" &&
+                        root.TryGetProperty("sequence", out var sequence) && sequence.TryGetInt64(out var final))
+                        historyClose = final;
+                    else if (eventName == "ready" && root.TryGetProperty("port", out var port))
                         _ready.TrySetResult(new Uri($"http://127.0.0.1:{port.GetInt32()}/"));
                     else if (eventName == "error")
                     {
@@ -419,6 +447,42 @@ public sealed class ElectronBrowserTransport(string electronDirectory) : IChatBr
         {
             _ready.TrySetException(ex);
         }
+        finally
+        {
+            ReportHistory(() => history?.End(historyClose));
+        }
+    }
+
+    private static async IAsyncEnumerable<string> ReadBoundedLinesAsync(StreamReader reader)
+    {
+        const int maxLength = 16 * 1024;
+        var buffer = new char[2048];
+        var line = new System.Text.StringBuilder();
+        var discarded = false;
+        int count;
+        while ((count = await reader.ReadAsync(buffer.AsMemory())) > 0)
+        {
+            for (var index = 0; index < count; index++)
+            {
+                var character = buffer[index];
+                if (character == '\n')
+                {
+                    if (!discarded) yield return line.ToString().TrimEnd('\r');
+                    line.Clear();
+                    discarded = false;
+                }
+                else if (line.Length < maxLength && !discarded)
+                    line.Append(character);
+                else
+                    discarded = true;
+            }
+        }
+    }
+
+    private static void ReportHistory(Action action)
+    {
+        try { action(); }
+        catch (Exception ex) { Console.Error.WriteLine($"Provider request history write failed ({ex.GetType().Name})."); }
     }
 
     private static async Task ReadStderrAsync(Process process)

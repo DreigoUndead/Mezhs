@@ -89,6 +89,36 @@ test("a failed session lookup stops the turn before submission", async () => {
   assert.deepEqual(requests, ["/api/auth/session"]);
 });
 
+test("prepare response diagnostics distinguish invalid fields without sending a conversation", async () => {
+  const cases = [
+    [() => json({}), "token_missing", "field_absent"],
+    [() => json({ conduit_token: 7 }), "token_wrong_type", "field_number"],
+    [() => json({ conduit_token: { privateValue: "hidden" } }), "token_wrong_type", "field_object"],
+    [() => json({ conduit_token: "  " }), "token_blank", "field_string"],
+    [() => json({ conduit_token: "x\n" }), "token_line_break", "field_string"],
+    [() => json({ conduit_token: "x".repeat(8193) }), "token_too_long", "field_string"],
+    [() => new Response("broken private body"), "invalid_json", "unparsed"],
+    [() => new Response(new Uint8Array([0xff])), "invalid_utf8", "unparsed"],
+    [() => new Response(null, { status: 204 }), "missing_body", "unparsed"]
+  ];
+  for (const [prepare, reason, shape] of cases) {
+    let submits = 0;
+    const observed = [];
+    const actor = session(async url => {
+      switch (new URL(url).pathname) {
+        case "/api/auth/session": return json({ accessToken: "mock-account" });
+        case "/backend-api/f/conversation/prepare": return prepare();
+        default: submits++; throw new Error("unexpected conversation POST");
+      }
+    });
+    await assert.rejects(executeBrowserHttp({ window: nativeWindow, session: actor, args: turnArgs,
+      annotateResponse: (_response, ...detail) => observed.push(detail), reportEvent() {} }, chatgpt.http),
+    error => error.code === "request_not_submitted" && !error.message.includes("private"));
+    assert.deepEqual(observed, [[reason, shape]]);
+    assert.equal(submits, 0);
+  }
+});
+
 test("native preparation failure is classified before conversation submission", async () => {
   let submitted = 0;
   const actor = session(async url => {

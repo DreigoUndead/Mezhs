@@ -1,0 +1,108 @@
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const path = require("node:path");
+const { app, BrowserWindow, net, session } = require("electron");
+const { createNetworkHistory } = require("../../electron/session-network-history");
+
+app.setPath("userData", path.join(process.argv[2], "electron-profile"));
+app.disableHardwareAcceleration();
+const frames = [];
+const observed = createNetworkHistory({
+  writable: true,
+  writableLength: 0,
+  write(line, callback) {
+    frames.push(JSON.parse(line));
+    callback?.();
+  }
+});
+app.on("session-created", observed.attach);
+
+const served = [];
+const server = http.createServer((request, response) => {
+  assert.equal(request.headers["x-mezhs-local-request"], undefined);
+  const route = new URL(request.url, "http://127.0.0.1").pathname;
+  served.push({ route, method: request.method });
+  response.setHeader("cache-control", "no-store");
+  if (route === "/") {
+    response.setHeader("content-type", "text/html");
+    response.end('<!doctype html><script src="/asset.js"></script>');
+  } else if (route === "/asset.js") {
+    response.setHeader("content-type", "text/javascript");
+    response.end("globalThis.loaded = true;");
+  } else if (route === "/worker.js") {
+    response.setHeader("content-type", "text/javascript");
+    response.end("fetch('/worker-request').then(r => r.text()).then(postMessageValue => postMessage(postMessageValue));");
+  } else if (route === "/redirect") {
+    response.writeHead(302, { location: "/redirect-target" });
+    response.end();
+  } else if (route === "/socket-failure") {
+    request.socket.destroy();
+  } else {
+    response.setHeader("content-type", "application/json; charset=utf-8");
+    response.end('{"conduit_token":"synthetic-body-private"}');
+  }
+});
+
+async function run() {
+  await app.whenReady();
+  observed.attach(session.defaultSession);
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const origin = "http://127.0.0.1:" + server.address().port;
+  const account = session.fromPath(path.join(process.argv[2], "provider-profile"));
+  const guest = session.fromPartition("test-guest");
+  const window = new BrowserWindow({ show: false, webPreferences: { session: account, sandbox: true } });
+  await window.loadURL(origin + "/");
+  assert.equal(await window.webContents.executeJavaScript("globalThis.loaded"), true);
+  await window.webContents.executeJavaScript("fetch('/renderer', {method:'HEAD'}).then(r => r.text())");
+  await window.webContents.executeJavaScript(`new Promise(resolve => {
+    const worker = new Worker('/worker.js');
+    worker.onmessage = ({ data }) => { worker.terminate(); resolve(data); };
+  })`);
+
+  const fetchText = response => response.then(value => value.text());
+  await fetchText(account.fetch(origin + "/without-opt-in", { method: "OPTIONS" }));
+  await fetchText(guest.fetch(origin + "/guest"));
+  await fetchText(net.fetch(origin + "/default"));
+  await fetchText(account.fetch(origin + "/redirect"));
+  await fetchText(observed.fetchFor(account, "message-upload")(origin + "/signed?token=synthetic-query-private",
+    { method: "PUT", body: "synthetic-upload-private" }));
+  const prep = origin + "/backend-api/f/conversation/prepare?auth=synthetic-query-private";
+  await Promise.all(["message-a", "message-b"].map(async messageId => {
+    const response = await observed.fetchFor(account, messageId)(prep, { method: "POST" }, true);
+    await response.text();
+    observed.annotate(response, "token_wrong_type", "field_object");
+  }));
+  await assert.rejects(() => account.fetch(origin + "/socket-failure", { method: "PATCH" }));
+  // Node's independent stack is a negative control for the provider egress guard.
+  await fetchText(globalThis.fetch(origin + "/unmanaged", { method: "DELETE" }));
+  await observed.close();
+
+  const rows = new Map();
+  for (const event of frames.filter(frame => frame.event === "http-observation")) {
+    const key = `${event.sessionId}/${event.requestId}/${event.hop}`;
+    rows.set(key, { ...rows.get(key), ...event });
+  }
+  const requests = [...rows.values()];
+  const histogram = methods => methods.sort().join(" ");
+  // Chromium can retry a broken socket below webRequest under the same request ID.
+  assert.equal(histogram(requests.filter(row => row.method !== "PATCH").map(row => row.method)),
+    histogram(served.filter(row => !["/unmanaged", "/socket-failure"].includes(row.route)).map(row => row.method)));
+  assert.ok(requests.some(row => row.category === "asset"));
+  assert.ok(requests.some(row => row.method === "OPTIONS" && !row.messageId));
+  assert.ok(requests.some(row => row.method === "HEAD"));
+  assert.ok(requests.some(row => row.outcome === "network_failure" && row.method === "PATCH"));
+  assert.ok(requests.some(row => row.outcome === "redirected" && row.status === 302));
+  assert.ok(requests.some(row => row.method === "PUT" && row.messageId === "message-upload"));
+  const prepares = requests.filter(row => row.route === "/backend-api/f/conversation/prepare");
+  assert.deepEqual(prepares.map(row => row.messageId).sort(), ["message-a", "message-b"]);
+  assert.ok(prepares.every(row => row.status === 200 && row.mediaType === "application/json" &&
+    row.validation === "token_wrong_type" && row.responseShape === "field_object"));
+  assert.doesNotMatch(JSON.stringify(frames), /synthetic-(?:query|body|upload)-private/);
+  assert.deepEqual(frames.at(-1), { event: "http-history-closed", sequence: frames.length - 1 });
+  window.destroy();
+  server.close();
+  process.stdout.write("PASS: Electron request history\n", () => app.exit(0));
+}
+
+run().catch(error => process.stderr.write((error.stack ?? String(error)) + "\n", () => app.exit(1)));
+setTimeout(() => app.exit(3), 20000).unref();
