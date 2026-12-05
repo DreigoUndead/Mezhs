@@ -28,3 +28,10 @@ The stream and recovery paths share CreateReply. Both will use one source-data e
 Execution: exec_dfa849f1eb4348e29505f09708c432a6
 
 Corrected specification and design after owner clarification. Independent PlanReview is required because the evidence scope changed. No production code changed. Live verification remains pending.
+
+### #5 — PlanReview
+
+Execution: exec_e6e15e5d8d7c4a7aa63c2951ae0630f5
+Owner decision: exec_20a35330a657412e99c776a2031c1993
+
+Independent review passed. Owner approved Development with all provider implementation changes and provider-specific verification removed. The shared design remains intact; fixture-backed verification replaces live provider source extraction. No production code changed.
