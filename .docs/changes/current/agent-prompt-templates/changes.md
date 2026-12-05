@@ -173,3 +173,9 @@ Execution: exec_8a5465838d4b481ca871f97910c01b71
 Execution: exec_c94862f5e83441e1883e56b05e1065b7
 
 - Owner approved keeping the existing command registry, CommandBehavior and PolicyActionRuleDecision enums and YAML policy structure. Do not introduce a command-name enum or a second source of truth. Simplify normalization while retaining registry-based validation and policy enforcement.
+
+### 2026-12-05 — CodeReview — Initialization contract
+
+Execution: exec_710c3a1e9d404951b2b930dad5356599
+
+- Owner approved removing defensive initialization accessors. Use direct static configuration and source properties initialized explicitly before startup. Access before initialization is a programming error.
