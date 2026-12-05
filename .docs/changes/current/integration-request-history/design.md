@@ -2,59 +2,67 @@
 
 ## Structural changes
 
-File: `transports/Mezhs.Browser.Abstractions/IChatBrowserTransport.cs`
+File: `electron/session-network-history.js`
 
-- Add: `IntegrationHttpObservation` // Describe sanitized request start, response headers, and completion in one representation. The same operation ID and request ordinal identify each update to one request.
-- Mod: `ForContext` // Carry the existing persisted message ID with the turn transport. Keep it independent from the stream ID used for Stop. A call outside a turn uses its connection context.
+- Add: `attachSessionNetworkHistory` // Register one set of `session.webRequest` listeners before the session sends traffic. Observe request start, response headers, redirect, completion, and error. Use the Electron request ID and a redirect ordinal to identify each hop. Report cache use separately from an upstream response.
+- Add: Sanitized observation frames // Emit an ordered frame on the existing Electron stdout connection. Include the session ID, request ID, hop, safe route, method, resource category, time, media type without parameters, status, and outcome as applicable. Reduce paths to safe templates and discard raw headers, URL values, credentials, and bodies before writing a frame.
+- Add: Local attribution registration // Use the owning `webContents` and its turn binding for renderer calls. For main-process calls that need attribution or a validation annotation, register an opaque local marker and match it in the request headers. Remove the marker case-insensitively before send. Calls without a link are still recorded at connection scope.
 
-File: `electron/browser-http.js` and `electron/main.js`
+File: `electron/main.js` and `electron/browser-identity.js`
 
-- Add: `observeHttpFetch` // Record the start at fetch invocation and record HTTP status when headers arrive. Use a safe route label supplied by the integration. Normalize content type to a media type and drop its parameters. Return a local observation handle so the code that consumes the body can complete the same request.
-- Mod: `executeBrowserHttp` and the provider operation status // Pass the observer to the typed fetch policy and its native hook. Complete the typed request after body or stream handling, including failures after HTTP headers. Return bounded, sequenced observation updates on existing operation polls. Include updates from failed operations. Keep updates separate from stream events and latest progress.
+- Mod: Provider session initialization, window creation, and context bindings // Install the observer on the authenticated, guest, and default Electron sessions before any provider authentication or navigation. Register the browser window context before loading it. Bind a message for the duration of a known turn. Keep observation independent of `typedHttp` and operation polling.
+- Mod: `configureSessionBrowserIdentity` // Let the session own a single `onBeforeSendHeaders` listener. Preserve the existing HTTPS client hints and remove local attribution headers in the same listener. Do not rely on listener registration order.
 
-File: `integrations/Mezhs.Integrations.ChatGpt/browser/modules/entry.js` and `integrations/Mezhs.Integrations.ChatGpt/browser/modules/account-transport.js`
+File: `electron/browser-http.js`, `electron/browser-transfer.js`, and `integrations/Mezhs.Integrations.ChatGpt/browser/modules/entry.js`
 
-- Mod: `apiFetch` and the ChatGPT typed fetch policy // Use `observeHttpFetch` at `session.fetch`. The outer typed operation does not generate a second row. Use fixed route labels for known endpoints and omit dynamic path segments and queries.
-- Mod: `nativeAccountTurnHeaders` // Observe the existing conduit request through `apiFetch` and complete the same row after parsing and token validation. Record the JSON container kind and expected field presence or type. Require `conduit_token` to be a string before trimming or validating it. Record missing body, invalid JSON, missing field, wrong type, blank value, length limit, or line break without propagating parser text. The existing native lookup diagnostics remain available for the later step.
+- Mod: Managed main-process HTTP and signed transfers // Supply turn attribution when available. Start the request on its observed Electron session. The session observer creates the network row. Request factories check that the session is registered before assigning a local marker.
 
-File: `transports/Mezhs.Browser.Electron/ElectronBrowserTransport.cs`
+File: `integrations/Mezhs.Integrations.ChatGpt/browser/modules/account-transport.js`
 
-- Mod: `InvokeCoreAsync` // Apply observation updates through the connection-bound sink before dispatching stream events from the same poll or returning an operation result. Deliver updates by operation ID, request ordinal, and monotonic update sequence. Close observed in-flight rows on known cancellation or report interrupted delivery when completion is unavailable. An observation or storage failure must leave the provider operation outcome authoritative.
+- Mod: `apiFetch` and `nativeAccountTurnHeaders` // Link typed and prepare calls to their existing turn. After prepare body validation, add the JSON container kind, expected field type, and fixed reason to the observed response hop. Require a string before token validation. Keep response parsing and raw values inside Electron. A missing annotation does not suppress the network row.
 
-File: `src/Mezhs.Integration.Browser/IBrowserIntegrationHost.cs`, `src/Mezhs.Integration.Browser/BrowserIntegrationBase.cs`, `src/Mezhs.Integration.Browser/BrowserAccountSession.cs`, and `integrations/Mezhs.Integrations.ChatGpt/ChatGptIntegration.cs`
+File: `transports/Mezhs.Browser.Abstractions/IChatBrowserTransport.cs`, `transports/Mezhs.Browser.Electron/ElectronBrowserTransport.cs`, `src/Mezhs.Integration.Browser/IBrowserIntegrationHost.cs`, `src/Mezhs.Integration.Browser/BrowserIntegrationBase.cs`, `src/Mezhs.Integration.Browser/BrowserAccountSession.cs`, and `integrations/Mezhs.Integrations.ChatGpt/ChatGptIntegration.cs`
 
-- Mod: Browser transport creation and the account turn entry // Bind the browser host to the existing connection. Pass `PromptRequest.MessageId` into the per-use `ForContext` projection from ChatGPT account mode. A shared account session never owns a mutable current message ID.
+- Mod: Transport factory and per-turn context // Bind the Electron transport to its Core connection when the host creates it. Carry the persisted message ID in the per-use turn context. Keep it independent of the existing stream stop key. Never infer ownership from the most recent request on a shared session.
+- Mod: `ReadStdoutAsync` // Decode the bounded history frames independently of provider operation state. Supply the Core transport instance ID and send frames to the connection-bound store. Detect a sequence gap or persistence failure and report incomplete history. Keep that outcome separate from provider delivery. Handle requests made when no invoke operation is active.
+
+File: `src/Mezhs.Integration.Abstractions/IntegrationContracts.cs`, `src/Mezhs.Integration.Abstractions/IntegrationHttpClient.cs`, and `src/Mezhs.Integration.Abstractions/IntegrationRuntimeModels.cs`
+
+- Add: `IIntegrationHost.CreateProviderHttpClient` // Obtain a host-created client with an observer at its outbound handler. Reject an unconfigured host. No active provider uses the direct adapter today.
+- Mod: `ApiIntegrationBase.Http` and `IntegrationHttpClient.ForHttpClient` // Use the host-created client in provider code instead of accepting an arbitrary client at provider entry. The adapter completes the request observation after body handling. Provider code uses this factory or an observed Electron session for outbound HTTP.
 
 File: `src/Mezhs.Api/Services/IntegrationHost.cs`, `src/Mezhs.Api/Services/ChatStore.cs`, and `src/Mezhs.Api/MezhsApi.cs`
 
-- Mod: The integration transport factory // Bind each transport to its existing connection and the Core request-history sink. Supply the persisted message ID at turn entry. Never infer the message from a shared Electron session or the most recent chat.
-- Add: `IntegrationHttpRequests` in `chats.sqlite` // Upsert one row per operation ID and request ordinal. Apply newer observations only. Use a message foreign key with cascade deletion and discard late updates after chat deletion. Store the connection ID only for a connection call without a message. Recover rows still open at Core startup as interrupted with unknown delivery. Keep duration unset when it was not observed.
-- Add: `GET /v1/integration-requests` // Query one chat or one connection scope with a bounded cursor. For chat requests, read context from the joined message. Connection scope returns connection-only calls. Use existing resource validation and Web proxy.
+- Add: `IntegrationHttpRequests` in `chats.sqlite` // Upsert one row per transport instance, session, Electron request ID, and hop. Use the equivalent request key for direct HTTP. Apply ordered updates and preserve HTTP status when validation or stream delivery fails. Mark unfinished rows as interrupted after a transport exit or Core restart when the terminal state is unavailable.
+- Mod: Core transport configuration // Route metadata from both transport families to the same sink. Configure the direct provider handler with automatic redirects disabled so a provider following a redirect explicitly uses the same observed adapter. Store a message foreign key with cascade deletion when known. Store the connection ID only for a request without a message link. Discard a late update for a deleted message. Use connection scope for unattributed requests, including session background traffic.
+- Add: `GET /v1/integration-requests` // Query one chat or one connection with a bounded cursor. Derive chat and connection metadata from the existing message where linked. Support the resource category filter and report known capture gaps. Leave the existing transcript and execution APIs in place.
 
 File: `src/Mezhs.Agent.Web/src/App.tsx` and `src/Mezhs.Agent.Web/src/agent.css`
 
-- Add: `Request history` disclosure near Execution history // Reuse the execution list styling. Load the selected scope on open. Show method, route, HTTP status, outcome, duration, validation reason, and existing message reference. Show older records through a bounded page action.
+- Add: `Request history` disclosure beside Execution history // Reuse the list styling. Load the selected scope on open. Show method, route, HTTP status, duration, transport outcome, validation reason, and existing message reference. Hide ordinary asset rows in the default view and provide a control to include them. Show capture gaps with the affected interval when known.
 
-File: Existing browser HTTP, ChatGPT account, Core SQLite/API, and Agent Web tests
+File: Browser network, direct HTTP, SQLite, and Agent Web tests
 
-- Mod: Focused cases // Check wrong token types and failing prepare response shapes, the successful one-submit path, no phantom dispatch on hook failure, repeated browser polls, cancellation and interruption, message correlation, deletion, pagination, and on-demand UI loading. Verify that raw bodies, token values, signed query values, and headers are absent from stored rows and API output.
+- Add: A real Electron coverage test // Exercise authenticated and guest sessions, the default session, renderer fetch, a page asset, main-process fetch without attribution, signed transfer, redirect hops, and socket failure against a loopback server. Verify same-route concurrent turn attribution and confirm that the local marker never reaches the server.
+- Add: Provider egress architecture check // Enumerate provider network entry points in C# and main-process JavaScript. Keep raw Node HTTP and unobserved direct HTTP clients outside provider egress. Include the typed Electron path and direct adapter in the verification matrix.
+- Mod: Prepare and persistence fixtures // Verify the prepare response shape and rejection reason share the network row. Verify one conversation dispatch on success, zero on failed prepare, stable repeated updates, interruption, chat deletion, pagination, and on-demand UI loading. Verify that raw sensitive data stays out of stored rows and UI results.
 
 ## Logical flow
 
 ```text
-Core binds a provider transport to the persisted message or connection.
-The provider reaches an HTTP dispatch and reports one sanitized request start.
-The transport receives headers or a network failure and updates that request.
-The body consumer completes the same request with the transport or validation outcome.
-Core updates one row and a reference to the existing message or connection.
-Agent Web loads a page when the Request history disclosure opens.
+Install the observer before a provider session makes its first request.
+Electron sees the request and opens a row even without a turn or provider annotation.
+Record headers, redirect hops, completion, or failure on the same request keys.
+If available, attach a verified turn link and the provider's validation result.
+Core updates the history from transport events independently of message progress.
+Agent Web queries one bounded page and applies the selected display filters.
 ```
 
-For ChatGPT, collect the conduit request where it is today. The history does not depend on the separate proposal to move prepare orchestration to C#. If that proposal is implemented, use the same physical fetch observer for the typed prepare call. The first implementation covers the active typed Electron path. Automatic page resources, native renderer internals, signed binary transfers, and MEŽS client-to-server traffic are outside this scope. The direct HTTP adapter has no active integration caller.
+An Electron observer sees traffic sent through Chromium. Direct C# provider HTTP must use the observed adapter. A raw Node fetch uses a different stack and is not a supported provider path. The local Electron experiment verified this boundary. Capture has no per-request opt-out on the supported paths. An operating system or storage failure can still leave incomplete evidence. The UI shows known gaps without changing send behavior.
 
 ## Change summary
 
-- Affected files: Core storage and API, shared browser HTTP transport, ChatGPT prepare validation, the Agent Web panel, and focused tests.
-- Added elements: Sanitized HTTP observation, request history table and read route, and the Agent Web disclosure.
-- Modified elements: Browser operation state, chat transport correlation, and the current prepare response validation.
-- Removed elements: String coercion for the ChatGPT conduit token.
+- Affected files: Electron session initialization and network events, provider transport context, the direct HTTP adapter, Core storage and API, the Agent Web panel, and tests.
+- Added elements: Mandatory session observation, network history frames, request history table and read route, and the Agent Web disclosure.
+- Modified elements: Browser identity listener, transport correlation, ChatGPT prepare validation, and the shared direct HTTP adapter.
+- Removed elements: Per-call capture opt-in from the rejected design and string coercion of the conduit token.

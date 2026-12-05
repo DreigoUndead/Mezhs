@@ -2,7 +2,7 @@
 
 ## What
 
-Record outbound provider HTTP requests and their outcomes. Show the history in Agent Web beside Execution history. Use the existing chat message and connection records to supply context.
+Capture outbound provider HTTP traffic at the transport that sends it. Show the history in Agent Web beside Execution history. Use existing chat messages and connections for context.
 
 ## Why
 
@@ -10,26 +10,26 @@ A failed ChatGPT turn showed that prepare returned a success status and failed t
 
 ## Where
 
-Core owns the history beside its message data. The HTTP transport observes the actual provider call. The provider summarizes any response fields that are necessary to explain protocol validation. Agent Web reads the history on demand.
+Electron observes each provider browser session. The shared direct HTTP adapter observes C# provider calls that run outside Electron. Core owns the history beside its message data. Provider code can add a safe validation reason to an observed request. Agent Web reads the history on demand.
 
 ## Requirements
 
-- Record outbound calls made through the typed integration HTTP executor and the explicit ChatGPT prepare call inside its native hook. Include calls made during a turn and connection calls such as model discovery. Use the same format across captured calls.
-- Store the method, safe route, start time, duration, HTTP status, response content type, and transport or validation outcome. Record a bounded summary when a provider requires a response field to proceed.
-- Store the existing message ID for turn calls. Resolve chat and connection data from the message when reading. Store a connection ID for a call without a message. Reuse the transcript and execution records to view their contents.
-- Do not collect raw headers, query strings, credentials, token values, request or response bodies, or stream chunks. Do not query or drive the browser DOM. Keep endpoint sequencing in C# when it is implemented or moved.
-- Record a request only when its transport invokes fetch. Distinguish cancellation, network failure, interrupted delivery, upstream HTTP rejection, and invalid protocol data. A fetch invocation does not prove that the provider accepted the request. Keep send and recovery behavior unchanged.
-- Load history on demand in Agent Web. Paginate the selected chat or connection scope. Keep request history out of the normal message and activity poll.
+- Install the observer on every provider Electron session before authentication or navigation. Capture browser renderer traffic, assets, main-process `session.fetch`, file transfers, guest sessions, and Electron default-session requests without a per-call logging switch. Capture every redirect hop. The UI can hide asset rows by default after capture.
+- Route C# provider HTTP through the shared observed HTTP adapter. Integration code uses an observed transport for all outbound HTTP. Cover both transport families in the architecture checks.
+- Store the method, safe route, resource category, start time, duration when known, HTTP status, media type, and transport outcome. A provider can annotate the same row with a fixed validation result. The request gets a row regardless of whether an annotation exists.
+- Store the existing message ID when attribution is reliable. Resolve chat and connection data from the message when reading. Use the existing connection identity for a request without a message link. Use transcript and execution records for their contents.
+- Capture only approved metadata. Exclude raw headers, query strings, signed URLs, credentials, token values, bodies, and stream chunks. Use no DOM operations. Preserve the existing operation flow and single-submit behavior.
+- Load history on demand. Paginate chat and connection views. Keep history out of the normal message poll. Keep HTTP status separate from transport completion and provider validation. Indicate interrupted or incomplete capture when an observation was lost.
 
 ## Risks
 
-- Browser transport progress retains only the latest update. Using progress for history can silently drop short calls.
-- A browser process can exit before it reports dispatch or completion. A missing completion cannot establish whether the provider accepted a request.
-- Paths, headers, error messages, and response fields can include private values. The transport must reduce observations to the approved fields before they cross the browser boundary.
+- Main-process `session.fetch` may have no browser window ID. Record the request at connection scope when there is no verified turn association.
+- Electron and Node use different HTTP stacks. A provider can bypass Electron observation by using a raw Node HTTP client. Keep provider egress in the observed paths and guard this in CI. MEŽS client-to-server and sidecar loopback traffic are outside provider scope.
+- A browser process can exit before it reports completion. An incomplete row does not establish whether the provider accepted a request. Capture gaps must be visible.
 
 ## Acceptance criteria
 
-- A failed ChatGPT prepare with an unusable token produces a prepare row with the HTTP status, response shape, and exact rejection reason. No conversation POST row appears for that turn.
-- A successful chat turn shows one row per observed call, including one conversation POST. A streaming call remains one row. Independent chats sharing the same browser session keep separate history. A response can show HTTP 200 alongside a later validation or stream failure.
-- The history API and UI show request evidence after a restart. They load a bounded page in an explicit chat or connection scope. Deleting a chat deletes history for its messages.
-- The history uses references for existing database entities. It does not duplicate prompts, replies, execution details, or activity entries.
+- An isolated test makes requests from a renderer, an asset, unannotated `session.fetch`, a signed transfer, a guest session, the default Electron session, and direct C# HTTP. Each appears once per HTTP hop. A failure before an HTTP request creates no request row.
+- Two parallel turns on the same connection receive the correct message links. Unattributed calls remain in connection history. The upstream server never sees a local correlation marker.
+- A prepare HTTP 200 with an unusable token shows the status, response shape, and exact rejection reason in the same row. The turn has no conversation POST row. A successful turn has one conversation POST and one row for its stream.
+- The persisted history survives restart. Chat deletion removes its linked requests. The Agent Web panel loads a bounded page on demand and can show asset rows. Prompts, replies, execution details, and activity entries stay in existing records.
