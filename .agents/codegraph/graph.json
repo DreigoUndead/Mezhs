@@ -3377,6 +3377,14 @@
       "from": 152,
       "to": {
         "type": "external",
+        "name": "System.Runtime.CompilerServices"
+      },
+      "raw": "System.Runtime.CompilerServices"
+    },
+    {
+      "from": 152,
+      "to": {
+        "type": "external",
         "name": "System.Text"
       },
       "raw": "System.Text"
