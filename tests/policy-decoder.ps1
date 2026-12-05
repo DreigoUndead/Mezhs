@@ -305,7 +305,7 @@ try
         Assert(rejected && AgentOptions.Policies["low"].Messages.Initial == "Local initial {task}",
             "Invalid Agent configuration was accepted or replaced published settings: " + invalid);
     }
-    File.WriteAllText(overrideAgent, "messages: {unknownTemplate: text}\\nunknownRoot: ignored");
+    File.WriteAllText(overrideAgent, "messages: {unknownTemplate: text}\nunknownRoot: ignored");
     var ignoredOptions = ReadAgent(agentSource, ["test", "test-alt"]);
     Assert(ignoredOptions["low"].Settings.Messages.Initial == "Local initial {task}" &&
            !ignoredOptions["low"].Snapshot.Contains("unknownTemplate", StringComparison.Ordinal),
