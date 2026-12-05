@@ -22,3 +22,9 @@ Inspected the ChatGPT provider flow, Core message storage and projection, the re
 Created a code-level design for bounded selected-turn source evidence. The design uses optional generic JSON data on PromptResult and StoredMessage, the existing SQLite JSON row, a registered server-side Cite parameter handler and the existing Cite TSX component. It does not add a provider request, a new store or a second parser.
 
 The stream and recovery paths share CreateReply. Both will use one source-data extractor. Live testing must still confirm that the complete stream contains the required source evidence. If it does not, escalate before changing the approved requirements. No production code changed.
+
+### #3 — PlanReview
+
+Execution: exec_dfa849f1eb4348e29505f09708c432a6
+
+Corrected specification and design after owner clarification. Independent PlanReview is required because the evidence scope changed. No production code changed. Live verification remains pending.

@@ -36,53 +36,32 @@ The current implementation has these facts:
 
 Line numbers are anchors in the inspected branch. Development must re-check them before editing.
 
-### 1. Capture selected-turn source evidence in ChatGPT
+### 1. Retain native source metadata in the existing result
 
 **File:** `integrations/Mezhs.Integrations.ChatGpt/ChatGptConversationState.cs`
 
-- Modify `ChatGptConversationResult` near line 378. Add optional `JsonElement? Data = null`.
-- Modify `CreateReply(JsonElement assistant, ...)` near line 451. Call one new extractor with the selected assistant message only.
-- Add:
+- Modify `ChatGptConversationResult` to add optional `JsonElement? Data = null`.
+- Update the existing `CreateReply` method to include bounded native source records from the selected assistant and its tool ancestors in the supplied current-turn message list. Do not traverse the conversation again.
+- Retain only the native `ref_id`, `url` and `title` fields from `metadata.search_result_groups[].entries[]`. Store them in `Data.sources[]`. Preserve the native reference object and duplicate records. Do not resolve Cite IDs or normalize source references in the integration.
+- Exclude messages outside the selected assistant ancestry and current turn. Exclude hidden and non-final assistant messages, user messages and unrelated branches.
+- Retain malformed matching records so the resolver can reject conflicts. Keep the existing bounds of 128 records and 32 KiB of UTF-8 JSON. Return no data if a bound is exceeded. Do not persist unrelated metadata.
 
-```csharp
-private static JsonElement? ExtractCitationData(JsonElement assistant);
-```
-
-The extractor reads only `assistant.metadata.search_result_groups[*].entries[*]`. It copies the native `ref_id`, `url` and `title` fields into a provider-neutral envelope:
-
-```json
-{
-  "sources": [
-    {
-      "ref_id": "turn0search0",
-      "url": "https://example.org",
-      "title": "Example"
-    }
-  ]
-}
-```
-
-Keep duplicate records. The Core handler needs them to detect conflicting records. Do not copy unrelated provider metadata or the full conversation.
-
-Bound this data to 128 entries and 32 KiB of UTF-8 JSON. Bound individual values to 128 characters for `ref_id`, 2,048 for `url`, and 512 for `title`. If the source data exceeds a bound, return no data. Do not return a partial list because a later entry could conflict with an earlier entry.
-
-Read the selected assistant message only. Do not collect source entries from ancestors, other turns, hidden messages or another branch. Do not use `content_references.alt` or message text as source evidence.
+Evidence from authenticated GET executions 13245 and 13258 established that native `ref_id` is an object containing `turn_index`, `ref_type` and `ref_index`. Two of five verified references existed only in current-turn tool metadata. Empty titles also occur. The earlier final-assistant-only string-ID design did not match this evidence.
 
 **File:** `integrations/Mezhs.Integrations.ChatGpt/ChatGptAccountProtocol.cs`
 
-- Modify `ChatGptSendResponse` near line 14. Add optional `JsonElement? Data = null`.
-- Modify the response construction near line 166. Forward `ChatGptConversationResult.Data`.
-
-Do not add an HTTP request. Keep the existing stream shortcut and the existing single recovery read.
+- Add optional `JsonElement? Data = null` to `ChatGptSendResponse`.
+- Forward `ChatGptConversationResult.Data` in the existing response construction.
 
 **File:** `integrations/Mezhs.Integrations.ChatGpt/ChatGptIntegration.cs`
 
-- Modify the `PromptResult` construction near line 122. Forward `ChatGptSendResponse.Data`.
+- Forward `ChatGptSendResponse.Data` in the existing `PromptResult` construction.
 
 **File:** `src/Mezhs.Integration.Abstractions/IntegrationRuntimeModels.cs`
 
-- Modify `PromptResult` near line 80. Add optional `JsonElement? Data = null` as the final parameter.
-- Keep this field provider-neutral. Core must not know about `search_result_groups`.
+- Add optional `JsonElement? Data = null` as the final parameter of `PromptResult`.
+
+Do not add an extractor abstraction, provider-side Cite resolution, a provider request, a capture path or a conversation traversal. Keep existing stream admission and recovery behavior. The stream shortcut already rejects turns with observed tool use. The normal recovery path already supplies the current-turn message list.
 
 ### 2. Persist data with the original message
 
@@ -118,7 +97,7 @@ Func<RichTagContent, JsonElement?, IReadOnlyDictionary<string, string>>?
     ParameterHandler { get; init; }
 ```
 
-- Modify the existing `Cite` registration near line 134. Set `LiteralArrayAttributes` to only `refs`. Set `ParameterHandler` to `RichTagHandlers.ResolveCiteParameters`.
+- Modify the existing `Cite` registration near line 134. Set `LiteralArrayAttributes` to only `refs`. Set `ParameterHandler` to `RichTagHandlers.ResolveCiteParameters`. Set the existing `Interactive` flag to true because Cite now renders links.
 - Keep one `Cite` registration. Keep its allowed attributes limited to `ref` and `refs`.
 
 The parameter handler is separate from `ProcessContent`. That callback collects host command candidates. It must keep its current behavior and authority.
@@ -126,7 +105,7 @@ The parameter handler is separate from `ProcessContent`. That callback collects 
 **File:** `src/Mezhs.Api/RichUi/RichDocumentParser.cs`
 
 - Modify `Parse` near line 36 to accept optional `JsonElement? data = null`.
-- Modify `TryParseAttributes` near line 708. Permit a literal array only when the current registration lists that attribute in `LiteralArrayAttributes`. Keep the existing bounded `SafeLiteralReader`. Do not enable arrays for other tags.
+- Modify `TryParseAttributes` near line 708. Permit a literal array only when the current registration lists that attribute in `LiteralArrayAttributes`. Keep the existing bounded `SafeLiteralReader`. Require an actual literal array expression for refs. Do not enable arrays for other tags.
 - Modify `DispatchTag` near line 548 to return the registered parameter handler's output attributes. Keep the existing `ProcessContent` call.
 - Use the returned attributes when creating the element node near line 465. Tags without a parameter handler keep their original attributes.
 - Pass the data to the handler. Do not serialize the data itself into the rich document.
@@ -141,7 +120,7 @@ internal static IReadOnlyDictionary<string, string> ResolveCiteParameters(
     JsonElement? data);
 ```
 
-The handler reads either a quoted `ref` string or a literal `refs` string array. It resolves each item by exact, ordinal `ref_id` match in the generic `data.sources` array.
+The handler reads either a quoted `ref` string or a literal `refs` string array. It resolves each item against the native reference tuple in `data.sources`. Construct the canonical reference ID from the non-negative integer turn_index, supported ref_type, and non-negative integer ref_index using invariant formatting. Match it exactly and ordinally. All citation interpretation belongs in this delegate.
 
 Return one ordered slot for each requested item. Keep duplicate requested IDs. A slot contains only the resolved `title` and `url`, or null when it cannot be resolved.
 
@@ -149,11 +128,11 @@ Apply these rules:
 
 - Do not trim, case-fold or otherwise change an ID before matching.
 - Reject empty, oversized or malformed IDs.
-- Require a non-empty title within the size bound.
+- Use the source title when present and valid. For an empty or missing title, use the validated URL host. Reject malformed or oversized titles.
 - Require an absolute HTTP or HTTPS URL within the size bound. Reject user information and control characters.
 - Treat conflicting records for one ID as unavailable. Identical duplicate records may resolve to the same source.
 - Treat a matching malformed record as a conflict. Do not let another valid record hide it.
-- Resolve each requested ID independently.
+- Resolve each requested ID independently. Keep an unavailable slot for a non-string array item. Treat simultaneous ref and refs as ambiguous and unavailable.
 - If data is absent or invalid, return unavailable slots. Never use a URL or title from the tag attributes or message text.
 
 Return the resolved slots as one bounded JSON string in the `citations` presentation attribute. Each slot is either an object with `title` and `url`, or null. Do not return raw provider data.
@@ -181,13 +160,13 @@ No change is required in `RichDocumentView.tsx` or `Registry.generated.ts`. The 
 Stream path:
   selected final assistant message
     -> CreateReply
-    -> ExtractCitationData
+    -> retain bounded native source metadata
 
 Recovery path:
   current_node ancestry
     -> selected final assistant message
     -> CreateReply
-    -> ExtractCitationData
+    -> retain bounded native source metadata
 
 Both paths:
   -> ChatGptConversationResult.Data
@@ -206,9 +185,9 @@ On every message projection:
     -> Cite.tsx links or unavailable slots
 ```
 
-The extractor is shared by stream and recovery because both paths already call `CreateReply`. The stream path can return without a conversation GET. The recovery path uses the existing GET. Tests must prove that both paths produce the same data for the same selected assistant message.
+Both paths retain available source metadata in the existing `CreateReply` method. Recovery can also retain tool-ancestor records from its existing message list. The stream path can return without a conversation GET. The recovery path uses the existing GET. Tests must prove that both paths produce the same data for the same selected assistant message.
 
-The live test must also prove that a complete stream includes the required source evidence. If the complete stream omits the evidence while conversation recovery contains it, this design cannot add a second request to recover it. Stop and escalate that finding. Do not weaken the source guarantee.
+Live testing must establish source coverage and parity for applicable existing paths. A normal tool-using reply can already select recovery; do not change path selection to force stream testing. If the complete stream omits the evidence while conversation recovery contains it, this design cannot add a second request to recover it. Stop and escalate that finding. Do not weaken the source guarantee.
 
 ## Security and behavior constraints
 
@@ -226,7 +205,7 @@ The live test must also prove that a complete stream includes the required sourc
 
 **Provider protocol — `tests/chatgpt-account-protocol-flow.ps1`**
 
-Extend `TestStreamReply`, `TestSingleRecoveryRead` and `CompleteConversation` with the same `search_result_groups/entries` evidence. Assert equal normalized data for the selected assistant in both paths. Assert that a complete stream still performs no conversation GET, recovery performs only its existing GET, and the prompt is submitted once. Include decoy source data from another turn or branch and hidden/non-final messages.
+Extend `TestStreamReply`, `TestSingleRecoveryRead` and `CompleteConversation` with the same `search_result_groups/entries` evidence. Assert equal native source data for the selected assistant in both paths. Assert that a complete stream still performs no conversation GET, recovery performs only its existing GET, and the prompt is submitted once. Include a tool-only reference, native tuple IDs, empty titles, conflicting records, and decoy source data from another turn or branch and hidden/non-final messages.
 
 **Persistence and projection — `tests/Mezhs.ChatStore.TestApp/Program.cs`**
 
@@ -234,7 +213,7 @@ Verify that `StoredMessage.Data` survives SQLite save and reload. Verify that ol
 
 **Server parser — `tests/Mezhs.RichUi.TestApp/Program.cs`**
 
-Cover quoted `ref`, literal `refs` arrays, order, duplicates, partial resolution, unknown IDs, malformed IDs and entries, exact-case matching, unsafe URLs, conflicting records and missing data. Verify that arbitrary URL/title attributes remain rejected.
+Cover quoted `ref`, literal `refs` arrays, order, duplicates, partial resolution, unknown IDs, malformed IDs and entries, exact-case matching, unsafe URLs, conflicting records and missing data. Verify that arbitrary URL/title attributes remain rejected and that Cite cannot create nested interactive links.
 
 **Frontend — `tests/rich-model-ui-rendering.test.cjs`**
 
@@ -256,7 +235,7 @@ New contracts and abstractions:
 
 1. Optional generic JSON `Data` on `PromptResult` and `StoredMessage`. This carries bounded provider evidence through the existing pipeline.
 2. Optional `ParameterHandler` and `LiteralArrayAttributes` metadata on `RichTagDefinition`. This lets one registered tag resolve validated parameters without changing command handling or adding a second parser.
-3. A provider-neutral `data.sources[]` envelope. It retains only the evidence needed to resolve references.
+3. A generic `data.sources[]` envelope. It retains bounded native source fields without provider-side Cite interpretation.
 
 No new service, store, API endpoint, frontend registry entry or provider request is required.
 

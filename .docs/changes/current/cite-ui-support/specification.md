@@ -16,7 +16,7 @@ The shared renderer currently shows an unavailable-source indicator for every Ci
 ## Requirements
 - Keep the Cite contract provider-independent. Do not put Cite-specific logic in provider integrations. ChatGPT supplies native source evidence through the existing pipeline.
 - Use the existing SQL StoredMessage record as the only persistent source of truth for original message text and optional bounded relevant provider data. Use generic optional JSON Data. Forward the data without provider-specific interpretation in Core. Do not persist resolved presentation parameters.
-- Retain relevant native search_result_groups/entries evidence, including ref_id, URL and title. Use only evidence that belongs to the selected reply and its selected turn. Do not use data from other turns, branches, conversations or messages.
+- Retain relevant native search_result_groups/entries evidence, including ref_id, URL and title. Use only evidence from the selected reply and its current-turn tool ancestors already available in the existing pipeline. Preserve native reference tuples without provider-side Cite interpretation. Do not use data from other turns, branches, conversations or messages.
 - Resolve literal ref and refs through a registered server-side parameter handler during projection. Match exact IDs. Preserve reference order and duplicates. Resolve valid references independently. Show an unavailable slot for each missing, malformed, conflicting or unsafe reference. Do not infer sources or use model-authored destination parameters as source evidence.
 - Keep the presentation registration model: one registration and one TSX component, with a registered server-side handler where necessary. TSX renders resolved parameters, not provider data.
 - Do not add a separate store, HTTP capture, additional provider requests, a new parser architecture, a frontend resolver, persisted presentation overrides or provider-specific UI.
@@ -32,7 +32,7 @@ The shared renderer currently shows an unavailable-source indicator for every Ci
 - Verify the existing message storage format and registry extension points in Design. Do not introduce a separate persistence contract or unapproved schema change.
 
 ## Acceptance criteria
-- A live ChatGPT reply with matching source evidence renders working source links in both Web and Agent Web. The link destination and title match the selected-turn provider evidence.
+- A live ChatGPT reply with matching source evidence renders working source links in both Web and Agent Web. The link destination and available title match the selected-turn provider evidence. Use the validated URL host when the source has no title.
 - Single and multiple references, repeated IDs and mixed resolved/unavailable references preserve their order and multiplicity.
 - Unknown IDs, unsafe URLs, conflicting records, malformed data and unrelated-turn evidence cannot create active citation links.
 - After reload, projection resolves the same citations from the stored message without a provider request or a separate store. Existing messages with no data still show safe unavailable indicators.
