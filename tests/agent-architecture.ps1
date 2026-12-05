@@ -42,14 +42,14 @@ $markdown = Read "src/Mezhs.Web.Lib/src/MarkdownContent.tsx"
 Assert ($program -notmatch 'AgentApiAuthentication|MEZHS_AGENT_API_KEY|StatusCodes\.Status401Unauthorized') "Decorative bearer authentication still exists in Agent API."
 Assert ($program -notmatch 'AllowAnyOrigin') "Agent API exposes unrestricted cross-origin access."
 Assert ($program -match 'AddCors' -and $program -match 'UseCors' -and $program -match 'SetIsOriginAllowed' -and $program -match 'uri\.IsLoopback') "Agent API does not restrict browser CORS to loopback origins."
-Assert ($program -match 'AddMezhsApi\(agentListen\)' -and $program -match 'UseMezhsApi\(\)' -and $program -match 'MapMezhsApi\(deleteChats:') "Agent API is not composed from the reusable MEŽS API foundation."
+Assert ($program -match 'AddMezhsApi\(AgentOptions\.Server\.Listen\)' -and $program -match 'UseMezhsApi\(\)' -and $program -match 'MapMezhsApi\(deleteChats:') "Agent API is not composed from the reusable MEŽS API foundation."
 Assert ($agentProject -match 'Mezhs\.Api\\Mezhs\.Api\.csproj' -and $agentProject -notmatch 'Mezhs\.Api\.Client') "Agent API still consumes the normal API through its HTTP client project."
 Assert ($options -match 'public static class AgentOptions' -and $policyModels -notmatch 'class PolicyDefinition|class PolicyCommandsDefinition|class PolicyEnvironmentDefinition|class PolicyCompletionDefinition|class PolicyLimitsDefinition') "Duplicate policy configuration models remain."
 Assert ($program -match 'InstructionsConfiguration\.Initialize' -and $program -match 'new PolicyRegistry' -and $program.IndexOf('new PolicyRegistry') -lt $program.IndexOf('WebApplication.CreateBuilder')) "Policy compilation must precede host startup."
 Assert ($worker -match 'ChatService' -and $worker -match 'MessageService' -and $worker -notmatch 'MezhsApiClient') "Agent worker still crosses an HTTP boundary instead of using core services directly."
 Assert ($agentClient -match ': MezhsApiClient') "Agent API client is not the normal MEŽS client plus Agent-specific operations."
 Assert ($coreComposition -match 'MapMezhsApi' -and $coreComposition -match 'AddMezhsApi' -and $coreComposition -match 'UseMezhsApi') "Reusable MEŽS API composition is incomplete."
-Assert ($options -notmatch ': MezhsOptions|public static class Transport|public static class Storage|public static .* Extensions' -and $config -match 'coreConnectionIds' -and $config -notmatch 'private static void Validate' -and $coreConfig -notmatch 'private static void Validate' -and $program -match 'MezhsOptions\.Initialize\(coreConfigPath\)' -and $program -match 'AgentOptions\.Initialize\(configPath' -and $program -match 'agentListener\.IsLoopback') "Agent configuration does not independently compose Core MEŽS configuration while enforcing loopback binding."
+Assert ($options -notmatch ': MezhsOptions|public static class Transport|public static class Storage|public static .* Extensions' -and $config -match 'coreConnectionIds' -and $config -notmatch 'private static void Validate' -and $coreConfig -notmatch 'private static void Validate' -and $program -match 'MezhsOptions\.Initialize\(coreConfigPath\)' -and $program -match 'AgentOptions\.Initialize\(configPath') "Agent configuration does not independently compose Core MEŽS configuration."
 Assert ($agentWebHost -match 'RequireLoopbackUrls' -and $agentWebHost -match 'RequireLoopbackUri' -and $agentWebHost -match 'builder\.WebHost\.UseUrls') "Agent Web does not enforce its loopback listener boundary."
 Assert ($agentWebHost -notmatch 'Authorization|Bearer|MEZHS_AGENT_API_KEY') "Agent Web still carries redundant bearer authentication machinery."
 Assert ($options -match 'Workspace' -and $options -notmatch 'QueueCapacity|MaxConcurrentExecutions|AgentRuntimeOptions' -and $config -notmatch 'Validate\(options\.Runtime') "Global capacity settings or obsolete runtime configuration remain."
@@ -58,8 +58,8 @@ Assert ($options -notmatch 'ManualChats|AgentManualChatOptions' -and
         $agentClient -notmatch 'ManualChat') "Redundant manual Agent chat configuration/API still exists."
 Assert ($policyContext -match 'DefaultModel' -and
         $policyContext -match 'Name => Settings\.Name' -and
-        $policyModels -match 'public virtual string\? DefaultModel \{ get; \} = NormalizeOptional\(config\.GetValue' -and
-        $policyModels -match 'public virtual string Name \{ get; \} = NormalizeOptional\(config\.GetValue' -and
+        $policyModels -match 'public virtual string\? DefaultModel \{ get; \} = NormalizeOptional\(config\.GetMemberValue' -and
+        $policyModels -match 'public virtual string Name \{ get; \} = NormalizeOptional\(config\.GetMemberValue' -and
         $agentService -match 'policy\.DefaultModel') "Policy-owned names/model defaults are not compiled and applied by Agent."
 
 Assert ($worker -match 'Channel\.CreateBounded<bool>' -and $worker -match 'SignalWork' -and $worker -notmatch 'Channel\.CreateBounded<string>|_queuedCount|_activeCount') "Agent worker still owns execution IDs/state instead of using a wake-only channel."

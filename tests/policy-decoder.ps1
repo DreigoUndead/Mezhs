@@ -311,7 +311,6 @@ try
             "Invalid Agent configuration was accepted or replaced published settings: " + invalid);
     }
     File.WriteAllText(overrideAgent, """
-        version: null
         server: {listen: null}
         agentStorage: null
         workspace: null
@@ -321,20 +320,18 @@ try
             limits: {commandTimeoutSeconds: null}
         """);
     var nullableDefaults = ReadAgent(agentSource, ["test", "test-alt"]);
-    Assert(AgentOptions.Version == 1 &&
-           AgentOptions.Server.Listen == "http://127.0.0.1:5060" &&
+    Assert(AgentOptions.Server.Listen == "http://127.0.0.1:5060" &&
            AgentOptions.AgentStorage == YamlConfig.ResolvePath(agentSource, "data/agent.sqlite") &&
-           AgentOptions.Workspace == YamlConfig.ResolvePath(agentSource, ".") &&
+           AgentOptions.Workspace.FullName == YamlConfig.ResolvePath(agentSource, ".") &&
            nullableDefaults["low"].Settings.Completion.RequireDone &&
            nullableDefaults["low"].Settings.Limits.CommandTimeoutSeconds == 120,
         "Explicit null Agent and policy overrides did not use property defaults.");
 
-    File.WriteAllText(overrideAgent, "version: not-a-number\n");
+    File.WriteAllText(overrideAgent, "workspace: created-workspace");
     AgentOptions.Initialize(agentSource);
-    var invalidVersionRejected = false;
-    try { _ = AgentOptions.Version; }
-    catch (FormatException) { invalidVersionRejected = true; }
-    Assert(invalidVersionRejected, "Invalid Agent version did not surface a Convert.ChangeType FormatException.");
+    var createdWorkspace = AgentOptions.Workspace;
+    Assert(createdWorkspace.Exists && createdWorkspace.FullName == YamlConfig.ResolvePath(agentSource, "created-workspace"),
+        "Agent workspace was not created at its resolved path.");
 
     File.WriteAllText(overrideAgent, "policies: {low: {name: Overridden policy}}");
     Assert(localPrompts.BuildPolicyCorrection("literal {error}", localPolicy).Content == "Local policy literal {error}",
@@ -457,7 +454,7 @@ var done = options["test-done"];
 var evidencePolicy = options["test-evidence"];
 var timeoutPolicy = options["test-timeout"];
 
-Assert(Directory.Exists(AgentOptions.Workspace), "Configured Agent workspace was not resolved to an existing directory.");
+Assert(AgentOptions.Workspace.Exists, "Configured Agent workspace was not resolved to an existing directory.");
 Assert(options["low"].Name == "Test Instant" &&
        options["low"].ConnectionId == "test" &&
        options["low"].DefaultModel == "mock-fast" &&
@@ -611,7 +608,7 @@ try
     var executor = new ExecutorService(executorPath);
     var evaluations = new PolicyEvaluationService(store, executor);
     // This test exercises SH only; no ATTACH operation is dispatched.
-    var interpreter = new Interpreter(parser, evaluations, new Shell(executor, AgentOptions.Workspace), null!);
+    var interpreter = new Interpreter(parser, evaluations, new Shell(executor, AgentOptions.Workspace.FullName), null!);
     var emptyEnvironment = new Dictionary<string, string>();
 
     var serialA1 = store.TryCreateRootExecution(

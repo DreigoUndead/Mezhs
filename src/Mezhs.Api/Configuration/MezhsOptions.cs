@@ -14,9 +14,9 @@ public static class MezhsOptions
     {
         source = source with { Path = Path.GetFullPath(source.Path) };
         var candidate = YamlConfig.LoadOverridableYaml(source);
-        candidate.ValidateKeys("version", "server", "transport", "storage", "connections", "extensions");
+        candidate.ValidateKeys("server", "transport", "storage", "connections", "extensions");
         candidate.GetSection("server")?.ValidateKeys("listen");
-        candidate.GetSection("transport")?.ValidateKeys("type", "idleMinutes", "electronDirectory");
+        candidate.GetSection("transport")?.ValidateKeys("idleMinutes", "electronDirectory");
         candidate.GetSection("storage")?.ValidateKeys("root");
 
         _ = candidate.GetSections("connections").Select(section => new ConnectionOptions(section)).ToArray();
@@ -25,9 +25,8 @@ public static class MezhsOptions
         _config = candidate;
     }
 
-    public static int Version => Config.GetValue<int?>("version") ?? 1;
     public static IReadOnlyList<ConnectionOptions> Connections => Array.AsReadOnly(Config.GetSections("connections").Select(section => new ConnectionOptions(section)).ToArray());
-    public static IReadOnlyDictionary<string, object?> Extensions => new ReadOnlyDictionary<string, object?>(Config.GetValue<Dictionary<string, object?>?>("extensions") ?? new());
+    public static IReadOnlyDictionary<string, object?> Extensions => new ReadOnlyDictionary<string, object?>(Config.GetMemberValue<Dictionary<string, object?>?>() ?? new());
 
     public static class Server
     {
@@ -36,8 +35,7 @@ public static class MezhsOptions
 
     public static class Transport
     {
-        public static string Type => Config.GetValue<string?>("transport", "type") ?? "electron";
-        public static int IdleMinutes => Config.GetValue<int?>("transport", "idleMinutes") ?? 15;
+        public static ushort IdleMinutes => Config.GetValue<ushort?>("transport", "idleMinutes") ?? 15;
         public static string ElectronDirectory => YamlConfig.ResolvePath(Source, Config.GetValue<string?>("transport", "electronDirectory") ?? "electron");
     }
 
@@ -53,10 +51,10 @@ public class ConnectionOptions(Configuration config)
     public virtual string Id { get; } = ReadId(config.ValidateKeys("id", "name", "integration", "workspace", "defaultModel", "limits"));
     private string? ConfiguredName { get; } = NormalizeOptional(config.GetValue<string?>("name"));
     public virtual string Name => ConfiguredName ?? Id;
-    public virtual string Integration { get; } = NormalizeOptional(config.GetValue<string?>("integration"))
+    public virtual string Integration { get; } = NormalizeOptional(config.GetMemberValue<string?>())
         ?? throw new InvalidOperationException($"Integration is required on connection '{config.GetValue<string?>("id")}'.");
-    public virtual string? Workspace { get; } = NormalizeOptional(config.GetValue<string?>("workspace"));
-    public virtual string? DefaultModel { get; } = NormalizeOptional(config.GetValue<string?>("defaultModel"));
+    public virtual string? Workspace { get; } = NormalizeOptional(config.GetMemberValue<string?>());
+    public virtual string? DefaultModel { get; } = NormalizeOptional(config.GetMemberValue<string?>());
     public virtual ConnectionLimitsOptions Limits { get; } = new(config.GetSection("limits") ?? new Configuration("{}"));
 
     private static string ReadId(Configuration config)
@@ -72,8 +70,8 @@ public class ConnectionOptions(Configuration config)
 
 public class ConnectionLimitsOptions(Configuration config)
 {
-    public virtual int MaxParallel { get; } = Nonnegative(config.ValidateKeys("maxParallel", "minInterval").GetValue<int?>("maxParallel") ?? 1, "maxParallel");
-    public virtual int MinInterval { get; } = Nonnegative(config.GetValue<int?>("minInterval") ?? 0, "minInterval");
+    public virtual int MaxParallel { get; } = Nonnegative(config.ValidateKeys("maxParallel", "minInterval").GetMemberValue<int?>() ?? 1, "maxParallel");
+    public virtual int MinInterval { get; } = Nonnegative(config.GetMemberValue<int?>() ?? 0, "minInterval");
 
     private static int Nonnegative(int value, string name) =>
         value >= 0 ? value : throw new InvalidOperationException($"limits.{name} must be nonnegative.");

@@ -65,13 +65,15 @@ The Agent API includes the ordinary API and its single shared integration regist
 
 - [`mezhs.yaml`](mezhs.yaml): Core API, integrations and their model defaults / workspaces / parallelism / spacing limits, Electron transport and storage.
 - [`agent.yaml`](agent.yaml): Agent host, policies, workspace and execution settings.
+
+Remove legacy `version` keys and `transport.type` from personal Core and Agent configuration overrides before upgrading; these keys are no longer supported.
 - [`instructions.yaml`](instructions.yaml): shared default Agent startup guidance referenced by policies.
 
 On default startup MEŽS removes legacy `*.local.yaml` full copies, then creates ignored `mezhs.override.yaml`, `agent.override.yaml` and, for Agent mode, `instructions.override.yaml` files next to these committed samples. Each starts with one comment; add only personal values that differ from the base file. Mappings merge recursively, and list entries with an `id` merge by ID, so an override can customize an existing connection or add a new one. Other lists replace their base value. An explicit `--config` or `--mezhs-config` selects the exact file requested without deleting or applying adjacent personal files.
 
 Change the configured connections for the providers you use. Account integrations may require a browser login. Both APIs support a custom primary config path using `--config <path>`; Agent API additionally accepts `--mezhs-config <path>` for its independently loaded Core configuration.
 
-**Security:** Agent mode can execute policy-approved shell commands with the host user's privileges. This is **not a sandbox**. Agent API and Agent Web are intended to run on loopback only. Review policies before allowing agents to act, especially on untrusted input.
+**Security:** Agent mode can execute policy-approved shell commands with the host user's privileges. This is **not a sandbox**. Agent API defaults to loopback; the deployment environment must restrict access to trusted callers. Agent Web remains loopback-only. Review policies before allowing agents to act, especially on untrusted input.
 
 ## How it's organized
 

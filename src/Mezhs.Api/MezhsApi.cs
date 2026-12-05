@@ -18,7 +18,6 @@ public static class MezhsApi
         this WebApplicationBuilder builder,
         string? listenerOverride = null)
     {
-        // The Agent host validates its own strict loopback listener before composition.
         builder.WebHost.UseUrls(listenerOverride ?? MezhsOptions.Server.Listen);
         builder.Services.ConfigureHttpJsonOptions(json =>
             json.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));

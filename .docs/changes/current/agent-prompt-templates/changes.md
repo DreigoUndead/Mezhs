@@ -137,3 +137,15 @@ Execution: exec_c87587e28e7f45ca959ac632e7a8cd16
 - Completed: Browser configuration (13706), policy decoder with virtual property reflection and synthetic override regression tests (13707), Core and Agent architecture checks (13709) passed at 70ff45cf.
 - Limitations: Personal deployment override files were not exercised. Earlier live verification and owner waiver apply to the earlier candidate; review must assess the changes to startup acceptance and whether further live verification is required. No merge or finalization.
 - Pending: Independent CodeReview of the owner corrections, including removed semantic startup checks and the remaining configuration initialization responsibilities, followed by owner approval.
+
+
+### 2026-12-05 — 7 — CodeReview
+
+Execution: exec_9edf5cc6084b4aa1ad4035698794ab52
+
+- Owner approved removal of unused configuration version and transport.type keys.
+- Owner approved ushort idleMinutes, empty Core connection collections and duplicate display names. Unique IDs remain enforced by the registry.
+- Owner approved DirectoryInfo workspace creation on access and caller-member-name configuration access. Explicit YAML paths remain case-sensitive.
+- Owner approved removal of mandatory Agent API loopback binding and its rejection test. Keep the loopback default and other security controls. Deployment controls network access.
+- Updated configuration fixtures, tests, specification, design and security documentation. Personal overrides with removed keys require migration.
+- Release builds passed (13807, 13809); configuration, policy and architecture tests passed (13808); HTTP smoke passed (13813). No remote listener or real-provider run performed. Earlier provider waiver remains limited to its recorded scope.

@@ -16,7 +16,7 @@ public static class AgentOptions
     {
         source = source with { Path = Path.GetFullPath(source.Path) };
         var candidate = YamlConfig.LoadOverridableYaml(source);
-        candidate.ValidateKeys("version", "server", "agentStorage", "workspace", "messages", "policies");
+        candidate.ValidateKeys("server", "agentStorage", "workspace", "messages", "policies");
         candidate.GetSection("server")?.ValidateKeys("listen");
 
         var policies = ReadPolicies(candidate);
@@ -29,9 +29,16 @@ public static class AgentOptions
         _config = candidate;
     }
 
-    public static int Version => Config.GetValue<int?>("version") ?? 1;
-    public static string AgentStorage => YamlConfig.ResolvePath(Source, Config.GetValue<string?>("agentStorage") ?? "data/agent.sqlite");
-    public static string Workspace => YamlConfig.ResolvePath(Source, Config.GetValue<string?>("workspace") ?? ".");
+    public static string AgentStorage => YamlConfig.ResolvePath(Source, Config.GetMemberValue<string?>() ?? "data/agent.sqlite");
+    public static DirectoryInfo Workspace
+    {
+        get
+        {
+            var directory = new DirectoryInfo(YamlConfig.ResolvePath(Source, Config.GetMemberValue<string?>() ?? "."));
+            directory.Create();
+            return directory;
+        }
+    }
     public static IReadOnlyDictionary<string, PolicySettings> Policies => ReadPolicies(Config);
 
     public static class Server

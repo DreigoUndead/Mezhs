@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text;
 using YamlDotNet.RepresentationModel;
 using YamlDotNet.Serialization;
@@ -37,6 +38,12 @@ public sealed class Configuration
         }
 
         return deserializer.Deserialize<T>(yaml);
+    }
+
+    public T? GetMemberValue<T>([CallerMemberName] string? name = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        return GetValue<T>(char.ToLowerInvariant(name[0]) + name[1..]);
     }
 
     public bool Contains(params string[] keys) => FindNode(keys) is not null;

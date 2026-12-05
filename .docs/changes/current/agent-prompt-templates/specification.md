@@ -12,10 +12,13 @@ Each configuration file must have one root class that defines its contents. Repe
 
 - Use one static root configuration class per file. Use composition, not inheritance.
 - Initialize static roots explicitly before host startup. Share file selection, file reading and override loading. The Configuration constructor accepts YAML content, not a file path.
-- Configuration implements GetValue<T>(params string[] keys). Typed declarations use this container or typed child sections. The container does not access files.
+- Configuration implements GetValue<T>(params string[] keys) and GetMemberValue<T> for properties with matching camel-case YAML keys. Typed declarations use this container or typed child sections. The container does not access files.
 - Nested sections use immutable in-memory data without serializing and parsing each section again. Connections and policies are ordinary independent instances. Use virtual get-only instance properties. Declare defaults with nullable typed reads and ??.
 - Keep static configuration access at application composition boundaries. Give reusable services only their required values or typed sections.
-- Preserve YAML override merging, explicit path semantics, relative path resolution and defaults. Keep closed-key checks, typed connection/policy construction and the Agent loopback security boundary at their owning boundaries; do not add generic root Validate passes.
+- Preserve YAML override merging, explicit path semantics, relative path resolution and defaults. Keep closed-key checks, typed connection/policy construction at their owning boundaries; do not add generic root Validate passes.
+- Remove unused Core and Agent version keys and Core transport.type. Use ushort for idleMinutes. Permit empty Core connection lists and duplicate display names. Keep unique connection IDs.
+- Return the Agent workspace as DirectoryInfo and create the resolved directory on access.
+- Keep the default Agent API listener on loopback. Remove the mandatory Agent API loopback binding check. The deployment environment controls network access. Preserve Agent Web, client, CORS and diagnostic restrictions.
 - Preserve unknown-key rejection, except for existing open mapping contracts.
 - Use one typed policy hierarchy for configured and effective policy data. Effective execution policies refer to detached, read-only trees.
 - Preserve policy enforcement, command permissions, completion evidence, and snapshot contents. Restart recovery semantics remain unchanged.

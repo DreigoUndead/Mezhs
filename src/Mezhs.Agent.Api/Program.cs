@@ -21,20 +21,14 @@ MezhsOptions.Initialize(coreConfigPath);
 AgentOptions.Initialize(configPath, MezhsOptions.Connections.Select(connection => connection.Id).ToArray());
 InstructionsConfiguration.Initialize(configPath);
 var policies = new PolicyRegistry(AgentOptions.Policies, InstructionsConfiguration.Texts);
-var workspace = AgentOptions.Workspace;
+var workspace = AgentOptions.Workspace.FullName;
 var agentStorage = AgentOptions.AgentStorage;
 var executorStorage = Path.Combine(
     Path.GetDirectoryName(agentStorage) ?? Environment.CurrentDirectory,
     "executor.sqlite");
 
-var agentListen = AgentOptions.Server.Listen;
-if (!Uri.TryCreate(agentListen, UriKind.Absolute, out var agentListener) ||
-    !agentListener.IsLoopback ||
-    (agentListener.Scheme != Uri.UriSchemeHttp && agentListener.Scheme != Uri.UriSchemeHttps))
-    throw new InvalidOperationException("Agent API listener must use a loopback HTTP or HTTPS address. Host-shell Agent API cannot be exposed directly to the network.");
-
 var builder = WebApplication.CreateBuilder(args);
-builder.AddMezhsApi(agentListen);
+builder.AddMezhsApi(AgentOptions.Server.Listen);
 builder.Services.AddSingleton(Registry.RichTags);
 builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy =>
     policy.SetIsOriginAllowed(origin =>

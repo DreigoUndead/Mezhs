@@ -9,6 +9,7 @@ File: src/Mezhs.Api/Configuration/Configuration.cs
 - Add: public Configuration(string yaml) // Parse YAML content, not a path.
 - Add: private Configuration(YamlMappingNode root) // Internal child view over immutable memory.
 - Add: public T? GetValue<T>(params string[] keys) // Convert a value at the selected path.
+- Add: public T? GetMemberValue<T>([CallerMemberName] string? name = null) // Reject missing or empty names. Convert the initial character to lowercase and use GetValue. Explicit paths remain case-sensitive.
 - Add: public bool Contains(params string[] keys) // Distinguish absent keys from explicit null where required.
 - Add: public Configuration? GetSection(params string[] keys) // Mapping section; no serialization or parsing.
 - Add: public IReadOnlyList<Configuration> GetSections(params string[] keys) // Sequence of mapping sections.
@@ -39,13 +40,13 @@ File: src/Mezhs.Api/Configuration/MezhsOptions.cs
 - Add: private static Configuration Config { get; } // Reject access before initialization.
 - Add: public static void Initialize(ConfigSource source) // Explicit startup initialization and validation.
 - Mod: public static void Initialize(ConfigSource source) // Check closed keys and materialize typed connection sections before publication.
-- Mod: public static int Version { get; }
+- Rem: public static int Version { get; } // Unused configuration key.
 - Mod: public static IReadOnlyList<ConnectionOptions> Connections { get; }
 - Mod: public static IReadOnlyDictionary<string, object?> Extensions { get; }
 - Rem: public ServerOptions Server, public TransportOptions Transport, public StorageOptions Storage // Replace with nested static sections.
 - Rem: top-level ServerOptions, TransportOptions and StorageOptions classes.
 - Add: public static class Server { public static string Listen { get; } }
-- Add: public static class Transport { public static string Type { get; } public static int IdleMinutes { get; } public static string ElectronDirectory { get; } }
+- Add: public static class Transport { public static ushort IdleMinutes { get; } public static string ElectronDirectory { get; } }
 - Add: public static class Storage { public static string Root { get; } }
 - Mod: public class ConnectionOptions(Configuration config) // Independent configuration section.
 - Mod: public virtual string Id { get; }
@@ -71,9 +72,9 @@ File: src/Mezhs.Agent.Api/Configuration/AgentOptions.cs
 - Add: private static Configuration Config { get; }
 - Mod: public static void Initialize(ConfigSource source, IReadOnlyCollection<string>? coreConnectionIds = null) // Load closed keys, materialize typed policies and check Core connection references before publication.
 - Add: private static IReadOnlyDictionary<string, PolicySettings> ReadPolicies(Configuration candidate)
-- Mod: public static int Version { get; }
+- Rem: public static int Version { get; } // Unused configuration key.
 - Mod: public static string AgentStorage { get; }
-- Mod: public static string Workspace { get; }
+- Mod: public static DirectoryInfo Workspace { get; } // Resolve the configured path and create the directory on access.
 - Mod: public static IReadOnlyDictionary<string, PolicySettings> Policies { get; }
 - Add: public static class Server { public static string Listen { get; } }
 - Rem: public sealed class AgentServerOptions
@@ -224,7 +225,7 @@ File: agent.yaml
 
 ConfigPath -> YamlConfig -> Configuration(yaml content) -> static root initialization -> typed access and owning-boundary checks -> application composition.
 
-Configuration stores an immutable parsed mapping. GetValue converts selected scalar values with Convert.ChangeType and uses YamlDotNet for structured values. GetSection, GetSections and GetMapping return views over immutable memory. No file read or YAML reparse occurs when creating a section. Merge, WithSection and WithValue return independent configurations and never change their inputs. Use nullable types for optional values. Missing and explicit null values use the same property default through ??. Invalid scalar conversions surface from Convert.ChangeType.
+Configuration stores an immutable parsed mapping. GetValue converts selected scalar values with Convert.ChangeType and uses YamlDotNet for structured values. GetSection, GetSections and GetMapping return views over immutable memory. No file read or YAML reparse occurs when creating a section. Merge, WithSection and WithValue return independent configurations and never change their inputs. Use nullable types for optional values. Missing and explicit null values use the same property default through ??. Invalid scalar conversions surface from Convert.ChangeType. Use GetMemberValue for matching property names; keep explicit paths and differently named keys. Remove unused version and transport.type keys from shipped YAML and fixtures. Unsigned idleMinutes rejects values outside 0 through 65535. Core may have no connections or duplicate display names. Agent passes Workspace.FullName to services. Agent API uses its configured listener directly; other exposure restrictions remain unchanged.
 
 Static root initialization loads the candidate before publishing it. Core constructs typed connections before publication. Read other scalar values through their typed properties. Agent checks closed root keys, materializes typed policy settings and checks cross-configuration connection references before publication; it has no separate generic Validate pass. Initialization is sequential and must finish before consumers start; concurrent reinitialization is not supported. Failed initialization must not replace a previously valid configuration. Initialization is a startup operation, not a live reload feature. Existing services capture their required configuration values at composition time.
 
@@ -266,7 +267,7 @@ File: tests/Mezhs.Diagnostics.RemoteIpTestHost/Program.cs, tests/browser-limits-
 
 File: tests/architecture.ps1, tests/agent-architecture.ps1
 
-- Mod: configuration structure assertions // Verify shared immutable container, static roots, separation of Agent and Core, loopback validation and removal of obsolete loaders and duplicate models.
+- Mod: configuration structure assertions // Verify shared immutable container, static roots, separation of Agent and Core, Agent API listener composition and removal of obsolete loaders and duplicate models.
 
 File: .docs/architecture/core.md, .docs/architecture/agent.md, .docs/specifications/current/agent-runtime.md
 

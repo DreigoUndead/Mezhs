@@ -25,11 +25,8 @@ using Mezhs.Configuration;
 
 var configPath = Path.Combine(args[0], "mezhs.yaml");
 const string BaseConfig = """
-    version: 1
     server:
       listen: http://127.0.0.1:5050
-    transport:
-      type: electron
     connections:
       - id: account
         integration: chatgpt-web-account
@@ -124,6 +121,22 @@ foreach (var path in new[] { @"data", @"..\data", @"\data", Path.GetPathRoot(con
     var expected = Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(configDirectory, path));
     Assert(YamlConfig.ResolvePath(pathSource, path) == expected, $"Configuration path semantics changed for {path}.");
 }
+foreach (var (value, expected) in new (string, ushort)[] { ("null", 15), ("0", 0), ("65535", 65535) })
+{
+    File.WriteAllText(configPath, $"transport: {{idleMinutes: {value}}}");
+    MezhsOptions.Initialize(pathSource);
+    Assert(MezhsOptions.Transport.IdleMinutes == expected && MezhsOptions.Connections.Count == 0, "Unexpected idle timeout or empty connection behavior.");
+}
+foreach (var value in new[] { "-1", "65536" })
+{
+    File.WriteAllText(configPath, $"transport: {{idleMinutes: {value}}}");
+    MezhsOptions.Initialize(pathSource);
+    var rejected = false;
+    try { _ = MezhsOptions.Transport.IdleMinutes; }
+    catch (OverflowException) { rejected = true; }
+    Assert(rejected, "Out-of-range idle timeout was accepted.");
+}
+
 var invalidScalar = new Configuration("value: not-a-number");
 var conversionRejected = false;
 try { _ = invalidScalar.GetValue<int?>("value"); }
