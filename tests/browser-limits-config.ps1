@@ -54,6 +54,13 @@ void Reject(string limits, string reason)
     throw new InvalidOperationException(reason);
 }
 
+void RejectConversion(string limits, string reason)
+{
+    try { Read(limits); }
+    catch (FormatException) { return; }
+    throw new InvalidOperationException(reason);
+}
+
 var defaults = Read("");
 Assert(defaults[0].Limits.MaxParallel == 1 &&
        defaults[0].Limits.MinInterval == 0,
@@ -89,21 +96,27 @@ Reject("""
         limits:
           minInterval: -1
     """, "Negative spacing was accepted.");
-Reject("""
+RejectConversion("""
     
         limits:
           maxParallel: unlimited
-    """, "Nonnumeric limits were accepted.");
+    """, "Nonnumeric limits did not fail through Convert.ChangeType.");
 Reject("""
     
         limits:
           minIntervalBetweenStartsMs: 100
     """, "Legacy minIntervalBetweenStartsMs must not be silently accepted.");
 
-Reject("\n    limits:\n      maxParallel: null", "Explicit null maxParallel was accepted.");
-Reject("\n    limits:\n      minInterval: null", "Explicit null minInterval was accepted.");
 Assert(MezhsOptions.Connections[0].Limits.MaxParallel == 3 && defaults[0].Limits.MaxParallel == 1,
     "Failed initialization replaced published configuration or changed a captured connection.");
+var nulls = Read("""
+    
+        limits:
+          maxParallel: null
+          minInterval: null
+    """);
+Assert(nulls[0].Limits.MaxParallel == 1 && nulls[0].Limits.MinInterval == 0,
+    "Explicit null limits must use the same property defaults as omitted limits.");
 var pathSource = new ConfigSource(configPath);
 var configDirectory = Path.GetDirectoryName(Path.GetFullPath(configPath))!;
 foreach (var path in new[] { @"data", @"..\data", @"\data", Path.GetPathRoot(configDirectory)! + "data", Path.GetPathRoot(Environment.CurrentDirectory)!.TrimEnd((char)92) + "data", Path.GetPathRoot(configDirectory)!.TrimEnd((char)92) + "data" })
@@ -111,6 +124,12 @@ foreach (var path in new[] { @"data", @"..\data", @"\data", Path.GetPathRoot(con
     var expected = Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(configDirectory, path));
     Assert(YamlConfig.ResolvePath(pathSource, path) == expected, $"Configuration path semantics changed for {path}.");
 }
+var invalidScalar = new Configuration("value: not-a-number");
+var conversionRejected = false;
+try { _ = invalidScalar.GetValue<int?>("value"); }
+catch (FormatException) { conversionRejected = true; }
+Assert(conversionRejected, "Invalid scalar conversion did not surface a Convert.ChangeType FormatException.");
+
 var original = new Configuration("section: { value: 1, missing: null, enabled: false }");
 var section = original.GetSection("section")!;
 var merged = original.Merge(new Configuration("section: { value: 2 }"));

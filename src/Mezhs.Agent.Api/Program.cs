@@ -27,8 +27,14 @@ var executorStorage = Path.Combine(
     Path.GetDirectoryName(agentStorage) ?? Environment.CurrentDirectory,
     "executor.sqlite");
 
+var agentListen = AgentOptions.Server.Listen;
+if (!Uri.TryCreate(agentListen, UriKind.Absolute, out var agentListener) ||
+    !agentListener.IsLoopback ||
+    (agentListener.Scheme != Uri.UriSchemeHttp && agentListener.Scheme != Uri.UriSchemeHttps))
+    throw new InvalidOperationException("Agent API listener must use a loopback HTTP or HTTPS address. Host-shell Agent API cannot be exposed directly to the network.");
+
 var builder = WebApplication.CreateBuilder(args);
-builder.AddMezhsApi(AgentOptions.Server.Listen);
+builder.AddMezhsApi(agentListen);
 builder.Services.AddSingleton(Registry.RichTags);
 builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy =>
     policy.SetIsOriginAllowed(origin =>

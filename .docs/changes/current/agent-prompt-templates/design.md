@@ -5,7 +5,7 @@
 File: src/Mezhs.Api/Configuration/Configuration.cs
 
 - Add: public sealed class Configuration // Immutable YAML content container. No file access.
-- Add: private readonly YamlMappingNode _root
+- Add: private YamlMappingNode Root { get; } // Immutable root mapping.
 - Add: public Configuration(string yaml) // Parse YAML content, not a path.
 - Add: private Configuration(YamlMappingNode root) // Internal child view over immutable memory.
 - Add: public T? GetValue<T>(params string[] keys) // Convert a value at the selected path.
@@ -69,8 +69,7 @@ File: src/Mezhs.Agent.Api/Configuration/AgentOptions.cs
 - Add: private static Configuration? _config
 - Add: private static ConfigSource? _source
 - Add: private static Configuration Config { get; }
-- Add: public static void Initialize(ConfigSource source, IReadOnlyCollection<string>? coreConnectionIds = null)
-- Add: private static void Validate(Configuration candidate, ConfigSource source, IReadOnlyCollection<string>? coreConnectionIds)
+- Mod: public static void Initialize(ConfigSource source, IReadOnlyCollection<string>? coreConnectionIds = null) // Load closed keys, materialize typed policies and check Core connection references before publication.
 - Add: private static IReadOnlyDictionary<string, PolicySettings> ReadPolicies(Configuration candidate)
 - Mod: public static int Version { get; }
 - Mod: public static string AgentStorage { get; }
@@ -223,11 +222,11 @@ File: agent.yaml
 
 ## Logical flow
 
-ConfigPath -> YamlConfig -> Configuration(yaml content) -> static root initialization -> validation -> application composition.
+ConfigPath -> YamlConfig -> Configuration(yaml content) -> static root initialization -> typed access and owning-boundary checks -> application composition.
 
-Configuration stores an immutable parsed mapping. GetValue converts selected values. GetSection, GetSections and GetMapping return views over immutable memory. No file read or YAML reparse occurs when creating a section. Merge, WithSection and WithValue return independent configurations and never change their inputs. Preserve explicit null, zero, false, missing-value defaults and wrong-type rejection. Use nullable value type arguments where absence must be distinguished from zero or false.
+Configuration stores an immutable parsed mapping. GetValue converts selected scalar values with Convert.ChangeType and uses YamlDotNet for structured values. GetSection, GetSections and GetMapping return views over immutable memory. No file read or YAML reparse occurs when creating a section. Merge, WithSection and WithValue return independent configurations and never change their inputs. Use nullable types for optional values. Missing and explicit null values use the same property default through ??. Invalid scalar conversions surface from Convert.ChangeType.
 
-Static root initialization loads and validates the complete candidate before publishing it. Validation uses the candidate and source arguments, not the current static root. Reuse typed access and default rules during validation. Initialization is sequential and must finish before consumers start; concurrent reinitialization is not supported. Failed initialization must not replace a previously valid configuration. Initialization is a startup operation, not a live reload feature. Existing services capture their required configuration values at composition time.
+Static root initialization loads the candidate before publishing it. Core retains its host and connection constraints. Agent checks closed root keys, materializes typed policy settings and checks cross-configuration connection references before publication; it has no separate generic Validate pass. Initialization is sequential and must finish before consumers start; concurrent reinitialization is not supported. Failed initialization must not replace a previously valid configuration. Initialization is a startup operation, not a live reload feature. Existing services capture their required configuration values at composition time.
 
 Validate closed mapping keys and preserve existing open mapping contracts. Global messages are potentially incomplete defaults. Merge messages for each policy before validating required message values. Preserve instruction sidecar root tolerance and optional-file behavior.
 
@@ -239,9 +238,9 @@ Prompt composition uses nonrecursive substitution over the original template. Th
 
 ## PlanReview clarifications
 
-- Validate each root candidate before publication. Compile cross-file instruction references and policy enforcement before host startup. Root initialization does not promise a transaction across separate configuration files.
+- Keep Core host constraints and Agent policy/reference materialization at their owning boundaries. Do not add a generic Agent Validate pass. Compile cross-file instruction references and policy enforcement before host startup. Root initialization does not promise a transaction across separate configuration files.
 - Preserve trimmed, case-insensitive policy IDs and duplicate detection. Keep instruction text IDs case-sensitive and validate scalar, nonempty values, duplicate IDs and file-specific diagnostics.
-- Preserve existing defaults and reject invalid explicit nulls. Returned collection values must not expose mutable backing YAML nodes. Test these boundaries without introducing another configuration abstraction.
+- Put defaults in get-only properties and use nullable typed reads with ??. Explicit null overrides therefore use the same defaults as omitted values. Wrong scalar types fail through Convert.ChangeType. Returned collection values must not expose mutable backing YAML nodes. Test these boundaries without introducing another configuration abstraction.
 
 ## Owner decisions
 

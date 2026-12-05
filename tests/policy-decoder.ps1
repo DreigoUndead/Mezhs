@@ -75,7 +75,7 @@ try
         ReadAgent(new ConfigSource(legacyConfig));
         throw new InvalidOperationException("Legacy Agent connection definitions were silently accepted.");
     }
-    catch (InvalidOperationException ex) when (ex.Message.Contains("move Core configuration to mezhs.yaml", StringComparison.Ordinal))
+    catch (InvalidOperationException ex) when (ex.Message.Contains("Unknown configuration key", StringComparison.Ordinal))
     {
     }
 }
@@ -293,7 +293,7 @@ try
         "Policy snapshot did not retain effective message overrides.");
     File.WriteAllText(overrideAgent, "policies:\n  low:\n    name: Overridden policy\n");
 
-    foreach (var invalid in new[] { "messages: {initial: null}", "messages: {unknownTemplate: text}", "policies: {low: {completion: {requireDone: null}}}", "policies: {low: {limits: {commandTimeoutSeconds: null}}}" })
+    foreach (var invalid in new[] { "messages: {initial: null}", "messages: {unknownTemplate: text}" })
     {
         File.WriteAllText(overrideAgent, invalid);
         var rejected = false;
@@ -302,11 +302,49 @@ try
         Assert(rejected && AgentOptions.Policies["low"].Messages.Initial == "Local initial {task}",
             "Invalid Agent configuration was accepted or replaced published settings: " + invalid);
     }
+    File.WriteAllText(overrideAgent, """
+        version: null
+        server: {listen: null}
+        agentStorage: null
+        workspace: null
+        policies:
+          low:
+            completion: {requireDone: null}
+            limits: {commandTimeoutSeconds: null}
+        """);
+    var nullableDefaults = ReadAgent(agentSource, ["test", "test-alt"]);
+    Assert(AgentOptions.Version == 1 &&
+           AgentOptions.Server.Listen == "http://127.0.0.1:5060" &&
+           AgentOptions.AgentStorage == YamlConfig.ResolvePath(agentSource, "data/agent.sqlite") &&
+           AgentOptions.Workspace == YamlConfig.ResolvePath(agentSource, ".") &&
+           nullableDefaults["low"].Settings.Completion.RequireDone &&
+           nullableDefaults["low"].Settings.Limits.CommandTimeoutSeconds == 120,
+        "Explicit null Agent and policy overrides did not use property defaults.");
+
+    File.WriteAllText(overrideAgent, "version: not-a-number\n");
+    AgentOptions.Initialize(agentSource);
+    var invalidVersionRejected = false;
+    try { _ = AgentOptions.Version; }
+    catch (FormatException) { invalidVersionRejected = true; }
+    Assert(invalidVersionRejected, "Invalid Agent version did not surface a Convert.ChangeType FormatException.");
+
     File.WriteAllText(overrideAgent, "policies: {low: {name: Overridden policy}}");
     Assert(localPrompts.BuildPolicyCorrection("literal {error}", localPolicy).Content == "Local policy literal {error}",
         "Prompt substitution recursively interpreted inserted text.");
 
     var savedOverride = File.ReadAllText(overrideCore);
+    File.WriteAllText(overrideCore, """
+        connections:
+          - id: chatgpt-sub
+            limits:
+              maxParallel: null
+              minInterval: null
+        """);
+    MezhsOptions.Initialize(coreSource);
+    var nullableCoreLimits = MezhsOptions.Connections.Single(item => item.Id == "chatgpt-sub").Limits;
+    Assert(nullableCoreLimits.MaxParallel == 1 && nullableCoreLimits.MinInterval == 0,
+        "Explicit null Core override limits did not use property defaults.");
+    File.WriteAllText(overrideCore, savedOverride);
     MezhsOptions.Initialize(coreSource);
     Assert(File.ReadAllText(overrideCore) == savedOverride,
         "Subsequent load overwrote personal overrides.");

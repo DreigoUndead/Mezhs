@@ -8,15 +8,33 @@ namespace Mezhs.Configuration;
 
 public sealed class Configuration
 {
-    private readonly YamlMappingNode _root;
+    private YamlMappingNode Root { get; }
 
     public Configuration(string yaml) : this(Parse(yaml)) { }
-    private Configuration(YamlMappingNode root) => _root = root;
+    private Configuration(YamlMappingNode root) => Root = root;
 
     public T? GetValue<T>(params string[] keys)
     {
         var node = FindNode(keys);
-        return node is null ? default : new DeserializerBuilder().Build().Deserialize<T>(Serialize(node));
+        if (node is null)
+            return default;
+
+        if (node is YamlScalarNode scalar)
+        {
+            var value = new DeserializerBuilder().Build().Deserialize<object>(Serialize(node));
+            if (value is null)
+                return default;
+
+            var targetType = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+            if (targetType == typeof(string))
+                return (T?)(object?)scalar.Value;
+            if (targetType == typeof(object) || targetType.IsInstanceOfType(value))
+                return (T?)value;
+            if (!targetType.IsEnum && typeof(IConvertible).IsAssignableFrom(targetType))
+                return (T?)Convert.ChangeType(scalar.Value, targetType, CultureInfo.InvariantCulture);
+        }
+
+        return new DeserializerBuilder().Build().Deserialize<T>(Serialize(node));
     }
 
     public bool Contains(params string[] keys) => FindNode(keys) is not null;
@@ -42,7 +60,7 @@ public sealed class Configuration
     public IReadOnlyDictionary<string, Configuration> GetMapping(params string[] keys)
     {
         var section = GetSection(keys) ?? throw new InvalidOperationException($"{string.Join(".", keys)} configuration is required.");
-        return new ReadOnlyDictionary<string, Configuration>(section._root.Children.ToDictionary(
+        return new ReadOnlyDictionary<string, Configuration>(section.Root.Children.ToDictionary(
             entry => (entry.Key as YamlScalarNode)?.Value ?? throw new InvalidOperationException("Expected a scalar mapping key."),
             entry => new Configuration(entry.Value as YamlMappingNode ?? throw new InvalidOperationException("Expected a YAML mapping.")),
             StringComparer.Ordinal));
@@ -50,35 +68,35 @@ public sealed class Configuration
 
     public void ValidateKeys(params string[] allowedKeys)
     {
-        foreach (var key in _root.Children.Keys)
+        foreach (var key in Root.Children.Keys)
             if (key is not YamlScalarNode scalar || !allowedKeys.Contains(scalar.Value, StringComparer.Ordinal))
                 throw new InvalidOperationException($"Unknown configuration key '{key}'.");
     }
 
     public Configuration Merge(Configuration overlay)
     {
-        var result = (YamlMappingNode)Clone(_root);
-        Merge(result, (YamlMappingNode)Clone(overlay._root));
+        var result = (YamlMappingNode)Clone(Root);
+        Merge(result, (YamlMappingNode)Clone(overlay.Root));
         return new Configuration(result);
     }
 
     public Configuration WithSection(string key, Configuration section)
     {
-        var result = (YamlMappingNode)Clone(_root);
-        result.Children[new YamlScalarNode(key)] = Clone(section._root);
+        var result = (YamlMappingNode)Clone(Root);
+        result.Children[new YamlScalarNode(key)] = Clone(section.Root);
         return new Configuration(result);
     }
 
     public Configuration WithValue(string key, string value)
     {
-        var result = (YamlMappingNode)Clone(_root);
+        var result = (YamlMappingNode)Clone(Root);
         result.Children[new YamlScalarNode(key)] = new YamlScalarNode(value) { Style = YamlDotNet.Core.ScalarStyle.DoubleQuoted };
         return new Configuration(result);
     }
 
     private YamlNode? FindNode(params string[] keys)
     {
-        YamlNode node = _root;
+        YamlNode node = Root;
         foreach (var key in keys)
         {
             if (node is not YamlMappingNode mapping)

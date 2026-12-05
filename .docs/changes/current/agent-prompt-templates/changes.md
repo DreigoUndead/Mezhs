@@ -101,3 +101,13 @@ Execution: exec_69b03eddc0b542b2932e2f1599dd9fd1
 - Completed: Browser configuration and policy decoder tests PASS (13620). Release solution build and Core and Agent architecture tests PASS (13621).
 - Findings: Existing compiler and npm warnings remain. Prior live testing waiver and unrelated diagnostics failure remain applicable. Automated verification establishes restoration of original path behavior.
 - Pending: Owner approval before Finalization.
+
+
+### 2026-12-05 — Owner rejection: simplify configuration access
+
+Execution: exec_fd385fbf4272491289091e72119f6993
+
+- Rejected: Previous owner approval was withdrawn. The owner rejected the AgentOptions validation pass and requested nullable typed access, conversion exceptions, property-level defaults, get-only properties and regression checks for overrides.
+- Changed: Removed AgentOptions.Validate. Kept closed-key and policy-reference checks at initialization. Moved the Agent API loopback check to host composition. Removed redundant explicit-null checks from Core connection limits and policy completion/timeout settings. Moved defaults into get-only properties and removed explicit backing fields from policy settings. Configuration scalar conversions now use Convert.ChangeType.
+- Changed: Updated Core and Agent override regression coverage for explicit null defaults and invalid scalar conversion. Updated the architecture and design records.
+- Pending: Release build, focused automated verification, independent review of the correction and owner approval before Finalization.
