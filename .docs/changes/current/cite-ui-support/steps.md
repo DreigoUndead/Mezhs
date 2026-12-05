@@ -12,3 +12,13 @@ Continuation: exec_231185c47d004083b942378626e2cec8
 - Created specification.md. No production code changed.
 - Initial tool selection used shell for remote reads. Corrected tool selection and used the connected GitHub tools for repository operations.
 - Design must establish actual storage and projection extension points and selected-turn stream/recovery parity. Prior design and test approvals do not apply to this new baseline.
+
+### #2 — Design
+
+Execution: exec_4af66828fe214fcebcd5252817382b39
+
+Inspected the ChatGPT provider flow, Core message storage and projection, the registered rich-UI parser, the Cite component, tests and architecture documentation. Used the semantic CodeGraph to confirm the affected call paths.
+
+Created a code-level design for bounded selected-turn source evidence. The design uses optional generic JSON data on PromptResult and StoredMessage, the existing SQLite JSON row, a registered server-side Cite parameter handler and the existing Cite TSX component. It does not add a provider request, a new store or a second parser.
+
+The stream and recovery paths share CreateReply. Both will use one source-data extractor. Live testing must still confirm that the complete stream contains the required source evidence. If it does not, escalate before changing the approved requirements. No production code changed.
