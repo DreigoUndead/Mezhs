@@ -14,7 +14,7 @@ File: src/Mezhs.Api/Configuration/Configuration.cs
 - Add: public Configuration GetMemberSection([CallerMemberName] string name = "") // Empty mapping when missing or null.
 - Add: public bool Contains(params string[] keys) // Distinguish absent keys from explicit null where required.
 - Add: public Configuration? GetSection(params string[] keys) // Mapping section; no serialization or parsing.
-- Add: public IReadOnlyList<Configuration> GetSections(params string[] keys) // Sequence of mapping sections.
+- Add: public IReadOnlyList<Configuration> GetSections(params string[] keys) // Sequence of mapping sections; missing or null returns an empty list.
 - Add: public IReadOnlyDictionary<string, Configuration> GetMapping(params string[] keys) // Dynamic mapping of sections.
 - Add: public Configuration Merge(Configuration overlay) // Return an independent merged configuration.
 - Add: public Configuration WithSection(string key, Configuration section) // Replace one section in an independent configuration.
@@ -106,6 +106,8 @@ File: src/Mezhs.Agent.Api/Configuration/InstructionsConfiguration.cs
 - Add: public static class InstructionsConfiguration
 - Add: public static void Initialize(ConfigSource agentSource) // Load optional sidecar; values are checked on access.
 - Add: public static IReadOnlyDictionary<string,string> Texts { get; }
+- Add: private static string SourcePath { get; set; } // Preserve instruction file context for access-time failures.
+- Add: private static T ReadWithFileContext<T>(string path, Func<T> read) // Shared file-specific diagnostics for load and access.
 - Move: existing instruction ID and value validation from InstructionTextLoader.
 
 File: src/Mezhs.Agent.Api/Policy/PolicyModels.cs

@@ -62,7 +62,7 @@ public sealed class Configuration
     public IReadOnlyList<Configuration> GetSections(params string[] keys)
     {
         var node = FindNode(keys);
-        if (node is null)
+        if (node is null || node is YamlScalarNode && GetValue<object?>(keys) is null)
             return [];
         if (node is not YamlSequenceNode sequence)
             throw new InvalidOperationException($"{string.Join(".", keys)} must be a YAML sequence.");

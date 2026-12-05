@@ -8,21 +8,28 @@ namespace Mezhs.Agent.Configuration;
 public static class InstructionsConfiguration
 {
     private static Config Configuration { get; set; } = null!;
+    private static string SourcePath { get; set; } = null!;
 
     public static void Initialize(ConfigSource agentSource)
     {
         var path = YamlConfig.ResolvePath(agentSource, "instructions.yaml");
+        Configuration = ReadWithFileContext(path, () => File.Exists(path) ? YamlConfig.LoadOverridableYaml(new ConfigSource(path, agentSource.Overridable)) : new Config("{}"));
+        SourcePath = path;
+    }
+
+    public static IReadOnlyDictionary<string, string> Texts => ReadWithFileContext(SourcePath, ReadTexts);
+
+    private static T ReadWithFileContext<T>(string path, Func<T> read)
+    {
         try
         {
-            Configuration = File.Exists(path) ? YamlConfig.LoadOverridableYaml(new ConfigSource(path, agentSource.Overridable)) : new Config("{}");
+            return read();
         }
         catch (Exception ex) when (ex is not IOException and not UnauthorizedAccessException)
         {
             throw new InvalidOperationException($"Invalid instructions file '{path}': {ex.Message}", ex);
         }
     }
-
-    public static IReadOnlyDictionary<string, string> Texts => ReadTexts();
 
     private static IReadOnlyDictionary<string, string> ReadTexts()
     {

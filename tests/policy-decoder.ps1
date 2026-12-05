@@ -442,6 +442,15 @@ try
     }
     catch (InvalidOperationException ex) when (ex.Message.Contains("another reference", StringComparison.Ordinal)) { }
 
+    foreach (var invalidText in new[] { "texts: {bad: null}", "texts: {bad: [one, two]}" })
+    {
+        File.WriteAllText(overrideTexts, invalidText);
+        InstructionsConfiguration.Initialize(agentSource);
+        var rejected = false;
+        try { _ = InstructionsConfiguration.Texts; }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("Invalid instructions file", StringComparison.Ordinal) && ex.Message.Contains(defaultTexts, StringComparison.Ordinal)) { rejected = true; }
+        Assert(rejected, "Invalid instruction values must fail on access with the file context.");
+    }
     File.WriteAllText(overrideTexts, "texts:\n  mezhs_default: one\n  mezhs_default: two\n");
     try
     {

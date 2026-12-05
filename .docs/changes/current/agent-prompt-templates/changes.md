@@ -197,3 +197,15 @@ Execution: exec_07271446db9c4274834101f1d0fd27fc
 - Production diff against the previous review candidate 60a4dccc: 121 additions, 170 deletions, net -49. Against task base 75e24d2a: 495 additions, 692 deletions, net -197 (1.40 deletions per added line). Excludes tests, docs and generated graph.
 - No new authenticated provider delivery test, remote binding test, or personal deployment override test. Earlier waiver is not new live evidence. Automated tests cover configuration conversion, effective policy behavior and mock HTTP execution; independent reviewer must determine whether remaining live verification is necessary.
 - Independent CodeReview #10 must challenge the implementation and documentation against the owner decisions, including complexity, property-key derivation, immutable snapshots, nullable/default behavior, unsigned ranges (timeout 1–65535 seconds, browser limits retain int range), registry validation and service composition. No merge or release without owner approval.
+
+### 2026-12-05 - 10 - CodeReview
+
+Execution: exec_3e6c62e22be84f8ba1756182c15bf091
+
+- Completed: Independent Batman, Catwoman and Joker review at 524361ae. Reviewed configuration getters, command normalization, policy compilation and snapshots, prompt composition, service dependencies, owner decisions and documentation.
+- Findings: Null connection collections failed while missing and empty collections succeeded. Instruction sidecar value errors lost file context when validation moved to access-time. Both reproduced in isolated probe 14003.
+- Changed: Treat null connection collections as empty and preserve instruction file diagnostics at access-time without restoring eager validation. Added focused regression tests.
+- Completed: Agent Release build, browser configuration and policy decoder passed after corrections (14006); Core and Agent architecture passed (14007). Initial independent policy test needed restore and Release build prerequisites (13997-13999); initial ad hoc probe had a source-generation error (14002), corrected in 14003.
+- Findings: Optional empty policy mappings and unknown-key tolerance follow the approved design. Existing registry-based command validation, immutable effective policy data and unsigned conversion boundaries are retained. The small duplicated string normalization helper does not justify another abstraction.
+- Limitations: No new authenticated provider, remote binding or personal deployment override verification. Corrections concern configuration access and error reporting, covered by deterministic tests; no new provider scenario is required for these corrections. Previous partial live verification and owner waiver remain limited to their recorded scope.
+- Pending: Independent review of the two corrections and owner approval before finalization. No merge or release.

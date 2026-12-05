@@ -26,3 +26,9 @@ Execution: exec_2bbda9da640441288c0e143322d6d677
 Owner approved removal of unknown-key checks. Applied the decision. Automated verification and remaining feedback are pending. Do not finalize.
 
 Step #9 continued: owner decisions recorded, simplifications implemented, Release builds, focused config/policy/architecture tests and Core/Agent HTTP smoke passed. See changes.md for exact evidence and initial test prerequisites. Independent CodeReview #10 is required before requesting owner approval. Do not treat earlier provider waiver as new live verification. No finalization.
+
+### #10 - CodeReview
+
+Execution: exec_3e6c62e22be84f8ba1756182c15bf091
+
+Independent review found and corrected null collection handling and instruction file error context. Focused automated verification passed. Handoff for independent review of these corrections; retain previous live verification limitations.

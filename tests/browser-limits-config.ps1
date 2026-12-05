@@ -131,6 +131,12 @@ MezhsOptions.Initialize(new ConfigSource(configPath));
 Assert(MezhsOptions.Connections.Select(item => item.Id).SequenceEqual(new[] { "one", "two" }) &&
        MezhsOptions.Connections.All(item => item.Name == "same"),
     "Duplicate display names with distinct IDs must be allowed.");
+foreach (var yaml in new[] { "connections: null", "connections: []", "{}" })
+{
+    File.WriteAllText(configPath, yaml);
+    MezhsOptions.Initialize(new ConfigSource(configPath));
+    Assert(MezhsOptions.Connections.Count == 0, "Null, empty and missing connection collections must agree.");
+}
 var pathSource = new ConfigSource(configPath);
 var configDirectory = Path.GetDirectoryName(Path.GetFullPath(configPath))!;
 foreach (var path in new[] { @"data", @"..\data", @"\data", Path.GetPathRoot(configDirectory)! + "data", Path.GetPathRoot(Environment.CurrentDirectory)!.TrimEnd((char)92) + "data", Path.GetPathRoot(configDirectory)!.TrimEnd((char)92) + "data" })
