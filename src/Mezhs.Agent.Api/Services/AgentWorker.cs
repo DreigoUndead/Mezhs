@@ -402,7 +402,7 @@ public sealed class AgentWorker : BackgroundService
         return new ReplyProcessing(
             false,
             completion.State == PolicyCompletionState.Rejected
-                ? _prompts.BuildPolicyCorrection(completion.Error, policy)
+                ? _prompts.BuildPolicyCorrection(completion.Error ?? throw new InvalidOperationException("Rejected completion requires an error."), policy)
                 : _prompts.BuildContinue(policy));
     }
 

@@ -26,7 +26,6 @@ public enum RichTagBody { Structured, OpaqueFirstClose, OpaqueMarkupAware }
 public sealed record RichTagDefinition(
     string Name,
     RichTagRole Role,
-    IReadOnlySet<string>? AllowedAttributes,
     IReadOnlySet<string>? SupportedChildren,
     bool AllowAsChild,
     Action<RichDocumentParser, RichTagContent>? ProcessContent = null)
@@ -97,13 +96,10 @@ public sealed class RichTagCatalog
 // separately by Mezhs.Agent.Api/Commands/Registry.cs.
 public static class RichTagRegistry
 {
-    // One general tag factory. An explicit attribute list means restricted
-    // input; null keeps the existing bounded presentation attribute policy.
     private static RichTagDefinition Tag(string name,
         RichTagRole role = RichTagRole.Container, bool inline = false,
-        bool interactive = false, string[]? attributes = null) =>
+        bool interactive = false) =>
         new(name, role,
-            attributes is null ? null : new HashSet<string>(attributes, StringComparer.Ordinal),
             SupportedChildren: role == RichTagRole.Container ? null : RichTagDefinition.NoChildren,
             AllowAsChild: true)
         { Inline = inline, Interactive = interactive,
@@ -125,16 +121,14 @@ public static class RichTagRegistry
             Tag("Link", inline: true, interactive: true),
             // SVG is one inert raw-editor boundary. Its trusted TSX control
             // parses and validates the finite SVG language without C# sub-tags.
-            Tag("svg", RichTagRole.RawEditor,
-                attributes: ["viewBox", "width", "height", "preserveAspectRatio", "role", "aria-label"]),
+            Tag("svg", RichTagRole.RawEditor),
             Tag("divider", RichTagRole.Leaf),
             Tag("icon", RichTagRole.Leaf, inline: true),
             Tag("Chart", RichTagRole.Leaf),
-            // Citation provenance is a security-sensitive namespace, not general presentation.
-            Tag("Cite", RichTagRole.Leaf, inline: true, attributes: ["ref", "refs"]),
-            Tag("CodeBlock", RichTagRole.RawEditor, attributes: ["language", "editable"]),
-            Tag("WritingBlock", RichTagRole.RawEditor, attributes: ["variant", "recipient", "cc", "bcc", "subject", "id"]),
-            Tag("escape", RichTagRole.OpaqueLiteral, attributes: ["char"])
+            Tag("Cite", RichTagRole.Leaf, inline: true, interactive: true),
+            Tag("CodeBlock", RichTagRole.RawEditor),
+            Tag("WritingBlock", RichTagRole.RawEditor),
+            Tag("escape", RichTagRole.OpaqueLiteral)
                 with { ProcessContent = RichTagHandlers.Escape }
         });
 

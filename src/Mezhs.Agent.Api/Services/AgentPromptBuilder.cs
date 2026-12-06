@@ -18,23 +18,19 @@ public sealed class AgentPromptBuilder
     {
         var bootstrap = includePolicyInstructions ? BuildBootstrap(policy) : string.Empty;
         return new AgentPrompt(
-            $"""
-            [MEŽS AGENT EXECUTION {execution.ExecutionId}]
-
-            {bootstrap}Task:
-            {execution.Request}
-            """,
+            $"[MEŽS AGENT EXECUTION {execution.ExecutionId}]\n\n" +
+            Format(policy.Settings.Messages.Initial.TrimEnd(), ("bootstrap", bootstrap), ("task", execution.Request)),
             OriginForExecution(execution));
     }
 
     public AgentPrompt BuildContinue(PolicyContext policy) =>
-        new(WithCompletionGuidance(policy.Settings.Messages.Continue!, policy), "agent-runtime");
+        new(WithCompletionGuidance(policy.Settings.Messages.Continue, policy), "agent-runtime");
 
-    public AgentPrompt BuildPolicyCorrection(string? error, PolicyContext policy) =>
-        new(Format(policy.Settings.Messages.PolicyCorrection!, "error", error ?? "The completion claim did not satisfy policy."), "agent-runtime");
+    public AgentPrompt BuildPolicyCorrection(string error, PolicyContext policy) =>
+        new(Format(policy.Settings.Messages.PolicyCorrection, ("error", error)), "agent-runtime");
 
     public AgentPrompt BuildCommandCorrection(string error, PolicyContext policy) =>
-        new(Format(policy.Settings.Messages.CommandCorrection!, "error", error), "agent-runtime");
+        new(Format(policy.Settings.Messages.CommandCorrection, ("error", error)), "agent-runtime");
 
     public AgentPrompt BuildCommandResults(
         IReadOnlyList<Result> results,
@@ -46,15 +42,13 @@ public sealed class AgentPromptBuilder
             executionId = result.ExecutionId,
             succeeded = result.Succeeded,
             exitCode = result.ExitCode,
-            output = string.IsNullOrEmpty(result.Output) ? null : Truncate(result.Output),
+            output = string.IsNullOrEmpty(result.Output) ? null : Truncate(result.Output, policy.Settings.Messages.TruncationNotice),
             error = string.IsNullOrWhiteSpace(result.Error) ? null : result.Error
         });
         var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
         return new AgentPrompt(
             WithCompletionGuidance(
-                Format(
-                    Format(policy.Settings.Messages.CommandResults!, "continue", policy.Settings.Messages.Continue!.TrimEnd()),
-                    "json", json),
+                Format(policy.Settings.Messages.CommandResults, ("continue", policy.Settings.Messages.Continue.TrimEnd()), ("json", json)),
                 policy),
             "command-result");
     }
@@ -63,16 +57,9 @@ public sealed class AgentPromptBuilder
     {
         var policyInstructions = string.IsNullOrWhiteSpace(policy.ModelInstructions)
             ? string.Empty
-            : $"""
-               Policy instructions:
-               {policy.ModelInstructions.Replace("{OS}", HostOsName(), StringComparison.Ordinal)}
-
-               """;
+            : Format(policy.Settings.Messages.PolicyInstructions, ("instructions", policy.ModelInstructions.Replace("{OS}", HostOsName(), StringComparison.Ordinal)));
         var shellContext = ShellAllowed(policy)
-            ? Format(
-                Format(policy.Settings.Messages.ShellContext!, "shell", HostShellDescription()),
-                "timeout",
-                policy.Settings.Limits.CommandTimeoutSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture)) + "\n\n"
+            ? Format(policy.Settings.Messages.ShellContext, ("shell", HostShellDescription()), ("timeout", policy.Settings.Limits.CommandTimeoutSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture))) + "\n\n"
             : string.Empty;
         return $"""
             {policyInstructions}{shellContext}{policy.Settings.Messages.ProtocolIntro}
@@ -108,14 +95,18 @@ public sealed class AgentPromptBuilder
             return message.TrimEnd();
 
         var done = Registry.Get(CommandBehavior.Complete);
-        return $"{message.TrimEnd()}\nIf all required actions are complete or further progress requires user input, report any remaining blockers or required owner decisions, then return <{done.Name}> exactly once on a line by itself as your final Agent command. This signals completion of the current execution, not task success. Otherwise, continue execution.";
+        return message.TrimEnd() + "\n" + Format(policy.Settings.Messages.CompletionGuidance.TrimEnd(), ("done", done.Name));
     }
 
-    private static string Truncate(string value) =>
+    private static string Truncate(string value, string notice) =>
         value.Length <= MaxCommandResultCharacters
             ? value
-            : value[..MaxCommandResultCharacters] + "\n[command result truncated in prompt; full result remains in execution history]";
+            : value[..MaxCommandResultCharacters] + "\n" + notice.TrimEnd();
 
-    private static string Format(string template, string name, string value) =>
-        template.Replace($"{{{name}}}", value, StringComparison.Ordinal);
+    private static string Format(string template, params (string Name, string Value)[] values)
+    {
+        var replacements = values.ToDictionary(value => "{" + value.Name + "}", value => value.Value, StringComparer.Ordinal);
+        var pattern = string.Join("|", replacements.Keys.Select(System.Text.RegularExpressions.Regex.Escape));
+        return System.Text.RegularExpressions.Regex.Replace(template, pattern, match => replacements[match.Value]);
+    }
 }

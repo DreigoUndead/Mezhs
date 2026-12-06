@@ -1,4 +1,5 @@
 using Mezhs.Api.Contracts.RichUi;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Mezhs.Api.Contracts;
@@ -114,7 +115,8 @@ public sealed record ApiMessage(
     DateTimeOffset? ActivityAt = null,
     IReadOnlyList<MessageActivity>? ActivityHistory = null,
     string? ParentMessageId = null,
-    RichDocument? Document = null);
+    RichDocument? Document = null,
+    JsonElement? Data = null);
 
 public sealed record ApiChatHistoryMessage(
     string MessageId,
@@ -138,4 +140,5 @@ public sealed record ApiChatHistoryMessage(
     string? Analysis = null,
     DateTimeOffset? ActivityAt = null,
     IReadOnlyList<MessageActivity>? ActivityHistory = null,
-    RichDocument? Document = null);
+    RichDocument? Document = null,
+    JsonElement? Data = null);

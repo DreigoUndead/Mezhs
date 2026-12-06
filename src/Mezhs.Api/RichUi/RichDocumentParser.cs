@@ -443,7 +443,7 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
                 cursor = tag.End;
                 continue;
             }
-            var validAttributes = TryParseAttributes(tag, definition,
+            var validAttributes = TryParseAttributes(tag,
                 out var attributes, out var reason);
             if (!validAttributes)
             {
@@ -590,7 +590,7 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
         {
             if (_failure is not null) return;
             _catalog.TryGet(child.Opening.Name, out var definition);
-            if (!TryParseAttributes(child.Opening, definition, out var parameters, out var reason))
+            if (!TryParseAttributes(child.Opening, out var parameters, out var reason))
             {
                 _failure = new ParseFailure(reason);
                 return;
@@ -703,9 +703,9 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
     private static bool UnsafePresentationAttribute(string name) =>
         name.StartsWith("on", StringComparison.OrdinalIgnoreCase) ||
         name is "style" or "class" or "className" or "dangerouslySetInnerHTML" or
-            "innerHTML" or "ref" or "srcDoc" or "suppressHydrationWarning";
+            "innerHTML" or "srcDoc" or "suppressHydrationWarning";
 
-    private static bool TryParseAttributes(RichTagToken tag, RichTagDefinition definition,
+    private static bool TryParseAttributes(RichTagToken tag,
         out IReadOnlyDictionary<string, string> attributes, out string reason)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -729,8 +729,7 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
             }
             var name = source[..i].ToString();
             if (result.ContainsKey(name) ||
-                definition.AllowedAttributes is { } allowed && !allowed.Contains(name) ||
-                definition.AllowedAttributes is null && UnsafePresentationAttribute(name))
+                UnsafePresentationAttribute(name))
             {
                 reason = $"Unsupported or duplicate {tag.Name} attribute: {name}.";
                 return false;
@@ -777,7 +776,7 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
                         // Literal validation is data-only; malformed syntax is
                         // an ordinary status result, not a thrown exception.
                         if (!new SafeLiteralReader(expression).TryRead(out var literal) ||
-                            literal is not Dictionary<string, object?>)
+                            literal is not List<object?> && literal is not Dictionary<string, object?>)
                         {
                             reason = "Unsupported non-literal attribute expression.";
                             return false;

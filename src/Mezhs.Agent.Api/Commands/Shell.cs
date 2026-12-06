@@ -6,7 +6,7 @@ namespace Mezhs.Agent.Commands;
 
 public sealed class Shell(
     ExecutorService executor,
-    AgentOptions options)
+    string workspace)
 {
     public async Task<Result> ExecuteAsync(
         ExecutionContext context,
@@ -25,7 +25,7 @@ public sealed class Shell(
         environment[ExecutorEnvironment.ExecutionIdVariable] = context.ParentExecution.ExecutionId;
         environment[ExecutorEnvironment.CorrelationIdVariable] = context.ParentExecution.CorrelationId;
         environment[ExecutorEnvironment.SourceVariable] = context.ParentExecution.Source;
-        environment[ExecutorEnvironment.WorkspaceVariable] = options.Workspace;
+        environment[ExecutorEnvironment.WorkspaceVariable] = workspace;
         environment[ExecutorEnvironment.TriggerMessageIdVariable] = context.TriggerMessageId;
         environment[ExecutorEnvironment.CommandIndexVariable] = context.CommandIndex.ToString(CultureInfo.InvariantCulture);
         if (!string.IsNullOrWhiteSpace(context.ParentExecution.ChatId))
@@ -35,7 +35,7 @@ public sealed class Shell(
         int id;
         try
         {
-            id = executor.Execute(commandText, options.Workspace, timeoutSeconds, environment);
+            id = executor.Execute(commandText, workspace, timeoutSeconds, environment);
         }
         catch (Exception ex)
         {

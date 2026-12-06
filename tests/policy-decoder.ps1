@@ -46,43 +46,62 @@ using Mezhs.Api.RichUi;
 using Mezhs.Api.Contracts.RichUi;
 using Microsoft.Data.Sqlite;
 
-var core = MezhsConfigLoader.Load(args[1]);
-var options = AgentConfigLoader.Load(args[0], core.Connections.Select(connection => connection.Id).ToArray());
-Assert(core.Connections.Single(connection => connection.Id == "test").DefaultModel == "mock-fast",
+foreach (var type in new[] { typeof(ConnectionOptions), typeof(ConnectionLimitsOptions), typeof(PolicySettings),
+    typeof(PolicyCommandSettings), typeof(PolicyEnvironmentSettings), typeof(PolicyCompletionSettings),
+    typeof(PolicyLimitsSettings), typeof(AgentRuntimeMessages) })
+{
+    Assert(type.GetProperties().All(property => property.GetMethod is { IsVirtual: true, IsFinal: false } && property.SetMethod is null),
+        $"Configuration type {type.Name} must expose only virtual get-only properties.");
+}
+
+IReadOnlyDictionary<string, PolicyContext> ReadAgent(ConfigSource source)
+{
+    AgentOptions.Initialize(source);
+    InstructionsConfiguration.Initialize(source);
+    var registry = new PolicyRegistry(AgentOptions.Policies, InstructionsConfiguration.Texts);
+    return registry.GetViews().ToDictionary(view => view.Id, view => registry.Get(view.Id), StringComparer.OrdinalIgnoreCase);
+}
+
+MezhsOptions.Initialize(new ConfigSource(args[1]));
+var options = ReadAgent(new ConfigSource(args[0]));
+Assert(MezhsOptions.Connections.Single(connection => connection.Id == "test").DefaultModel == "mock-fast",
     "Core connection default model was not loaded from independent Core YAML.");
-try
+var minimal = new PolicySettings(new Configuration("connectionId: test"), "minimal");
+Assert(minimal.Commands.Allow.Count == 0 && minimal.Commands.Deny.Count == 0 &&
+       minimal.Environment.Allow.Count == 0 && minimal.Completion.RequireDone &&
+       minimal.Completion.RequiredSuccessfulCommands.Count == 0 && minimal.Limits.CommandTimeoutSeconds == 120,
+    "Absent sections must use property defaults.");
+var invalidTimeout = new PolicyLimitsSettings(new Configuration("commandTimeoutSeconds: 0"));
+try { _ = invalidTimeout.CommandTimeoutSeconds; throw new Exception("Zero timeout was accepted."); }
+catch (InvalidOperationException ex) when (ex.Message.Contains("must be positive", StringComparison.Ordinal)) { }
+foreach (var value in new[] { "-1", "65536" })
 {
-    AgentConfigLoader.Load(args[0], ["unknown"]);
-    throw new InvalidOperationException("Invalid policy connection was accepted.");
+    var limits = new PolicyLimitsSettings(new Configuration($"commandTimeoutSeconds: {value}"));
+    try { _ = limits.CommandTimeoutSeconds; throw new Exception("Out-of-range timeout was accepted."); }
+    catch (OverflowException) { }
 }
-catch (InvalidOperationException ex) when (ex.Message.Contains("references unknown connection", StringComparison.Ordinal))
-{
-}
+try { _ = minimal.Messages.Initial; throw new Exception("Missing required template was accepted."); }
+catch (InvalidOperationException ex) when (ex.Message.Contains("messages.initial", StringComparison.Ordinal)) { }
 var legacyConfig = Path.Combine(Path.GetTempPath(), $"mezhs-legacy-agent-{Guid.NewGuid():N}.yaml");
 try
 {
     File.WriteAllText(legacyConfig, File.ReadAllText(args[0]) + "\nconnections: []\n");
-    try
-    {
-        AgentConfigLoader.Load(legacyConfig);
-        throw new InvalidOperationException("Legacy Agent connection definitions were silently accepted.");
-    }
-    catch (InvalidOperationException ex) when (ex.Message.Contains("move Core configuration to mezhs.yaml", StringComparison.Ordinal))
-    {
-    }
+    var legacyOptions = ReadAgent(new ConfigSource(legacyConfig));
+    Assert(legacyOptions.Keys.ToHashSet().SetEquals(options.Keys),
+        "Unused Agent connection definitions must not change policy loading.");
 }
 finally { File.Delete(legacyConfig); }
 
 
 var repositoryRoot = Directory.GetParent(Path.GetDirectoryName(args[0])!)!.FullName;
-var defaultAgentOptions = AgentConfigLoader.Load(Path.Combine(repositoryRoot, "agent.yaml"));
+var defaultAgentOptions = ReadAgent(new ConfigSource(Path.Combine(repositoryRoot, "agent.yaml")));
 var os = OperatingSystem.IsWindows() ? "Windows" :
     OperatingSystem.IsLinux() ? "Linux" : OperatingSystem.IsMacOS() ? "macOS" : "Unknown OS";
-Assert(defaultAgentOptions.Policies.Keys.ToHashSet().SetEquals(new[] { "generic", "development" }),
+Assert(defaultAgentOptions.Keys.ToHashSet().SetEquals(new[] { "generic", "development" }),
     "Production policy IDs must be generic and development.");
 foreach (var name in new[] { "generic", "development" })
 {
-    var policy = defaultAgentOptions.Policies[name];
+    var policy = defaultAgentOptions[name];
     Assert(policy.Settings.Instructions.Contains("You are a MEŽS agent operating", StringComparison.Ordinal),
         $"Default {name} policy did not expand its shared instructions.");
     Assert(!policy.ModelInstructions.Contains("{mezhs_default}", StringComparison.Ordinal),
@@ -103,10 +122,10 @@ var exampleExecution = new ExecutionRecord
     ExecutionId = "exec-config-probe", CorrelationId = "exec-config-probe",
     Kind = AgentExecutionKind.Agent, PolicyId = "generic", ConnectionId = "chatgpt-sub",
     Source = "manual", Status = AgentExecutionStatus.Running, Request = "Test instructions",
-    PolicySnapshot = defaultAgentOptions.Policies["generic"].Snapshot
+    PolicySnapshot = defaultAgentOptions["generic"].Snapshot
 };
 var initialPrompt = new AgentPromptBuilder()
-    .BuildInitial(exampleExecution, defaultAgentOptions.Policies["generic"], true).Content;
+    .BuildInitial(exampleExecution, defaultAgentOptions["generic"], true).Content;
 Assert(initialPrompt.Contains($"MEŽS runtime on {os}", StringComparison.Ordinal),
     "Runtime startup did not resolve the host OS in shared instructions.");
 Assert(!initialPrompt.Contains("{OS}", StringComparison.Ordinal),
@@ -118,8 +137,8 @@ Assert(initialPrompt.Contains("Host shell:", StringComparison.Ordinal),
     "Runtime startup omitted the configured shell context.");
 Assert(initialPrompt.Contains("Receiving these instructions is evidence", StringComparison.Ordinal),
     "Default instructions lost runtime availability guidance.");
-var genericPolicy = defaultAgentOptions.Policies["generic"];
-var developmentPolicy = defaultAgentOptions.Policies["development"];
+var genericPolicy = defaultAgentOptions["generic"];
+var developmentPolicy = defaultAgentOptions["development"];
 Assert(genericPolicy.Name == "ChatGPT Generic" &&
        developmentPolicy.Name == "MEŽS Development" &&
        genericPolicy.DefaultModel == "gpt-6-2-thinking::thinking-effort=extended" &&
@@ -149,6 +168,25 @@ Assert(productionPrompts.BuildCommandResults(
     "Command result continuation or opaque result data was not preserved.");
 Assert(developmentPolicy.Snapshot.Contains("agent handoffs", StringComparison.Ordinal),
     "Effective development messages were not persisted in the policy snapshot.");
+
+string NormalizeNewlines(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
+var expectedPrefix = $"[MEŽS AGENT EXECUTION {exampleExecution.ExecutionId}]\n\n";
+var expectedTask = $"Task:\n{exampleExecution.Request}";
+var expectedBootstrap = "Policy instructions:\n" + genericPolicy.ModelInstructions.Replace("{OS}", os, StringComparison.Ordinal) + "\n\n" +
+    genericPolicy.Settings.Messages.ShellContext.Replace("{shell}", OperatingSystem.IsWindows() ? "cmd.exe on Windows" : "/bin/sh on Unix-like systems").Replace("{timeout}", genericPolicy.Settings.Limits.CommandTimeoutSeconds.ToString()) + "\n\n" +
+    genericPolicy.Settings.Messages.ProtocolIntro + "\n";
+Assert(NormalizeNewlines(initialPrompt) == NormalizeNewlines(expectedPrefix + expectedBootstrap + expectedTask), "Initial prompt differs from original composition.");
+Assert(NormalizeNewlines(productionPrompts.BuildInitial(exampleExecution, genericPolicy, false).Content) == expectedPrefix + expectedTask,
+    "Initial prompt without bootstrap differs from original composition.");
+var resultText = productionPrompts.BuildCommandResults([new Result("SH", "1", true, 0, new string('x', 16001), null)], genericPolicy).Content;
+Assert(resultText.Contains(new string('x', 16000) + "\\n[command result truncated in prompt; full result remains in execution history]") && !resultText.Contains(new string('x', 16001)), "Command output truncation changed.");
+var snapshot = new Mezhs.Configuration.Configuration(genericPolicy.Snapshot);
+var snapshotKeys = new[] { "name", "connectionId", "defaultModel", "instructions", "commands", "environment", "completion", "limits", "messages" };
+Assert(snapshot.GetValue<Dictionary<string, object?>>()!.Keys.ToHashSet().SetEquals(snapshotKeys),
+    "Effective policy snapshot field set changed.");
+var messageKeys = new[] { "continue", "policyCorrection", "commandCorrection", "commandResults", "protocolIntro", "shellContext", "initial", "policyInstructions", "truncationNotice", "completionGuidance" };
+Assert(snapshot.GetValue<Dictionary<string, object?>>("messages")!.Keys.ToHashSet().SetEquals(messageKeys),
+    "Effective snapshot message field set changed.");
 
 var configScratch = Path.Combine(Path.GetTempPath(), $"mezhs config overrides {Guid.NewGuid():N}");
 Directory.CreateDirectory(configScratch);
@@ -180,12 +218,12 @@ try
     Assert(agentSource == new ConfigSource(defaultAgent, Overridable: true),
         "Default Agent config was not marked overridable.");
 
-    var initialCore = MezhsConfigLoader.Load(coreSource);
-    Assert(initialCore.Connections.Count > 0 && !File.Exists(localCore) &&
+    MezhsOptions.Initialize(coreSource);
+    Assert(MezhsOptions.Connections.Count > 0 && !File.Exists(localCore) &&
            File.ReadAllText(overrideCore).TrimStart().StartsWith('#'),
         "Core YAML loading did not remove its legacy copy and create a comment-only override.");
-    var initialAgent = AgentConfigLoader.Load(agentSource, ["test", "test-alt"]);
-    Assert(initialAgent.Policies.Count > 0 && !File.Exists(localAgent) && !File.Exists(localTexts) &&
+    var initialAgent = ReadAgent(agentSource);
+    Assert(initialAgent.Count > 0 && !File.Exists(localAgent) && !File.Exists(localTexts) &&
            File.ReadAllText(overrideAgent).TrimStart().StartsWith('#') &&
            File.ReadAllText(overrideTexts).TrimStart().StartsWith('#'),
         "Agent YAML loading did not remove legacy copies and create comment-only overrides.");
@@ -205,9 +243,9 @@ try
               maxParallel: 2
               minInterval: 5000
         """);
-    var mergedCore = MezhsConfigLoader.Load(coreSource);
-    var existingConnection = mergedCore.Connections.Single(item => item.Id == "chatgpt-sub");
-    var addedConnection = mergedCore.Connections.Single(item => item.Id == "chatgpt-sub2");
+    MezhsOptions.Initialize(coreSource);
+    var existingConnection = MezhsOptions.Connections.Single(item => item.Id == "chatgpt-sub");
+    var addedConnection = MezhsOptions.Connections.Single(item => item.Id == "chatgpt-sub2");
     Assert(existingConnection.Name == "ChatGPT Account ONE" &&
            existingConnection.Integration == "chatgpt-web-account" &&
            existingConnection.Limits.MaxParallel == 3 &&
@@ -224,9 +262,9 @@ try
         "instructions: Complete the assigned deterministic test task.",
         "instructions: \"{mezhs_default}\"", StringComparison.Ordinal);
     File.WriteAllText(defaultAgent, referencedAgent);
-    var mergedAgent = AgentConfigLoader.Load(agentSource, ["test", "test-alt"]);
-    Assert(mergedAgent.Policies["low"].Name == "Overridden policy" &&
-           mergedAgent.Policies["low"].Settings.Instructions.Contains("Personal instructions", StringComparison.Ordinal),
+    var mergedAgent = ReadAgent(agentSource);
+    Assert(mergedAgent["low"].Name == "Overridden policy" &&
+           mergedAgent["low"].Settings.Instructions.Contains("Personal instructions", StringComparison.Ordinal),
         "Agent and instruction overrides did not use the shared recursive merge.");
 
     // All message types use the same merge and prompt path, with isolated defaults.
@@ -242,26 +280,86 @@ try
               commandResults: "Local results {json}"
               protocolIntro: Local protocol
               shellContext: "Local shell {shell} timeout {timeout}"
+              initial: "Local initial {task}"
+              policyInstructions: "Local instructions {instructions}"
+              truncationNotice: Local truncation
+              completionGuidance: "Local completion {done}"
         """);
-    var messageOptions = AgentConfigLoader.Load(agentSource, ["test", "test-alt"]);
-    var localPolicy = messageOptions.Policies["low"];
-    var fallbackPolicy = messageOptions.Policies["mid"];
+    var messageOptions = ReadAgent(agentSource);
+    var localPolicy = messageOptions["low"];
+    var fallbackPolicy = messageOptions["mid"];
     var localPrompts = new AgentPromptBuilder();
     Assert(localPrompts.BuildContinue(localPolicy).Content == "Local continuation" &&
            localPrompts.BuildContinue(fallbackPolicy).Content == "Global continuation" &&
            localPrompts.BuildPolicyCorrection("evidence", localPolicy).Content == "Local policy evidence" &&
            localPrompts.BuildCommandCorrection("error", localPolicy).Content == "Local command error" &&
            localPrompts.BuildCommandResults([], localPolicy).Content == "Local results []" &&
-           localPrompts.BuildInitial(exampleExecution, localPolicy, true).Content.Contains("Local protocol", StringComparison.Ordinal) &&
-           localPrompts.BuildInitial(exampleExecution, localPolicy, true).Content.Contains("Local shell", StringComparison.Ordinal) &&
-           fallbackPolicy.Settings.Messages.PolicyCorrection == options.Messages.PolicyCorrection,
+           localPrompts.BuildInitial(exampleExecution, localPolicy, true).Content == expectedPrefix + "Local initial Test instructions" &&
+           localPolicy.Settings.Messages.PolicyInstructions == "Local instructions {instructions}" &&
+           localPolicy.Settings.Messages.TruncationNotice == "Local truncation" &&
+           localPolicy.Settings.Messages.CompletionGuidance == "Local completion {done}" &&
+           fallbackPolicy.Settings.Messages.PolicyCorrection == options["low"].Settings.Messages.PolicyCorrection,
         "Message overrides were not resolved consistently or leaked into another policy.");
     Assert(localPolicy.Snapshot.Contains("Local protocol", StringComparison.Ordinal),
         "Policy snapshot did not retain effective message overrides.");
     File.WriteAllText(overrideAgent, "policies:\n  low:\n    name: Overridden policy\n");
 
+    foreach (var invalid in new[] { "messages: {initial: null}", "messages: {initial: '   '}" })
+    {
+        File.WriteAllText(overrideAgent, invalid);
+        var rejected = false;
+        AgentOptions.Initialize(agentSource);
+        try { _ = AgentOptions.Policies["low"].Messages.Initial; }
+        catch (InvalidOperationException) { rejected = true; }
+        Assert(rejected && localPolicy.Settings.Messages.Initial == "Local initial {task}",
+            "Invalid template was accepted on access or changed detached policy settings: " + invalid);
+    }
+    File.WriteAllText(overrideAgent, "messages: {unknownTemplate: text}\nunknownRoot: ignored");
+    var ignoredOptions = ReadAgent(agentSource);
+    Assert(ignoredOptions["low"].Settings.Messages.Initial == options["low"].Settings.Messages.Initial &&
+           !ignoredOptions["low"].Snapshot.Contains("unknownTemplate", StringComparison.Ordinal),
+        "Unused keys must not change effective messages or snapshots.");
+    File.WriteAllText(overrideAgent, """
+        server: {listen: null}
+        agentStorage: null
+        workspace: null
+        policies:
+          low:
+            completion: {requireDone: null}
+            limits: {commandTimeoutSeconds: null}
+        """);
+    var nullableDefaults = ReadAgent(agentSource);
+    Assert(AgentOptions.Server.Listen == "http://127.0.0.1:5060" &&
+           AgentOptions.AgentStorage == YamlConfig.ResolvePath(agentSource, "data/agent.sqlite") &&
+           AgentOptions.Workspace.FullName == YamlConfig.ResolvePath(agentSource, ".") &&
+           nullableDefaults["low"].Settings.Completion.RequireDone &&
+           nullableDefaults["low"].Settings.Limits.CommandTimeoutSeconds == 120,
+        "Explicit null Agent and policy overrides did not use property defaults.");
+
+    File.WriteAllText(overrideAgent, "workspace: created-workspace");
+    AgentOptions.Initialize(agentSource);
+    var createdWorkspace = AgentOptions.Workspace;
+    Assert(createdWorkspace.Exists && createdWorkspace.FullName == YamlConfig.ResolvePath(agentSource, "created-workspace"),
+        "Agent workspace was not created at its resolved path.");
+
+    File.WriteAllText(overrideAgent, "policies: {low: {name: Overridden policy}}");
+    Assert(localPrompts.BuildPolicyCorrection("literal {error}", localPolicy).Content == "Local policy literal {error}",
+        "Prompt substitution recursively interpreted inserted text.");
+
     var savedOverride = File.ReadAllText(overrideCore);
-    MezhsConfigLoader.Load(coreSource);
+    File.WriteAllText(overrideCore, """
+        connections:
+          - id: chatgpt-sub
+            limits:
+              maxParallel: null
+              minInterval: null
+        """);
+    MezhsOptions.Initialize(coreSource);
+    var nullableCoreLimits = MezhsOptions.Connections.Single(item => item.Id == "chatgpt-sub").Limits;
+    Assert(nullableCoreLimits.MaxParallel == 1 && nullableCoreLimits.MinInterval == 0,
+        "Explicit null Core override limits did not use property defaults.");
+    File.WriteAllText(overrideCore, savedOverride);
+    MezhsOptions.Initialize(coreSource);
     Assert(File.ReadAllText(overrideCore) == savedOverride,
         "Subsequent load overwrote personal overrides.");
     var explicitPath = Path.Combine(configScratch, "custom config.yaml");
@@ -278,8 +376,20 @@ try
     Assert(ConfigPath.FindWithOverride(["--config", explicitAgent], "agent.yaml") == new ConfigSource(explicitAgent) &&
            !File.Exists(explicitInstructions),
         "Explicit Agent config incorrectly created an instructions sidecar.");
-    var noSidecar = AgentConfigLoader.Load(explicitAgent, ["test", "test-alt"]);
-    Assert(noSidecar.Policies["low"].Settings.Instructions == "Complete the assigned deterministic test task.",
+    var completeYaml = File.ReadAllText(args[0]);
+    var policyStart = completeYaml.IndexOf("policies:", StringComparison.Ordinal);
+    var incompleteDefaults = System.Text.RegularExpressions.Regex.Replace(completeYaml[..policyStart], @"(?ms)^  initial:.*?(?=^  [A-Za-z]+:|\z)", string.Empty);
+    var completedPolicies = System.Text.RegularExpressions.Regex.Replace(completeYaml[policyStart..], @"(?m)^  [\w-]+:\r?$", match => match.Value.TrimEnd() + "\n    messages: {initial: Custom template}");
+    File.WriteAllText(explicitAgent, incompleteDefaults + completedPolicies);
+    var completed = ReadAgent(new ConfigSource(explicitAgent));
+    Assert(completed.Values.All(policy => policy.Settings.Messages.Initial == "Custom template"), "Incomplete global defaults were not completed by policy overrides.");
+    var mutationRejected = false;
+    try { ((IList<string>)completed["low"].Settings.Commands.Allow).Add("ATTACH"); }
+    catch (NotSupportedException) { mutationRejected = true; }
+    Assert(mutationRejected && completed["low"].Settings.Commands.Allow.SequenceEqual(new[] { "SH" }), "Effective command permissions were mutable.");
+    File.WriteAllText(explicitAgent, completeYaml);
+    var noSidecar = ReadAgent(new ConfigSource(explicitAgent));
+    Assert(noSidecar["low"].Settings.Instructions == "Complete the assigned deterministic test task.",
         "Explicit legacy policy should load without an instructions sidecar.");
 
     File.WriteAllText(explicitInstructions, "texts:\n  mezhs_default: Custom sidecar text\n");
@@ -287,20 +397,20 @@ try
         "instructions: Complete the assigned deterministic test task.",
         "instructions: \"{mezhs_default}\"", StringComparison.Ordinal);
     File.WriteAllText(explicitAgent, referencedExternalAgent);
-    var explicitWithSidecar = AgentConfigLoader.Load(explicitAgent, ["test", "test-alt"]);
-    Assert(explicitWithSidecar.Policies["low"].Settings.Instructions == "Custom sidecar text",
+    var explicitWithSidecar = ReadAgent(new ConfigSource(explicitAgent));
+    Assert(explicitWithSidecar["low"].Settings.Instructions == "Custom sidecar text",
         "Explicit Agent config failed to use its manually supplied instructions sidecar.");
 
     File.WriteAllText(explicitAgent, File.ReadAllText(args[0]).Replace(
         "instructions: Complete the assigned deterministic test task.",
         "instructions: \"Print {shell} literally.\"", StringComparison.Ordinal));
-    var literalPolicy = AgentConfigLoader.Load(explicitAgent, ["test", "test-alt"]);
-    Assert(literalPolicy.Policies["low"].Settings.Instructions == "Print {shell} literally.",
+    var literalPolicy = ReadAgent(new ConfigSource(explicitAgent));
+    Assert(literalPolicy["low"].Settings.Instructions == "Print {shell} literally.",
         "Literal braces in a non-reference policy instruction were incorrectly expanded.");
 
-    var plainPolicies = AgentConfigLoader.Load(defaultAgent, ["test", "test-alt"]);
-    Assert(mergedAgent.Policies["low"].Settings.Instructions.Contains("Personal instructions", StringComparison.Ordinal) &&
-           plainPolicies.Policies["low"].Settings.Instructions == "Default text",
+    var plainPolicies = ReadAgent(new ConfigSource(defaultAgent));
+    Assert(mergedAgent["low"].Settings.Instructions.Contains("Personal instructions", StringComparison.Ordinal) &&
+           plainPolicies["low"].Settings.Instructions == "Default text",
         "Override and base instruction files were not selected independently.");
 
     // Preserve contradictory personalized text on disk while appending the
@@ -308,8 +418,8 @@ try
     var legacyText = "texts:\n  mezhs_default: |\n    Older personalized text.\n    Escape examples never execute.\n    Example: " +
         string.Concat((char)60, "SH", (char)62, "echo EXAMPLE", (char)60, "/SH", (char)62) + "\n";
     File.WriteAllText(overrideTexts, legacyText);
-    var upgraded = AgentConfigLoader.Load(agentSource, ["test", "test-alt"]);
-    var upgradedInstructions = upgraded.Policies["low"].ModelInstructions;
+    var upgraded = ReadAgent(agentSource);
+    var upgradedInstructions = upgraded["low"].ModelInstructions;
     Assert(upgradedInstructions.Contains("Older personalized text", StringComparison.Ordinal) &&
            upgradedInstructions.Contains("Authoritative runtime protocol", StringComparison.Ordinal) &&
            upgradedInstructions.Contains("to execute shell text, write <SH>shell text</SH> anywhere in the reply", StringComparison.Ordinal) &&
@@ -320,22 +430,31 @@ try
         "Loading rewrote personalized instruction overrides.");
 
     File.WriteAllText(overrideTexts, "texts:\n  some_other_id: Unrelated\n");
-    var preservedBaseText = AgentConfigLoader.Load(agentSource, ["test", "test-alt"]);
-    Assert(preservedBaseText.Policies["low"].Settings.Instructions == "Default text",
+    var preservedBaseText = ReadAgent(agentSource);
+    Assert(preservedBaseText["low"].Settings.Instructions == "Default text",
         "Unrelated instruction override removed the base text.");
 
     File.WriteAllText(overrideTexts, "texts:\n  mezhs_default: \"{nested}\" \n");
     try
     {
-        AgentConfigLoader.Load(agentSource, ["test", "test-alt"]);
+        ReadAgent(agentSource);
         throw new Exception("Nested instruction reference was accepted.");
     }
     catch (InvalidOperationException ex) when (ex.Message.Contains("another reference", StringComparison.Ordinal)) { }
 
+    foreach (var invalidText in new[] { "texts: {bad: null}", "texts: {bad: [one, two]}" })
+    {
+        File.WriteAllText(overrideTexts, invalidText);
+        InstructionsConfiguration.Initialize(agentSource);
+        var rejected = false;
+        try { _ = InstructionsConfiguration.Texts; }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("Invalid instructions file", StringComparison.Ordinal) && ex.Message.Contains(defaultTexts, StringComparison.Ordinal)) { rejected = true; }
+        Assert(rejected, "Invalid instruction values must fail on access with the file context.");
+    }
     File.WriteAllText(overrideTexts, "texts:\n  mezhs_default: one\n  mezhs_default: two\n");
     try
     {
-        AgentConfigLoader.Load(agentSource, ["test", "test-alt"]);
+        ReadAgent(agentSource);
         throw new Exception("Duplicate instruction ID was accepted.");
     }
     catch (InvalidOperationException ex) when (ex.Message.Contains("Invalid instructions file", StringComparison.Ordinal)) { }
@@ -346,21 +465,23 @@ finally
     Directory.Delete(configScratch, recursive: true);
 }
 
-var normal = options.Policies["test"];
-var done = options.Policies["test-done"];
-var evidencePolicy = options.Policies["test-evidence"];
-var timeoutPolicy = options.Policies["test-timeout"];
+MezhsOptions.Initialize(new ConfigSource(args[1]));
+AgentOptions.Initialize(new ConfigSource(args[0]));
+var normal = options["test"];
+var done = options["test-done"];
+var evidencePolicy = options["test-evidence"];
+var timeoutPolicy = options["test-timeout"];
 
-Assert(Directory.Exists(options.Workspace), "Configured Agent workspace was not resolved to an existing directory.");
-Assert(options.Policies["low"].Name == "Test Instant" &&
-       options.Policies["low"].ConnectionId == "test" &&
-       options.Policies["low"].DefaultModel == "mock-fast" &&
-       options.Policies["mid"].Name == "Test Mid" &&
-       options.Policies["mid"].ConnectionId == "test" &&
-       options.Policies["mid"].DefaultModel == "mock-deep" &&
-       options.Policies["high"].Name == "Test High" &&
-       options.Policies["high"].ConnectionId == "test-alt" &&
-       options.Policies["high"].DefaultModel == "mock-deep",
+Assert(AgentOptions.Workspace.Exists, "Configured Agent workspace was not resolved to an existing directory.");
+Assert(options["low"].Name == "Test Instant" &&
+       options["low"].ConnectionId == "test" &&
+       options["low"].DefaultModel == "mock-fast" &&
+       options["mid"].Name == "Test Mid" &&
+       options["mid"].ConnectionId == "test" &&
+       options["mid"].DefaultModel == "mock-deep" &&
+       options["high"].Name == "Test High" &&
+       options["high"].ConnectionId == "test-alt" &&
+       options["high"].DefaultModel == "mock-deep",
     "Low/mid/high Agent policy names and connection/model defaults were not loaded and normalized.");
 Assert(normal.Settings.Commands.Allow.SequenceEqual(new[] { "SH" }), "Command allow-list was not compiled.");
 Assert(normal.Settings.Environment.Allow.SequenceEqual(new[] { "TEST_AGENT_VALUE" }), "Environment allow-list was not compiled.");
@@ -483,7 +604,7 @@ Assert(mappedMessage.Commands.Count == 1 &&
     "Agent API protocol view lost SH body/index or DONE claim.");
 
 var promptBuilder = new AgentPromptBuilder();
-Assert(options.Messages.ProtocolIntro!.Contains("Separate observed facts from hypotheses", StringComparison.Ordinal),
+Assert(normal.Settings.Messages.ProtocolIntro!.Contains("Separate observed facts from hypotheses", StringComparison.Ordinal),
     "Initial Agent protocol lost evidence-calibration guidance.");
 var commandResultPrompt = promptBuilder.BuildCommandResults(
     new[] { new Result("SH", "1", true, 0, "stdout: changed", null) },
@@ -495,24 +616,17 @@ Assert(!promptBuilder.BuildContinue(normal).Content.Contains("<DONE>", StringCom
 Assert(promptBuilder.BuildContinue(done).Content.Contains("<DONE>", StringComparison.Ordinal),
     "requireDone=true continuation lost DONE guidance.");
 
-var shellOptions = new AgentOptions
-{
-    Version = options.Version,
-    AgentStorage = Path.Combine(Path.GetTempPath(), $"mezhs-agent-policy-{Guid.NewGuid():N}.sqlite"),
-    Workspace = options.Workspace,
-    Messages = options.Messages,
-    Policies = options.Policies
-};
+var agentPath = Path.Combine(Path.GetTempPath(), $"mezhs-agent-policy-{Guid.NewGuid():N}.sqlite");
 var executorPath = Path.Combine(Path.GetTempPath(), $"mezhs-executor-policy-{Guid.NewGuid():N}.sqlite");
 
 try
 {
-    var store = new AgentStore(shellOptions);
+    var store = new AgentStore(agentPath);
     store.Initialize();
     var executor = new ExecutorService(executorPath);
     var evaluations = new PolicyEvaluationService(store, executor);
     // This test exercises SH only; no ATTACH operation is dispatched.
-    var interpreter = new Interpreter(parser, evaluations, new Shell(executor, shellOptions), null!);
+    var interpreter = new Interpreter(parser, evaluations, new Shell(executor, AgentOptions.Workspace.FullName), null!);
     var emptyEnvironment = new Dictionary<string, string>();
 
     var serialA1 = store.TryCreateRootExecution(
@@ -623,7 +737,7 @@ try
 finally
 {
     SqliteConnection.ClearAllPools();
-    DeleteDatabase(shellOptions.AgentStorage);
+    DeleteDatabase(agentPath);
     DeleteDatabase(executorPath);
 }
 

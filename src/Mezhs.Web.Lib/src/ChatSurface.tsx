@@ -8,7 +8,7 @@ import { useConversationDraftValue, type ConversationDraftStore } from "./useCon
 export type ChatSurfaceMessage = Pick<
   ChatMessage,
   "messageId" | "connectionId" | "role" | "origin" | "content" | "status" | "createdAt" | "error" |
-  "activity" | "activityDetail" | "analysis" | "activityAt" | "activityHistory" | "model" | "parentMessageId" | "document"
+  "activity" | "activityDetail" | "analysis" | "activityAt" | "activityHistory" | "model" | "parentMessageId" | "document" | "data"
 > & {
   files?: ApiFile[];
 };
@@ -126,7 +126,7 @@ export function ChatTranscript({
                 <span className={`message-status ${message.status.toLowerCase()}`}>{message.status}</span>
               )}
             </div>
-            {message.content && <div className="message-content"><MarkdownContent content={message.content} document={message.document} verbatim={message.role === "user" && !["agent-runtime", "command-result"].includes(message.origin.toLowerCase())} /></div>}
+            {message.content && <div className="message-content"><MarkdownContent content={message.content} document={message.document} data={message.data} verbatim={message.role === "user" && !["agent-runtime", "command-result"].includes(message.origin.toLowerCase())} /></div>}
             {(message.files?.length ?? 0) > 0 && (
               <div className="message-files">
                 {message.files!.map((file) => file.contentType.startsWith("image/") ? (
