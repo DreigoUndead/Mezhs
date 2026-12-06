@@ -6,3 +6,11 @@ Execution: exec_85f5eaeb89734f808332230724a1713f
 
 - Owner accepted option A: use static genuine ChatGPT frontend call-site analysis and controlled isolated live omission evidence for the Design gate; do not require another authenticated native composer trace before PlanReview.
 - Keep Linux, resource bounds, cancellation, final candidate live acceptance and independent review requirements unchanged.
+
+### 2026-12-07 — #4 — PlanReview
+
+Execution: exec_45dac9ca58dd43b1900d00de3681f443
+
+- Dispatch local metadata operations before provider context resolution. Reuse operation state and cancellation without provider stop or context retirement. Preserve all existing provider operation behavior.
+- Specify private-session network allowlist, page content policy, safe error mapping, and tests through real host cancellation endpoints.
+- Require enforceable resource limits and process-tree measurements; measurements alone do not prove a hard bound. Keep all existing mandatory gates.
