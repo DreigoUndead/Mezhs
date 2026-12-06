@@ -26,6 +26,7 @@ await TestOverlappingModelSelections();
 await TestStreamReply(false);
 await TestStreamReply(true);
 await TestContinuationIdentityOnMismatchedStream();
+await TestStreamAnalysisReconciles();
 await TestSingleRecoveryRead(false);
 await TestSingleRecoveryRead(true);
 await TestVisibleFinalModelMetadataPrecedence();
@@ -118,6 +119,21 @@ static async Task TestContinuationIdentityOnMismatchedStream()
     Verify(result.RemoteChatUrl == "https://chatgpt.com/c/conv-1",
         "continuation result changed the original conversation identity");
     Verify(host.Posts == 1, "conversation identity reconciliation replayed the prompt");
+}
+
+static async Task TestStreamAnalysisReconciles()
+{
+    var host = new FakeHost { StreamReply = true, StreamAnalysis = true };
+    await using var integration = NewIntegration(host);
+    var activities = new List<IntegrationActivity>();
+    var result = await integration.PromptAsync(Chat(activities.Add),
+        new PromptRequest(integration.CreateMessageId(), "hello with analysis", "auto", []));
+    Verify(result.MessageId == "assistant-final", "analysis reconciliation selected the wrong assistant reply");
+    Verify(activities.Any(a => a.State == "completed" && a.Analysis == "Analysis summary"),
+        "stream-first completion dropped the current turn's analysis activity");
+    Verify(host.Calls.Count(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1") == 1,
+        "analysis-bearing stream did not use one conversation reconciliation read");
+    Verify(host.Posts == 1, "analysis reconciliation replayed the prompt");
 }
 
 static async Task TestModelPreferenceCache()
@@ -485,7 +501,7 @@ sealed class FakeHost : IBrowserIntegrationHost
     public string? DownloadPath, SubmittedBody, SubmittedMessageId, SubmittedNativeHook;
     public string AccountMarker = "test-account";
     public string StreamConversationId = "conv-1";
-    public bool StreamReply, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery;
+    public bool StreamReply, StreamAnalysis, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery;
     public Func<HttpTransportRequest, CancellationToken, Task>? BeforeStream;
     public int Posts;
     public List<HttpTransportRequest> Calls { get; } = [];
@@ -569,6 +585,11 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         }, Json));
         if (host.HiddenStreamMetadata) Event(JsonSerializer.Serialize(new { v = new { message = new { author = new { role = "assistant" }, weight = host.HiddenStreamIsZeroWeight ? 0 : 1, metadata = new { model_slug = "early-stream-model", thinking_effort = "minimal", is_visually_hidden_from_conversation = host.HiddenStreamIsHidden } } } }));
         if (host.UserStreamMetadata) Event(JsonSerializer.Serialize(new { v = new { message = new { author = new { role = "user" }, metadata = new { model_slug = "wrong-user-model", thinking_effort = "minimal" } } } }));
+        if (host.StreamAnalysis) Event(JsonSerializer.Serialize(new { v = new { message = new {
+            id = "analysis-stream", author = new { role = "assistant" }, channel = "analysis",
+            status = "finished_successfully",
+            content = new { content_type = "text", parts = new[] { "Analysis summary" } }
+        } } }));
         if (host.MalformedEvent)
             Event("{malformed-json");
         Event("""{"type":"message_marker","marker":"final_channel_token"}""");
