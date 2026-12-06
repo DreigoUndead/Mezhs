@@ -1,10 +1,27 @@
 const { ORIGIN, API, accessToken, requireToken, apiFetch, webApiHeaders, nativeAccountTurnHeaders,
   authorizedAccountMarker, forgetRejectedSession } = require('./account-transport.js');
 const { sendPrompt, stopGeneration } = require('./guest.js');
+const conversationPaths = ["/backend-api/conversation", API.conversation];
 
 module.exports = {
   name: "ChatGPT",
   homeUrl: ORIGIN + "/",
+  requestHistory: {
+    rendererSubmissions: conversationPaths,
+    routes: [
+      API.session,
+      ...conversationPaths.flatMap(path => [path + "/prepare", path + "/init", path + "/stop"]),
+      "/backend-api/sentinel/chat-requirements",
+      "/backend-api/sentinel/chat-requirements/prepare",
+      "/backend-api/sentinel/chat-requirements/finalize",
+      "/backend-api/models", "/backend-api/projects", "/backend-api/files",
+      "/backend-api/settings/user_last_used_model_config"
+    ],
+    templates: [
+      [/^\/backend-api\/(?:f\/)?conversation\/[^/]+$/, "/backend-api/conversation/{conversation}"],
+      [/^\/backend-api\/files\/[^/]+(?:\/download)?$/, "/backend-api/files/{file}"]
+    ]
+  },
   // The Electron-owned HTTP executor handles validation, framing and delivery;
   // provider code supplies only the origin and authenticated fetch semantics.
   transfer: {

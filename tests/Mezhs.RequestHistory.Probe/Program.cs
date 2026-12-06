@@ -139,7 +139,8 @@ try
         var module = Path.Combine(root.FullName, "loopback-provider.cjs");
         await File.WriteAllTextAsync(module, $$"""
             const origin = {{System.Text.Json.JsonSerializer.Serialize(provider.Urls.Single())}};
-            module.exports = { name: "Loopback", homeUrl: origin + "/", operations: {}, http: {
+            module.exports = { name: "Loopback", homeUrl: origin + "/", operations: {},
+              requestHistory: { routes: ["/backend-api/models", "/backend-api/f/conversation/prepare"] }, http: {
               origin, pathPrefix: "/backend-api/",
               fetch: ({providerFetch, endpoint, options}) => providerFetch(origin + endpoint, options),
               nativeHooks: {

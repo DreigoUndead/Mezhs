@@ -1,45 +1,12 @@
 const { randomUUID } = require("node:crypto");
 
 const markerHeader = "x-mezhs-local-request";
-const filter = { urls: ["http://*/*", "https://*/*", "ws://*/*", "wss://*/*"] };
+const networkProtocols = new Set(["http:", "https:", "ws:", "wss:"]);
 const methods = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
 const assets = new Set(["stylesheet", "script", "image", "font", "media"]);
-const knownRoutes = [
-  /^\/api\/auth\/session$/,
-  /^\/rest\/modes$/,
-  /^\/rest\/app-chat\/conversations\/new$/,
-  /^\/backend-api\/(?:f\/)?conversation(?:\/(?:prepare|init|stop))?$/,
-  /^\/backend-api\/sentinel\/chat-requirements(?:\/(?:prepare|finalize))?$/,
-  /^\/backend-api\/(?:models|projects|files|settings\/user_last_used_model_config)$/
-];
-const dynamicRoutes = [
-  [/^\/backend-api\/(?:f\/)?conversation\/[^/]+$/, "/backend-api/conversation/{conversation}"],
-  [/^\/backend-api\/files\/[^/]+(?:\/download)?$/, "/backend-api/files/{file}"]
-];
 const mediaTypes = new Set(["application/json", "application/problem+json", "application/octet-stream",
   "application/x-ndjson", "text/event-stream", "text/html", "text/plain", "text/css",
   "text/javascript", "application/javascript"]);
-const rendererSubmissions = new Set([
-  "https://grok.com/rest/app-chat/conversations/new",
-  "https://chatgpt.com/backend-api/conversation",
-  "https://chatgpt.com/backend-api/f/conversation"
-]);
-
-function verifiedRendererSubmission(details) {
-  if (details.resourceType !== "xhr" || details.method !== "POST") return false;
-  const { origin, pathname } = new URL(details.url);
-  return rendererSubmissions.has(origin + pathname);
-}
-
-function safeRoute(url, category) {
-  const { pathname } = new URL(url);
-  if (knownRoutes.some(route => route.test(pathname))) return pathname;
-  for (const [pattern, template] of dynamicRoutes)
-    if (pattern.test(pathname)) return template;
-  if (category === "asset") return "browser asset";
-  if (category === "navigation") return "browser navigation";
-  return "provider request";
-}
 
 function mediaType(headers) {
   const key = Object.keys(headers ?? {}).find(name => name.toLowerCase() === "content-type");
@@ -47,12 +14,34 @@ function mediaType(headers) {
   return type && !mediaTypes.has(type) ? "other" : type;
 }
 
-function createNetworkHistory(output, matchesRendererSubmission = verifiedRendererSubmission) {
+function createNetworkHistory(output) {
   const sessions = new WeakMap();
   const responses = new WeakMap();
   let sequence = 0;
   let pending = 0;
   let closed = false;
+  let providerOrigin;
+  let routes = new Set();
+  let templates = [];
+  let rendererSubmissions = new Set();
+
+  function configureProvider({ homeUrl, requestHistory }) {
+    providerOrigin = new URL(homeUrl).origin;
+    rendererSubmissions = new Set(requestHistory?.rendererSubmissions);
+    routes = new Set(requestHistory?.routes);
+    templates = requestHistory?.templates ?? [];
+  }
+
+  function safeRoute({ origin, pathname }, category) {
+    if (origin === providerOrigin) {
+      if (routes.has(pathname) || rendererSubmissions.has(pathname)) return pathname;
+      for (const [pattern, label] of templates)
+        if (pattern.test(pathname)) return label;
+    }
+    if (category === "asset") return "browser asset";
+    if (category === "navigation") return "browser navigation";
+    return "provider request";
+  }
 
   function emit(observation) {
     if (closed) return;
@@ -71,27 +60,30 @@ function createNetworkHistory(output, matchesRendererSubmission = verifiedRender
     const observation = (row, fields) => emit({ sessionId, requestId: String(row.id), hop: row.hop, ...fields });
     sessions.set(session, { markers, windows, identity, observation });
 
-    session.webRequest.onBeforeRequest(filter, (details, callback) => {
+    session.webRequest.onBeforeRequest((details, callback) => {
       try {
+        const url = new URL(details.url);
+        if (!networkProtocols.has(url.protocol)) return;
         const previous = requests.get(details.id);
         if (!previous) pending++;
         const category = assets.has(details.resourceType) ? "asset" :
           ["mainFrame", "subFrame"].includes(details.resourceType) ? "navigation" : "request";
         const bindings = windows.get(details.webContentsId);
+        const isSubmission = bindings?.size === 1 && details.resourceType === "xhr" &&
+          details.method === "POST" && url.origin === providerOrigin && rendererSubmissions.has(url.pathname);
         const row = { id: details.id, hop: previous ? previous.hop + 1 : 0,
           startedAt: Date.now(), started: performance.now(), messageId: previous ? previous.messageId :
-            (bindings?.size === 1 && matchesRendererSubmission(details)
-              ? bindings.values().next().value.messageId : null),
+            (isSubmission ? bindings.values().next().value.messageId : null),
           marker: previous?.marker };
         if (row.marker) row.marker.row = row;
         requests.set(details.id, row);
         observation(row, { startedAt: row.startedAt, messageId: row.messageId,
           method: methods.has(details.method) ? details.method : "OTHER",
-          route: safeRoute(details.url, category), category });
+          route: safeRoute(url, category), category });
       } finally { callback({}); }
     });
 
-    session.webRequest.onBeforeSendHeaders(filter, (details, callback) => {
+    session.webRequest.onBeforeSendHeaders((details, callback) => {
       const requestHeaders = details.requestHeaders;
       try {
         for (const name of Object.keys(requestHeaders)) {
@@ -108,12 +100,12 @@ function createNetworkHistory(output, matchesRendererSubmission = verifiedRender
             }
           }
         }
-        if (details.url.startsWith("https://") && identity.clientHints)
+        if (details.url.startsWith("https:") && identity.clientHints)
           Object.assign(requestHeaders, identity.clientHints);
       } finally { callback({ requestHeaders }); }
     });
 
-    session.webRequest.onHeadersReceived(filter, (details, callback) => {
+    session.webRequest.onHeadersReceived((details, callback) => {
       try {
         const row = requests.get(details.id);
         if (row) observation(row, { status: details.statusCode, mediaType: mediaType(details.responseHeaders) });
@@ -130,9 +122,9 @@ function createNetworkHistory(output, matchesRendererSubmission = verifiedRender
         pending--;
       }
     }
-    session.webRequest.onBeforeRedirect(filter, details => finish(details, "redirected"));
-    session.webRequest.onCompleted(filter, details => finish(details, "completed"));
-    session.webRequest.onErrorOccurred(filter, details =>
+    session.webRequest.onBeforeRedirect(details => finish(details, "redirected"));
+    session.webRequest.onCompleted(details => finish(details, "completed"));
+    session.webRequest.onErrorOccurred(details =>
       finish(details, details.error === "net::ERR_ABORTED" ? "cancelled" : "network_failure"));
   }
 
@@ -186,7 +178,7 @@ function createNetworkHistory(output, matchesRendererSubmission = verifiedRender
     return new Promise(resolve => output.write(JSON.stringify({ event: "http-history-closed", sequence }) + "\n", resolve));
   }
 
-  return { attach, setClientHints, bindWindow, fetchFor, annotate, close };
+  return { attach, configureProvider, setClientHints, bindWindow, fetchFor, annotate, close };
 }
 
 module.exports = { createNetworkHistory };

@@ -33,23 +33,30 @@ test("renderer history links only verified submissions and preserves original re
   const hooks = {};
   const session = { webRequest: Object.fromEntries(["onBeforeRequest", "onBeforeSendHeaders",
     "onHeadersReceived", "onBeforeRedirect", "onCompleted", "onErrorOccurred"].map(name =>
-    [name, (_filter, observer) => { hooks[name] = observer; }])) };
+    [name, observer => { hooks[name] = observer; }])) };
   const history = createNetworkHistory({ writable: true, writableLength: 0,
     write(line) { frames.push(JSON.parse(line)); } });
   history.attach(session);
-  history.bindWindow(session, 10, "turn-grok");
+  history.configureProvider({ homeUrl: "https://provider.test/home", requestHistory: {
+    rendererSubmissions: ["/submit"], templates: [[/^\/records\/[^/]+$/, "/records/{id}"]]
+  } });
+  history.bindWindow(session, 10, "turn");
 
   function start(id, url) {
     hooks.onBeforeRequest({ id, url, method: "POST", resourceType: "xhr", webContentsId: 10 }, () => {});
   }
-  start(1, "https://grok.com/service/analytics");
+  start(1, "https://provider.test/analytics");
   hooks.onBeforeRedirect({ id: 1, statusCode: 307 });
-  start(1, "https://grok.com/rest/app-chat/conversations/new");
-  start(2, "https://grok.com/rest/app-chat/conversations/new");
-  start(3, "https://example.test/rest/app-chat/conversations/new");
+  start(1, "https://provider.test/submit");
+  start(2, "https://provider.test/submit?private=value");
+  start(3, "https://other.test/submit");
+  start(4, "https://provider.test/records/private-id");
+  start(5, "file:///private.txt");
 
   assert.deepEqual(frames.filter(frame => frame.startedAt != null).map(frame =>
-    [frame.requestId, frame.hop, frame.messageId ?? null]), [
-    ["1", 0, null], ["1", 1, null], ["2", 0, "turn-grok"], ["3", 0, null]
+    [frame.requestId, frame.hop, frame.messageId ?? null, frame.route]), [
+    ["1", 0, null, "provider request"], ["1", 1, null, "/submit"],
+    ["2", 0, "turn", "/submit"], ["3", 0, null, "provider request"],
+    ["4", 0, null, "/records/{id}"]
   ]);
 });

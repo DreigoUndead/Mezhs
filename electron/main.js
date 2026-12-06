@@ -302,6 +302,7 @@ async function initialize({ profileDirectory, showBrowser, modulePath, requireAu
   await app.whenReady();
   networkHistory.attach(session.defaultSession);
   browserModule = loadBrowserModule(modulePath);
+  networkHistory.configureProvider(browserModule);
   keepVisible = Boolean(showBrowser);
   if (!guest) {
     authenticatedSession = session.fromPath(path.resolve(profileDirectory));

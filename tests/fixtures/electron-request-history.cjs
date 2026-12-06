@@ -14,7 +14,7 @@ const observed = createNetworkHistory({
     frames.push(JSON.parse(line));
     callback?.();
   }
-}, details => details.method === "POST" && new URL(details.url).pathname === "/backend-api/f/conversation");
+});
 app.on("session-created", observed.attach);
 
 const served = [];
@@ -48,6 +48,10 @@ async function run() {
   observed.attach(session.defaultSession);
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const origin = "http://127.0.0.1:" + server.address().port;
+  observed.configureProvider({ homeUrl: origin + "/", requestHistory: {
+    rendererSubmissions: ["/backend-api/f/conversation"],
+    routes: ["/backend-api/f/conversation/prepare"]
+  } });
   const account = session.fromPath(path.join(process.argv[2], "provider-profile"));
   const guest = session.fromPartition("test-guest");
   const window = new BrowserWindow({ show: false, webPreferences: { session: account, sandbox: true } });

@@ -68,3 +68,8 @@ Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
 - Incorporated MEŽS v0.15.0 and kept main's endpoint-driven account flow. The shared account send path passes the existing message ID into Electron request capture. ChatGPT retains its safe progress categories and records the prepare response shape and validation in history.
 - Passed the Agent API Release build, both production Web builds, 154 Node tests, the real Electron-to-Core loopback probe, the typed ChatGPT protocol checks for new and continued turns, and the Chromium checks for Request history and chat retry.
 - Authenticated ChatGPT verification for request history remains open.
+
+### 2026-12-07 — Batman review correction
+
+- Confirmed ownership finding. The earlier review verified attribution behavior and left the provider route table in the shared observer. ChatGPT and Grok now declare their own route metadata. Electron uses the loaded provider's home origin and retains requests from other origins with generic labels.
+- Passed 154 Node tests, the Grok architecture check, and the real Electron-to-Core probe. The loopback tests cover known routes, unrelated traffic, redirects, and turn attribution.

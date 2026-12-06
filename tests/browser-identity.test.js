@@ -29,7 +29,7 @@ test("session browser identity keeps UA and client hints consistent", () => {
     },
     webRequest: Object.fromEntries(["onBeforeRequest", "onBeforeSendHeaders", "onHeadersReceived",
       "onBeforeRedirect", "onCompleted", "onErrorOccurred"].map(name =>
-      [name, (_filter, listener) => { assert.ok(!listeners.has(name)); listeners.set(name, listener); }]))
+      [name, listener => { assert.ok(!listeners.has(name)); listeners.set(name, listener); }]))
   };
   const runtime = {
     versions: { chrome: "132.0.6834.210" },
