@@ -73,6 +73,7 @@ internal sealed class ChatGptExecution
     public double? ReasoningStart { get; set; }
     public double? ReasoningEnd { get; set; }
     public bool ReasoningObserved { get; set; }
+    public bool AnalysisObserved { get; set; }
     public List<string> Tools { get; } = [];
 
     public void AddTool(string? tool)
@@ -106,6 +107,8 @@ internal sealed class ChatGptExecution
         var author = ChatGptJson.Get(message, "author");
         var role = ChatGptJson.String(author, "role")?.ToLowerInvariant();
         var metadata = ChatGptJson.Get(message, "metadata");
+        if (role == "assistant" && ChatGptJson.String(message, "channel") == "analysis")
+            AnalysisObserved = true;
         var recipient = ChatGptJson.String(message, "recipient");
         if (role == "assistant" && !string.IsNullOrWhiteSpace(recipient) &&
             !string.Equals(recipient, "all", StringComparison.OrdinalIgnoreCase))
@@ -150,6 +153,7 @@ internal sealed class ChatGptExecution
         RequestedModelExperience ??= other.RequestedModelExperience;
         ServerTtfvtMs ??= other.ServerTtfvtMs;
         ReasoningObserved |= other.ReasoningObserved;
+        AnalysisObserved |= other.AnalysisObserved;
         if (other.ReasoningStart is not null) ReasoningStart = ReasoningStart is null
             ? other.ReasoningStart : Math.Min(ReasoningStart.Value, other.ReasoningStart.Value);
         if (other.ReasoningEnd is not null) ReasoningEnd = ReasoningEnd is null
@@ -222,7 +226,7 @@ internal sealed class ChatGptStreamState(
     {
         if (ConversationId is null ||
             (expectedConversationId is not null && ConversationId != expectedConversationId) ||
-            execution.Tools.Count > 0)
+            execution.Tools.Count > 0 || execution.AnalysisObserved)
             return null;
         var message = _reply.Complete();
         if (!ChatGptConversationState.IsVisibleFinal(message))
