@@ -4,6 +4,7 @@ const markerHeader = "x-mezhs-local-request";
 const networkProtocols = new Set(["http:", "https:", "ws:", "wss:"]);
 const methods = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
 const assets = new Set(["stylesheet", "script", "image", "font", "media"]);
+const annotationLabel = /^[a-z0-9_]{1,48}$/;
 const mediaTypes = new Set(["application/json", "application/problem+json", "application/octet-stream",
   "application/x-ndjson", "text/event-stream", "text/html", "text/plain", "text/css",
   "text/javascript", "application/javascript"]);
@@ -164,7 +165,8 @@ function createNetworkHistory(output) {
 
   function annotate(response, validation, responseShape) {
     const entry = responses.get(response);
-    if (!entry || !/^[a-z_]{1,48}$/.test(validation) || !/^[a-z_]{1,48}$/.test(responseShape)) return;
+    if (!entry || typeof validation !== "string" || typeof responseShape !== "string" ||
+        !annotationLabel.test(validation) || !annotationLabel.test(responseShape)) return;
     entry.state.observation(entry.marker.row, { validation, responseShape });
     responses.delete(response);
   }

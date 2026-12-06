@@ -43,3 +43,9 @@ Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
 The independent review found a packaging gate gap, a typed contract fixture mismatch, missing Grok turn correlation, blocking history writes, and direct metadata normalization issues. Correct these issues and repeat the affected tests before independent re-review.
 
 The final independent re-review confirmed the corrections. The signed-in provider check remains open before release review.
+
+### #8 — Code Review corrections
+
+Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
+
+The owner approved fixes for three confirmed findings. Add the browser module type, preserve `invalid_utf8` in Electron, and use endpoint-owned templates for direct HTTP history. The Agent API Release build, Grok typecheck and architecture check, 154 Node tests, typed integration probe, and isolated Electron-to-Core probe passed. Hand off the correction to independent Code Review.

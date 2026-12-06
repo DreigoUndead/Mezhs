@@ -102,10 +102,13 @@ async function run() {
   await fetchText(observed.fetchFor(account, "message-upload")(origin + "/signed?token=synthetic-query-private",
     { method: "PUT", body: "synthetic-upload-private" }));
   const prep = origin + "/backend-api/f/conversation/prepare?auth=synthetic-query-private";
-  await Promise.all(["message-a", "message-b"].map(async messageId => {
+  await Promise.all([
+    ["message-a", "token_wrong_type", "field_object"],
+    ["message-b", "invalid_utf8", "unparsed"]
+  ].map(async ([messageId, validation, shape]) => {
     const response = await observed.fetchFor(account, messageId)(prep, { method: "POST" }, true);
     await response.text();
-    observed.annotate(response, "token_wrong_type", "field_object");
+    observed.annotate(response, validation, shape);
   }));
   await assert.rejects(() => account.fetch(origin + "/socket-failure", { method: "PATCH" }));
   // Node's independent stack is a negative control for the provider egress guard.
@@ -135,9 +138,11 @@ async function run() {
     ["connection", "renderer-turn-a", "renderer-turn-b"]);
   assert.ok(requests.some(row => row.method === "POST" && row.route === "provider request" && !row.messageId));
   const prepares = requests.filter(row => row.route === "/backend-api/f/conversation/prepare");
-  assert.deepEqual(prepares.map(row => row.messageId).sort(), ["message-a", "message-b"]);
-  assert.ok(prepares.every(row => row.status === 200 && row.mediaType === "application/json" &&
-    row.validation === "token_wrong_type" && row.responseShape === "field_object"));
+  assert.deepEqual(prepares.map(row => [row.messageId, row.validation, row.responseShape]).sort(), [
+    ["message-a", "token_wrong_type", "field_object"],
+    ["message-b", "invalid_utf8", "unparsed"]
+  ]);
+  assert.ok(prepares.every(row => row.status === 200 && row.mediaType === "application/json"));
   assert.doesNotMatch(JSON.stringify(frames), /synthetic-(?:query|body|upload)-private/);
   assert.deepEqual(frames.at(-1), { event: "http-history-closed", sequence: frames.length - 1 });
   window.destroy();

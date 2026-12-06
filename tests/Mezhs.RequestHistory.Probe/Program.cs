@@ -72,8 +72,14 @@ try
         try { await client.GetAsync<object>("/redirect"); throw new Exception("Unexpected automatic redirect."); }
         catch (IntegrationHttpException error) when (error.StatusCode == HttpStatusCode.Redirect) { }
         await client.CallAsync(new HttpEndpoint<object, string>(HttpMethod.Get,
-            "/v1/models?secret=synthetic-query-secret", HttpResultFormat.Text), null);
-        try { await client.GetAsync<object>("/broken"); throw new Exception("Broken response unexpectedly completed."); }
+            "/v1/models?secret=synthetic-query-secret", HttpResultFormat.Text)
+            { HistoryRoute = "/catalog/{model}" }, null);
+        try
+        {
+            await client.CallAsync(new HttpEndpoint<object, object>(HttpMethod.Get, "/broken")
+                { HistoryRoute = "/broken?secret=synthetic-label-secret" }, null);
+            throw new Exception("Broken response unexpectedly completed.");
+        }
         catch (HttpRequestException) { }
         catch (IOException) { }
     }
@@ -83,9 +89,10 @@ try
     var first = await api.GetFromJsonAsync<IntegrationRequestPage>(route + "&limit=2");
     Require(first?.Requests.Count == 2 && first.NextBefore is not null, "History must return a bounded page.");
     Require(first!.Requests.All(row => row.MessageId == message.MessageId), "Turn rows must reuse the persisted message ID.");
-    Require(first.Requests[0] is { Status: 200, Outcome: "body_failure" }, "HTTP status must survive body failure.");
-    Require(first.Requests[1] is { Status: 200, Outcome: "completed", MediaType: "other", Route: "/v1/models" },
-        "Direct history must keep the approved route and discard an arbitrary response subtype.");
+    Require(first.Requests[0] is { Status: 200, Outcome: "body_failure", Route: "provider request" },
+        "HTTP status must survive body failure and a label with a query must be discarded.");
+    Require(first.Requests[1] is { Status: 200, Outcome: "completed", MediaType: "other", Route: "/catalog/{model}" },
+        "Direct history must use the declared route template and discard an arbitrary response subtype.");
     var older = await api.GetFromJsonAsync<IntegrationRequestPage>(route + $"&before={first.NextBefore}");
     Require(older?.Requests is [{ Status: 302 }], "The explicit redirect must have its own row.");
     var persisted = await api.GetStringAsync(route);
@@ -201,8 +208,8 @@ try
         blockingWriter.Rollback();
     }
     var unlockedHistory = await api.GetFromJsonAsync<IntegrationRequestPage>("/v1/integration-requests?connectionId=probe");
-    Require(unlockedHistory?.Requests.Any(row => row is { Route: "/v1/models", MessageId: null, Outcome: "completed" }) == true,
-        "The history writer did not persist the request after releasing the write lock.");
+    Require(unlockedHistory?.Requests.Any(row => row is { Route: "provider request", MessageId: null, Outcome: "completed" }) == true,
+        "The history writer did not persist the unlabeled request with a generic route after releasing the write lock.");
     Require(!Directory.EnumerateFiles(markerDirectory, "*.json").Any(), "A committed capture left a transient start marker behind.");
     Console.WriteLine("PASS: Core request-history API, observed direct HTTP, pagination, late attribution, deletion, and capture gaps.");
 }

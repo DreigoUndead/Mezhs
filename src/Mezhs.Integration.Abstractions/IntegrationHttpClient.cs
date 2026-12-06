@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Mezhs.Integrations;
 
@@ -15,12 +16,20 @@ public sealed record HttpEndpoint<TRequest, TResponse>(
     Func<string, TResponse>? Interpret = null,
     string? Accept = null,
     string? NativeHook = null,
-    object? NativeArgs = null);
+    object? NativeArgs = null)
+{
+    // Fixed route label for direct HTTP history, with identifiers replaced by placeholders.
+    public string? HistoryRoute { get; init; }
+}
 
 public sealed record HttpTransportRequest(
     string Method, string Path, string? Body, string? Accept,
     bool Stream = false, string? NativeHook = null, object? NativeArgs = null,
-    string? TurnMessageId = null, bool HeadersOnly = false);
+    string? TurnMessageId = null, bool HeadersOnly = false)
+{
+    [JsonIgnore]
+    public string? HistoryRoute { get; init; }
+}
 
 public sealed record HttpTransportResponse(
     int StatusCode, string Body, string? ContentType = null,
@@ -50,6 +59,7 @@ public sealed class IntegrationHttpClient(
     IDisposable? lifetime = null) : IDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    public static readonly HttpRequestOptionsKey<string> HistoryRouteOption = new("Mezhs.ProviderHttpHistory.Route");
     public const int MaxResponseBytes = 16 * 1024 * 1024;
 
     public Task<TResponse> GetAsync<TResponse>(
@@ -144,7 +154,10 @@ public sealed class IntegrationHttpClient(
         var body = request is null ? null : JsonSerializer.Serialize(request, JsonOptions);
         return new HttpTransportRequest(method, endpoint.Path, body, accept, stream,
             endpoint.NativeHook, endpoint.NativeArgs, turnMessageId,
-            endpoint.Format == HttpResultFormat.HeadersOnly);
+            endpoint.Format == HttpResultFormat.HeadersOnly)
+        {
+            HistoryRoute = endpoint.HistoryRoute
+        };
     }
 
     private static void EnsureSuccess(HttpTransportRequest request, HttpTransportResponse response)
@@ -162,6 +175,8 @@ public sealed class IntegrationHttpClient(
         return new IntegrationHttpClient(async (request, progress, cancellationToken) =>
         {
             using var message = new HttpRequestMessage(new HttpMethod(request.Method), request.Path);
+            if (request.HistoryRoute is { } historyRoute)
+                message.Options.Set(HistoryRouteOption, historyRoute);
             if (request.Body is not null)
                 message.Content = new StringContent(request.Body, Encoding.UTF8, "application/json");
             if (request.Accept is not null)

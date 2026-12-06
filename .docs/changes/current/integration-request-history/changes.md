@@ -73,3 +73,12 @@ Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
 
 - Confirmed ownership finding. The earlier review verified attribution behavior and left the provider route table in the shared observer. ChatGPT and Grok now declare their own route metadata. Electron uses the loaded provider's home origin and retains requests from other origins with generic labels.
 - Passed 154 Node tests, the Grok architecture check, and the real Electron-to-Core probe. The loopback tests cover known routes, unrelated traffic, redirects, and turn attribution.
+
+### 2026-12-07 — Step 8 — Code Review corrections
+
+Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
+
+- Declared browser request-history metadata in `BrowserModule` so Grok uses the shared TypeScript contract.
+- Allowed digits in bounded Electron annotations and verified `invalid_utf8` on the observed prepare row with HTTP 200.
+- Removed the direct HTTP route table. A typed endpoint can supply a fixed template through local HTTP request options. Requests without an approved label use a generic route.
+- These corrections affect history and its type contract. Signed-in provider delivery for the overall request-history task remains open.

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Mezhs.Browser;
+using Mezhs.Integrations;
 
 namespace Mezhs.Services;
 
@@ -26,9 +27,12 @@ internal sealed class ProviderHttpHistoryHandler(BrowserHttpHistorySink history,
         }
         var dispatch = new Dispatch(Guid.NewGuid().ToString("N"), Stopwatch.GetTimestamp());
         request.Options.Set(DispatchKey, dispatch);
+        request.Options.TryGetValue(IntegrationHttpClient.HistoryRouteOption, out var route);
+        if (route is null || !route.StartsWith('/') || route.StartsWith("//", StringComparison.Ordinal))
+            route = null;
         Observe(dispatch, (sequence, id) => new(sequence, "direct", id, 0,
             StartedAt: DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), MessageId: messageId,
-            Method: request.Method.Method, Route: SafeRoute(request.RequestUri), Category: "request"));
+            Method: request.Method.Method, Route: route, Category: "request"));
         try
         {
             var response = await base.SendAsync(request, cancellationToken);
@@ -87,13 +91,4 @@ internal sealed class ProviderHttpHistoryHandler(BrowserHttpHistorySink history,
         try { action(); }
         catch (Exception ex) { Console.Error.WriteLine($"Provider request history write failed ({ex.GetType().Name})."); }
     }
-
-    private static string SafeRoute(Uri? uri) => uri?.AbsolutePath switch
-    {
-        "/v1/responses" => "/v1/responses",
-        "/v1/chat/completions" => "/v1/chat/completions",
-        "/v1/models" => "/v1/models",
-        "/v1/files" => "/v1/files",
-        _ => "provider request"
-    };
 }

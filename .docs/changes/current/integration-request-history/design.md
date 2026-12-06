@@ -37,7 +37,7 @@ File: `transports/Mezhs.Browser.Abstractions/IChatBrowserTransport.cs`, `transpo
 File: `src/Mezhs.Integration.Abstractions/IntegrationContracts.cs`, `src/Mezhs.Integration.Abstractions/IntegrationHttpClient.cs`, and `src/Mezhs.Integration.Abstractions/IntegrationRuntimeModels.cs`
 
 - Add: `IIntegrationHost.CreateProviderHttpClient` // Obtain a host-created client with an observer at its outbound handler. Reject an unconfigured host. No active provider uses the direct adapter today.
-- Mod: `ApiIntegrationBase.Http` and `IntegrationHttpClient.ForHttpClient` // Use the host-created client in provider code instead of accepting an arbitrary client at provider entry. The adapter completes the request observation after body handling. Provider code uses this factory or an observed Electron session for outbound HTTP.
+- Mod: `ApiIntegrationBase.Http` and `IntegrationHttpClient.ForHttpClient` // Use the host-created client in provider code instead of accepting an arbitrary client at provider entry. The adapter carries a fixed history route template from the endpoint definition in local HTTP request options and completes the observation after body handling. Requests without an approved template use a generic label. Provider code uses this factory or an observed Electron session for outbound HTTP.
 
 File: `src/Mezhs.Api/Services/IntegrationHost.cs`, `src/Mezhs.Api/Services/ChatStore.cs`, and `src/Mezhs.Api/MezhsApi.cs`
 
