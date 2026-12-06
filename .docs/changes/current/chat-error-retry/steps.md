@@ -47,3 +47,9 @@ Independent live verification passed at `9672839f`, which has the same productio
 
 - Core Web showed only the first line of a failed turn. Enter expanded and collapsed the details. Two rapid Retry clicks created one new request linked to the original. The API retained the prompt, connection, model, and attachment. The composer draft and original failed request remained present.
 - Agent Web showed the failed turn's first error line and supported keyboard expansion and collapse. A seeded two-line activity warning in the isolated Agent database rendered in a separate box with status semantics before and after toggling the error. Retry was available in Core Web, as approved.
+
+### #7 — Code Review
+
+Execution: `chat_box_code_review`
+
+Independent Code Review of `330a1bea` confirmed the separate controls, preserved warning status, unchanged replay eligibility, and per-conversation duplicate-click protection. Verified that the reviewed production files match the live-tested files and that the original implementation commit `3951f749` remains in history. Owner approval of the reviewed implementation is pending.
