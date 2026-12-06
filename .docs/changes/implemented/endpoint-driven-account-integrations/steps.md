@@ -20,3 +20,11 @@ Completed with owner-accepted restoration limitation. Tested `d0d67460f3b7d5c330
 Execution: exec_13bbac1e6a4e4bf28b30dc89400fc38b
 
 Owner accepted the implementation (exec_6926dddfeb93418ab2ee264cc3afa52e) and instructed finalization. Verified current main `131a9281` is an ancestor of the approved branch. Changes since the tested merge `bd219054` affect only task records and generated Codegraph. Archive task records. Prepare release 0.14.0; release completion requires verification of main and tag. No changes to image handling; separate Plan execution `exec_9bbd26ed20e547e39228c044b21ba99f`.
+
+Published release `0.14.0` as `90ae2158a772f18298ae58d60a8362ac682bd482`. Verified the release tree has identical production and test files to the validated candidate (14309), Codegraph native regeneration has zero fallback files (14306), and remote main and v0.14.0 point to the release commit (14312). Main and tag were published atomically. Owner instance remained healthy.
+
+### #11 — Reflection
+
+Execution: exec_13bbac1e6a4e4bf28b30dc89400fc38b
+
+Reviewed decisions, test evidence, synchronization and release history. Recorded recommendations in reflection.md. No workflow or production changes applied.
