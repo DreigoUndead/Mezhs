@@ -113,7 +113,7 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
     }
 
     public override void ObserveEvent(string data) => stream.OnEvent(data);
-    private string? ConversationId => stream.ConversationId ?? (isNew ? null : chat.ProviderId);
+    private string? ConversationId => isNew ? stream.ConversationId : chat.ProviderId;
     public override HttpEndpoint<object, JsonElement>? Conversation => string.IsNullOrEmpty(ConversationId)
         ? null : new(HttpMethod.Get, ConversationPath(ConversationId));
     public override bool PollConversation => false;
