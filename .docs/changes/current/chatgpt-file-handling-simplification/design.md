@@ -1,0 +1,100 @@
+# Design
+
+Status: Proposed. Owner approved Chromium as the design direction. The owner decision on incomplete authenticated native comparison and resource limits remains open. No implementation approval.
+
+Source baseline: main at `15cf6e87ccd152b244c71cf56b6b87787539ce18`. Reconcile the operating branch with main before development. Recheck the affected declarations after reconciliation.
+
+## Structural changes
+
+File: src/Mezhs.Integration.Browser/BrowserHttpExecutor.cs
+
+Add: public Task<BrowserImageDimensions> ReadImageDimensionsAsync(string localPath, string contentType, CancellationToken cancellationToken) // Invoke a local Electron metadata operation through the existing transport before file registration.
+
+Add: public sealed record BrowserImageDimensions(int Width, int Height) // Return only positive image dimensions.
+
+File: electron/main.js
+
+Mod: invokeProvider(...) // Route the internal imageDimensions operation to a local helper with the operation AbortSignal. Do not use the authenticated window or session.
+
+Mod: application startup and shutdown // Register the helper's private scheme before app readiness. Dispose the helper on quit. Keep existing provider context and cancellation behavior.
+
+File: electron/image-dimensions.js
+
+Add: readImageDimensions({localPath, contentType, signal}) // Use Chromium Image.naturalWidth and naturalHeight with bounded incremental input. Do not implement format-specific header parsing.
+
+Add: disposeImageDimensions() // Close the helper renderer, remove its protocol handler and cancel its active request.
+
+Use a separate in-memory Electron session and hidden sandboxed renderer with nodeIntegration disabled, contextIsolation enabled, no preload, no account cookies and no external network. Allow only the fixed local page and the current operation's private image URL. Deny navigation to other pages, popups, downloads and permissions. Do not expose a path or arbitrary file request to the renderer. The protocol handler serves only the validated current input file, not a path supplied in a URL.
+
+Serialize requests per Electron host. Wait with cancellation. Use a single private renderer; recreate it after a timeout, cancellation or renderer failure. No image bytes in the C# transport payload, progress or logs. Stream at most 2 MiB of the local file to the renderer, stop when dimensions are obtained, and use a five-second metadata deadline after admission. The 100 MiB upload cap remains unchanged. The 2 MiB metadata cap replaces the existing 256 KiB cap and permits the demonstrated large JPEG metadata case. A cap failure is a local metadata limit, not a provider rejection. Return safe error codes for invalid/unsupported metadata, deadline, input limit or renderer failure. On cancellation or failure, remove the active source, close its file stream and destroy only the helper renderer if necessary. Do not terminate an authenticated window or the shared Electron host.
+
+Do not claim a hard decoded-memory bound from the compressed-byte cap, early naturalWidth availability or renderer isolation. Verify resource consumption and cancellation with representative large and malformed inputs before the candidate can pass. If a safe bound cannot be established, stop and request an owner decision; do not silently add a pixel limit or fall back to full decoding. A 32 million pixel candidate limit was explored but is not selected: it adds a restriction not justified by provider evidence and cannot prevent allocation before dimensions are reported.
+
+File: integrations/Mezhs.Integrations.ChatGpt/ChatGptAccountFiles.cs
+
+Rem: using System.Buffers.Binary;
+
+Rem: private static Task<(int? Width, int? Height)> ReadImageDimensions(...) // Remove the format-specific reader.
+
+Mod: UploadAsync(...) // Determine image classification from the existing MIME rule. Request real dimensions only for images, before registration. Validate positive dimensions; retain existing file size, MIME fallback, names, use case, upload, processing checks and output download behavior.
+
+Keep ChatGptUploadedFile width/height fields for pointer mapping. No change to signed binary transfer request/result or the provider's registration and processing endpoints.
+
+File: integrations/Mezhs.Integrations.ChatGpt/ChatGptAccountProtocol.cs
+
+Mod: BuildPayload(...) // Keep width and height in image_asset_pointer; omit both from attachment metadata. Keep all other message fields unchanged.
+
+File: tests/chatgpt-account-protocol-flow.ps1
+
+Mod: FakeTransport.InvokeAsync and TestImageUploadAndDownload(...) // Simulate the typed metadata operation, use real image fixtures, assert dimensions in the pointer only and retain the output-download assertion.
+
+Add: cases for non-image input, mixed input, invalid/missing dimension response, cancellation before registration, and unchanged processing failure behavior. Verify that a metadata failure does not register or upload that image. Verify no dimensions are invented and no silent document fallback occurs.
+
+File: tests/electron-image-dimensions.test.cjs (new)
+
+Add: Electron runtime probe and contract tests // Exercise real Chromium, not an image-parser mock. Use synthetic valid PNG, GIF, JPEG, progressive/large-metadata JPEG, WebP variants, and BMP as a browser recognition test. Verify EXIF orientation behavior and provider acceptance separately. Exercise bounded stream input, invalid metadata, deadline, cancellation while queued and active, repeated requests, concurrent isolation, renderer crash recovery, disallowed URLs, shutdown and subsequent healthy provider operations. Test large compressed and high-pixel-count inputs with measured process memory under controlled limits. Use real Windows and Linux Electron 34.5.8 in the existing deployment environment; no new runtime packages or disabled sandbox as a workaround.
+
+File: .docs/specifications/current/integration-runtime.md
+
+Mod: browser transport description // Document the local internal metadata operation and verified behavior only after implementation validation.
+
+## Logical flow
+
+```csharp
+var isImage = contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+var dimensions = isImage
+    ? await http.ReadImageDimensionsAsync(file.Path, contentType, cancellationToken)
+    : null;
+// Validate positive dimensions for image input.
+cancellationToken.ThrowIfCancellationRequested();
+// Existing registration -> signed upload -> processing confirmation.
+// Store dimensions with the uploaded file.
+// Map dimensions to the image pointer, not attachment metadata.
+```
+
+```javascript
+// Conceptual flow; implementation must establish the stream and renderer lifecycle.
+await acquireMetadataSlot(signal);
+try {
+  // Validate absolute regular-file path and existing file-size limit.
+  // Bind a unique URL to one bounded local stream in the private session.
+  // Start deadline; load the image without inserting it into a provider document.
+  // Poll naturalWidth and naturalHeight; return positive integers as soon as available.
+  // Reject error, timeout, cancellation or invalid result.
+} finally {
+  // Stop loading and release stream, active URL, deadline and slot.
+}
+```
+
+The Windows disposable probe established early natural dimensions before complete receipt for a 9,014,202-byte PNG (65,536 bytes delivered) and a 460,854-byte BMP (65,536 bytes delivered). All ten valid fixtures returned correct browser dimensions, including the JPEG with 300,020 bytes of APP2 metadata and the orientation-6 JPEG. It did not establish zero pixel decoding or a universal decoder memory bound. The malformed 12,000 x 12,000 PNG header alone was rejected, which does not establish how a valid high-pixel-count image behaves. Browser recognition is not provider acceptance.
+
+The separate metadata operation adds one internal round trip per image. It preserves pre-registration rejection and the generic signed transfer contract. Putting dimensions in the upload result would save a round trip but register a remote file before validating its dimensions and change transfer semantics. No provider page access, private export call, new dependency, conversion or resizing is needed.
+
+## Change summary
+
+- Affected files: browser HTTP executor, Electron operation routing, new image metadata helper, ChatGPT input-file and payload mapping, tests and runtime documentation.
+- Added elements: one typed internal metadata operation, one dimensions result, one isolated Chromium helper and real Electron regression coverage.
+- Modified elements: ChatGPT upload orchestration, attachment mapping, local Electron lifecycle and protocol tests.
+- Removed elements: four format-specific C# parsing branches, binary primitives import and duplicate attachment dimensions.
+- Unchanged: public integration contracts, all other providers, original uploaded bytes, signed transfers, processing confirmation, provider mutation/no-replay rules, ordinary attachments and output files.
+- Mandatory gates: owner resolution of incomplete authenticated native comparison, independent PlanReview, Windows and Linux runtime tests, resource/cancellation tests, final isolated live acceptance from specification.md, independent Testing and CodeReview. Docker Linux engine was unavailable during design (14416); no Linux success claimed.
