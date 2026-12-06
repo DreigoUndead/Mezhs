@@ -64,12 +64,9 @@ internal sealed class ChatGptExecution
 {
     public string? RequestedModel { get; set; }
     public string? RequestedThinkingEffort { get; set; }
-    public string? InitializedDefaultModel { get; set; }
     public string? Model { get; set; }
     public string? ThinkingEffort { get; set; }
     public string? ReasoningStatus { get; set; }
-    public string? RequestedModelExperience { get; set; }
-    public double? ServerTtfvtMs { get; set; }
     public double? ReasoningStart { get; set; }
     public double? ReasoningEnd { get; set; }
     public bool ReasoningObserved { get; set; }
@@ -134,11 +131,6 @@ internal sealed class ChatGptExecution
             ChatGptJson.Get(value, "author").ValueKind != JsonValueKind.Object)
             ObserveMetadata(metadata);
         ObserveMessage(value);
-        if (ChatGptJson.String(value, "type") == "server_ste_metadata")
-        {
-            RequestedModelExperience ??= ChatGptJson.String(metadata, "requested_model_experience");
-            ServerTtfvtMs ??= ChatGptJson.Number(metadata, "server_ttfvt_ms");
-        }
         foreach (var child in ChatGptJson.Children(value))
             if (child.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
                 ObserveStream(child);
@@ -150,8 +142,6 @@ internal sealed class ChatGptExecution
         if (other.Model is not null) { Model = other.Model; ThinkingEffort = other.ThinkingEffort; }
         else ThinkingEffort ??= other.ThinkingEffort;
         ReasoningStatus ??= other.ReasoningStatus;
-        RequestedModelExperience ??= other.RequestedModelExperience;
-        ServerTtfvtMs ??= other.ServerTtfvtMs;
         ReasoningObserved |= other.ReasoningObserved;
         AnalysisObserved |= other.AnalysisObserved;
         if (other.ReasoningStart is not null) ReasoningStart = ReasoningStart is null
