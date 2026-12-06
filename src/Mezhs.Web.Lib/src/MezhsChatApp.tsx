@@ -3,6 +3,7 @@ import { FormEvent, KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, 
 import { Check, Pencil, Plus, Settings, Trash2, X } from "lucide-react";
 import { apiJson, apiJsonOrEmpty, useApiAvailability } from "./api";
 import { modelActivityLabel, returnedModelMismatch } from "./ChatSurface";
+import { ErrorBox } from "./ErrorBox";
 import { ConversationViewport } from "./ConversationViewport";
 import { useConversationPending } from './useConversationPending';
 import { useConversationDraftStore, useConversationDraftValue, type ConversationDraftStore } from "./useConversationDrafts";
@@ -1071,6 +1072,7 @@ useEffect(() => () => providerRegistry.current.dispose(), []);
           ) : messages.map((message) => {
             const messageEpoch = selectionEpoch.current;
             const messageConnection = connectionFor(message.connectionId);
+            const canReplay = message.role === "user" && terminalStatuses.has(message.status);
             const messageModelName = message.model &&
               message.connectionId === selectedConnection?.id
               ? models.find((model) => model.id === message.model)?.name || message.model
@@ -1120,14 +1122,16 @@ useEffect(() => () => providerRegistry.current.dispose(), []);
                       ))}
                     </div>
                   )}
-                  {message.error && <p className="message-error">{message.error}</p>}
+                  {message.error && <ErrorBox error={message.error}
+                    onRetry={canReplay ? () => void replay(message.messageId) : undefined}
+                    retryDisabled={sending} />}
                   {message.analysis && (
                     <details className="message-analysis">
                       <summary>Model analysis</summary>
                       <pre>{message.analysis}</pre>
                     </details>
                   )}
-                  {message.role === "user" && terminalStatuses.has(message.status) && (
+                  {canReplay && !message.error && (
                     <button className="replay" onClick={() => void replay(message.messageId)} disabled={sending}>Replay request</button>
                   )}
                 </div>
