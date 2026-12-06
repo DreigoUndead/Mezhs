@@ -10,9 +10,6 @@
     ".docs/architecture/web.md",
     ".docs/backlog/agent-execution-ux-and-efficiency.md",
     ".docs/changes/current/agent-policy-foundation/plan.md",
-    ".docs/changes/current/endpoint-driven-account-integrations/changes.md",
-    ".docs/changes/current/endpoint-driven-account-integrations/plan.md",
-    ".docs/changes/current/endpoint-driven-account-integrations/steps.md",
     ".docs/changes/current/sandboxed-agent-jobs/plan.md",
     ".docs/changes/implemented/agent-chat-management/plan.md",
     ".docs/changes/implemented/agent-instructions-local-config/plan.md",
@@ -40,6 +37,9 @@
     ".docs/changes/implemented/cite-ui-support/specification.md",
     ".docs/changes/implemented/cite-ui-support/steps.md",
     ".docs/changes/implemented/config-overrides/plan.md",
+    ".docs/changes/implemented/endpoint-driven-account-integrations/changes.md",
+    ".docs/changes/implemented/endpoint-driven-account-integrations/plan.md",
+    ".docs/changes/implemented/endpoint-driven-account-integrations/steps.md",
     ".docs/changes/implemented/escape-root-command-execution/architecture.md",
     ".docs/changes/implemented/escape-root-command-execution/plan.md",
     ".docs/changes/implemented/gotham-onboarding/changes.md",
@@ -521,7 +521,7 @@
       "from": 9,
       "to": {
         "type": "file",
-        "path": 13
+        "path": 10
       },
       "raw": "../sandboxed-agent-jobs/plan.md"
     },
@@ -537,36 +537,12 @@
       "from": 10,
       "to": {
         "type": "file",
-        "path": 11
-      },
-      "raw": "plan.md"
-    },
-    {
-      "from": 12,
-      "to": {
-        "type": "file",
-        "path": 10
-      },
-      "raw": "changes.md"
-    },
-    {
-      "from": 12,
-      "to": {
-        "type": "file",
-        "path": 11
-      },
-      "raw": "plan.md"
-    },
-    {
-      "from": 13,
-      "to": {
-        "type": "file",
         "path": 86
       },
       "raw": "../../../../AGENTS.md"
     },
     {
-      "from": 13,
+      "from": 10,
       "to": {
         "type": "file",
         "path": 9
@@ -574,7 +550,7 @@
       "raw": "../agent-policy-foundation/plan.md"
     },
     {
-      "from": 15,
+      "from": 12,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/43717572046"
@@ -582,7 +558,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/43717572046"
     },
     {
-      "from": 22,
+      "from": 19,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/43514409019"
@@ -590,7 +566,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/43514409019"
     },
     {
-      "from": 22,
+      "from": 19,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/pull/56#pullrequestreview-5898615213"
@@ -598,7 +574,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/pull/56#pullrequestreview-5898615213"
     },
     {
-      "from": 25,
+      "from": 22,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/44621124771"
@@ -606,7 +582,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/44621124771"
     },
     {
-      "from": 25,
+      "from": 22,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/44621353914"
@@ -614,7 +590,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/44621353914"
     },
     {
-      "from": 25,
+      "from": 22,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/44621399864"
@@ -622,12 +598,36 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/44621399864"
     },
     {
-      "from": 25,
+      "from": 22,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/44622858631"
       },
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/44622858631"
+    },
+    {
+      "from": 37,
+      "to": {
+        "type": "file",
+        "path": 38
+      },
+      "raw": "plan.md"
+    },
+    {
+      "from": 39,
+      "to": {
+        "type": "file",
+        "path": 37
+      },
+      "raw": "changes.md"
+    },
+    {
+      "from": 39,
+      "to": {
+        "type": "file",
+        "path": 38
+      },
+      "raw": "plan.md"
     },
     {
       "from": 40,
