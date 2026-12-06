@@ -2,6 +2,22 @@
 
 This changelog records project releases. One approved implementation merge creates one release version. Earlier work is recorded in Git history.
 
+## [0.13.0] - 2026-12-06
+
+### Added
+- Render message-scoped Cite source links in both Web hosts using optional native message data persisted with the original message. Preserve reference order, duplicates and unavailable indicators.
+
+### Changed
+- Remove per-tag attribute allowlists and literal-array registration. Parse bounded literal data generically and keep parameter semantics in the owning component or command handler.
+
+### Verification and approval
+- Owner approved CodeReview and the attribute simplification (exec_09c1b597e9f948a2846a3fbe75fe2438).
+- Reconciled candidate: Release solution build with zero warnings and errors, ChatStore and Core/Agent projection passed (14225); RichUi 163/163 (14215); frontend and Chromium 72/72 (14224).
+- Earlier independent live fixture verification of both Web hosts, navigation and reload passed on 15e84bc8 (14117, 14119).
+
+### Known limitations
+- Provider source extraction remains outside this release. Messages without matching native data display unavailable indicators. The earlier live fixture scenarios were not repeated on the reconciled candidate; automated parser and browser regressions were repeated.
+
 ## [0.12.0] - 2026-12-06
 
 ### Changed

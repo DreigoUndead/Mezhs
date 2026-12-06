@@ -72,3 +72,10 @@ Owner correction and approval: exec_09c1b597e9f948a2846a3fbe75fe2438
 - Removed per-tag attribute allowlists and literal-array registrations. Retained generic syntax and resource limits. Moved command parameter rejection to the Agent command handler.
 - Release solution build PASS with zero warnings and errors; ChatStore and Core/Agent projection PASS (14225). RichUi 163/163 PASS (14215); frontend rendering and Chromium regressions 72/72 PASS (14224). Corrected a test assertion syntax error before the successful run.
 - Prior independent live fixture verification applies to 15e84bc8. Provider source extraction remains outside scope. Owner approved the correction and gate. Original local configuration edits remain untouched.
+
+### #9 — Finalize
+
+Execution: exec_09c1b597e9f948a2846a3fbe75fe2438
+
+- Prepared minor release 0.13.0 from approved candidate 3f83389d and main 05d43481 (0.12.0).
+- Updated the reference, release metadata and task directory. Prior verification evidence and limitations are recorded in CHANGELOG.md.
