@@ -2,7 +2,8 @@ import { readChatRenameValue } from "./chatRename";
 import { FormEvent, KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Check, Pencil, Plus, Settings, Trash2, X } from "lucide-react";
 import { apiJson, apiJsonOrEmpty, useApiAvailability } from "./api";
-import { ChatMessageError, modelActivityLabel, returnedModelMismatch } from "./ChatSurface";
+import { modelActivityLabel, returnedModelMismatch } from "./ChatSurface";
+import { ErrorBox } from "./ErrorBox";
 import { ConversationViewport } from "./ConversationViewport";
 import { useConversationPending } from './useConversationPending';
 import { useConversationDraftStore, useConversationDraftValue, type ConversationDraftStore } from "./useConversationDrafts";
@@ -1121,7 +1122,7 @@ useEffect(() => () => providerRegistry.current.dispose(), []);
                       ))}
                     </div>
                   )}
-                  {message.error && <ChatMessageError error={message.error}
+                  {message.error && <ErrorBox error={message.error}
                     onRetry={canReplay ? () => void replay(message.messageId) : undefined}
                     retryDisabled={sending} />}
                   {message.analysis && (

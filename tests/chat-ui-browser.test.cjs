@@ -263,6 +263,7 @@ setTimeout(run, 100);
 const coreChatSource = String.raw`
 import React from "react";
 import { createRoot } from "react-dom/client";
+import { ChatTranscript } from "./node_modules/@mezhs/web-lib/src/ChatSurface";
 import MezhsChatApp from "./node_modules/@mezhs/web-lib/src/MezhsChatApp";
 import "./node_modules/@mezhs/web-lib/src/styles.css";
 
@@ -273,7 +274,7 @@ const makeChat = (id, title) => ({
 });
 let categories = [{ categoryId: "group-a", name: "Alpha", color: "#abcdef", createdAt: now }];
 let chats = [makeChat("chat-a", "First chat"), makeChat("chat-b", "Second chat")];
-const firstLine = "The provider could not respond.";
+const firstLine = "The provider could not respond. " + "Diagnostic context. ".repeat(20);
 const errorDetail = "Provider error detail";
 const failed = {
   chatId: "chat-a", messageId: "failed-request", connectionId: "no-provider",
@@ -357,11 +358,17 @@ async function run() {
     const summary = details.querySelector("summary");
     const retryButton = errorRow.querySelector("button");
     check(!details.open && summary.textContent === firstLine, "Failed request did not start collapsed at its first line");
+    check(summary.scrollWidth > summary.clientWidth && getComputedStyle(summary).textOverflow === "ellipsis",
+      "Long error summary did not fit in one visual line");
     summary.click();
     check(details.open && details.innerText.includes(errorDetail), "Opening error did not show the details");
     summary.click();
     check(!details.open, "Error could not be collapsed again");
     check(retryButton?.textContent === "Retry", "Retry button missing from the error row");
+    const composer = document.querySelector('textarea[aria-label="Message"]');
+    composer.focus();
+    document.execCommand("insertText", false, "Unsent draft");
+    check(composer.value === "Unsent draft", "Could not set a draft before retry");
     retryButton.click();
     retryButton.click();
     await waitFor(() => retryButton.disabled, "retry in progress");
@@ -369,7 +376,25 @@ async function run() {
     finishRetry = true;
     await waitFor(() => !retryButton.disabled, "retry completion");
     check(document.querySelectorAll("article.message").length === 2, "Retried request was not added to the conversation");
+    check(errorRow.isConnected && composer.value === "Unsent draft", "Retry removed the original error or changed the draft");
     steps.push("collapsed-error-and-replay");
+
+    const transcript = document.createElement("div");
+    document.body.appendChild(transcript);
+    const warning = "The integration returned a warning.\nWarning details remain visible.";
+    createRoot(transcript).render(<ChatTranscript messages={[{
+      ...failed, activityHistory: [{ state: "warning", detail: warning, at: now }],
+    }]} />);
+    await waitFor(() => transcript.querySelector(".message-warning"), "activity warning");
+    const warningBox = transcript.querySelector(".message-warning");
+    const transcriptError = transcript.querySelector(".message-error details");
+    check(warningBox.textContent === warning && warningBox.getAttribute("role") === "status",
+      "Warning box did not retain the full warning and status semantics");
+    check(!transcriptError.open && !transcript.querySelector(".message-retry"),
+      "Shared transcript presented the wrong error controls without replay");
+    transcriptError.querySelector("summary").click();
+    check(transcriptError.open && transcriptError.innerText.includes(errorDetail), "Shared error could not be expanded");
+    steps.push("separate-warning-and-error-boxes");
     report("pass", steps.join(", "));
   } catch (error) {
     report("fail", String(error?.stack || error));
@@ -442,4 +467,5 @@ test("Chromium Core chat: rename, collapsed errors and retry", { timeout: 70000 
   const report = runBrowser(coreChatSource, "core-chat-harness.tsx", "mezhs-core-chat-", 15000);
   assert.ok(report.includes("rename-tail-truncation"));
   assert.ok(report.includes("collapsed-error-and-replay"));
+  assert.ok(report.includes("separate-warning-and-error-boxes"));
 });

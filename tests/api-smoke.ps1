@@ -391,10 +391,13 @@ try {
         throw "Unexpected persisted assistant models: $($assistantModels -join ',')."
     }
 
-    $replay = Invoke-RestMethod -Method Post -Uri "$baseUrl/v1/messages/$($created.messageId)/replay"
-    if ($replay.replayOfMessageId -ne $created.messageId) { throw 'Replay linkage failed.' }
+    $replay = Invoke-RestMethod -Method Post -Uri "$baseUrl/v1/messages/$($attachmentMessage.messageId)/replay"
+    if ($replay.replayOfMessageId -ne $attachmentMessage.messageId -or $replay.chatId -ne $attachmentMessage.chatId -or
+        $replay.messageId -eq $attachmentMessage.messageId) { throw 'Replay linkage failed.' }
     if ($replay.connectionId -ne 'test') { throw 'Replay did not retain the original request connection.' }
     if ($replay.model -ne 'mock-fast') { throw 'Replay did not retain the original request model.' }
+    if ($replay.content -ne $attachmentMessage.content -or $replay.files.Count -ne 1 -or
+        $replay.files[0].fileId -ne $uploaded.fileId) { throw 'Replay did not retain the original prompt and attachment.' }
 
     $deadline = [DateTimeOffset]::UtcNow.AddSeconds(10)
     do {
