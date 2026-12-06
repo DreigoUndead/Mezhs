@@ -27,6 +27,7 @@ await TestStreamReply(false);
 await TestStreamReply(true);
 await TestContinuationIdentityOnMismatchedStream();
 await TestStreamAnalysisReconciles();
+await TestPatchedStreamVisibilityRevalidated();
 await TestSingleRecoveryRead(false);
 await TestSingleRecoveryRead(true);
 await TestVisibleFinalModelMetadataPrecedence();
@@ -134,6 +135,19 @@ static async Task TestStreamAnalysisReconciles()
     Verify(host.Calls.Count(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1") == 1,
         "analysis-bearing stream did not use one conversation reconciliation read");
     Verify(host.Posts == 1, "analysis reconciliation replayed the prompt");
+}
+
+static async Task TestPatchedStreamVisibilityRevalidated()
+{
+    var host = new FakeHost { StreamReply = true, HideStreamReplyViaPatch = true };
+    await using var integration = NewIntegration(host);
+    var result = await integration.PromptAsync(Chat(),
+        new PromptRequest(integration.CreateMessageId(), "hello with patched visibility", "auto", []));
+    Verify(result.Text.Contains("[Example](https://example.org)", StringComparison.Ordinal),
+        "a hidden streamed assistant node was returned as the visible reply");
+    Verify(host.Calls.Count(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1") == 1,
+        "patched visibility was not reconciled against the authoritative conversation");
+    Verify(host.Posts == 1, "patched visibility reconciliation replayed the prompt");
 }
 
 static async Task TestModelPreferenceCache()
@@ -501,7 +515,7 @@ sealed class FakeHost : IBrowserIntegrationHost
     public string? DownloadPath, SubmittedBody, SubmittedMessageId, SubmittedNativeHook;
     public string AccountMarker = "test-account";
     public string StreamConversationId = "conv-1";
-    public bool StreamReply, StreamAnalysis, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery;
+    public bool StreamReply, StreamAnalysis, HideStreamReplyViaPatch, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery;
     public Func<HttpTransportRequest, CancellationToken, Task>? BeforeStream;
     public int Posts;
     public List<HttpTransportRequest> Calls { get; } = [];
@@ -613,6 +627,8 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
                         {"p":"/message/end_turn","o":"replace","v":true}
                     ]}
                     """);
+            if (host.HideStreamReplyViaPatch)
+                Event("""{"p":"/message/metadata/is_visually_hidden_from_conversation","o":"add","v":true}""");
             if (host.HideStreamReply)
                 Event("""{"p":"","o":"add","c":2,"v":{"message":{"id":"assistant-final","author":{"role":"assistant"},"weight":0}}}""");
         }
