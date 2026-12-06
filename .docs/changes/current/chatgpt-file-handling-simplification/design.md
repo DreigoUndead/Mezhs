@@ -1,6 +1,6 @@
 # Design
 
-Status: Proposed. Owner approved Chromium as the design direction. The owner decision on incomplete authenticated native comparison and resource limits remains open. No implementation approval.
+Status: Ready for independent PlanReview. Owner approved Chromium as the design direction and accepted static genuine frontend call-site evidence plus isolated live omission evidence for the Design gate. The authenticated native composer trace remains incomplete. Resource bounds and Linux runtime behavior remain unverified. No implementation approval.
 
 Source baseline: main at `15cf6e87ccd152b244c71cf56b6b87787539ce18`. Reconcile the operating branch with main before development. Recheck the affected declarations after reconciliation.
 
@@ -97,4 +97,4 @@ The separate metadata operation adds one internal round trip per image. It prese
 - Modified elements: ChatGPT upload orchestration, attachment mapping, local Electron lifecycle and protocol tests.
 - Removed elements: four format-specific C# parsing branches, binary primitives import and duplicate attachment dimensions.
 - Unchanged: public integration contracts, all other providers, original uploaded bytes, signed transfers, processing confirmation, provider mutation/no-replay rules, ordinary attachments and output files.
-- Mandatory gates: owner resolution of incomplete authenticated native comparison, independent PlanReview, Windows and Linux runtime tests, resource/cancellation tests, final isolated live acceptance from specification.md, independent Testing and CodeReview. Docker Linux engine was unavailable during design (14416); no Linux success claimed.
+- Mandatory gates: independent PlanReview, Windows and Linux runtime tests, resource/cancellation tests, final isolated live acceptance from specification.md, independent Testing and CodeReview. Docker Linux engine was unavailable during design (14416); no Linux success claimed.
