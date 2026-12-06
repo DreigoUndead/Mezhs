@@ -47,3 +47,17 @@ Execution: exec_2a9715c9ccf6404bab05adcfd9cc8ac7
 - Live Web and Agent Web fixture-backed tests, citation navigation and reload remain pending.
 - No provider implementation was added. Existing local agent.yaml and instructions.yaml changes were preserved.
 - Next role: Testing #7.
+
+### #7 — Testing
+
+Execution: exec_28d869e215a54054b988e5f6b79a718d
+Continuation: exec_901ce6437fe24100880d2b596103d756
+
+- PASS: independent testing of revision 15e84bc8eca8b66f6cc7b9771947b63595eadec7.
+- Release solution build and both production frontend bundles passed (14109). ChatStore and RichUi test applications, frontend rendering, Chromium regression and Agent Web shared UI scripts passed (14110).
+- Started isolated Core API, Agent API, Web and Agent Web with mock integrations and separate storage. Created mock conversations; seeded only the disposable SQLite message rows with deterministic citation fixtures. Verified metadata and canonical documents after API restart (14117).
+- Both production Web hosts passed real Chromium tests for correct titles, host fallback, reference order and duplicates, unsafe/missing references, message-scoped isolation, trusted mouse-click navigation to the expected local HTTP destination, and browser reload (14119).
+- Test setup corrections: build test projects explicitly; invoke PowerShell through cmd.exe; account for extra Agent mock reply; use trusted mouse input rather than programmatic click. No production changes were required.
+- Release build emitted a WhatsApp CS0114 warning and npm audit warnings; these are not investigated in this task. Provider extraction and provider-specific tests remain outside approved scope.
+- Stopped all isolated processes, released listeners and removed the temporary worktree (14120). Original local agent.yaml and instructions.yaml edits preserved. No production files changed.
+- Next role: CodeReview #8.
