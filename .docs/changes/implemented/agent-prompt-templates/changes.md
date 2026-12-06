@@ -219,3 +219,8 @@ Execution: exec_8da21781d9eb484c9bd6b841a29c50aa; owner approval: exec_79eb9677c
 - No further functional or architectural findings in the correction scope. No production changes. Two earlier test whitespace lines remain; the latest commit passes the whitespace check (14026).
 - No new authenticated provider, remote binding or personal deployment override verification. Prior partial live evidence and owner waiver retain their recorded scope.
 - Owner approved CodeReview #11 and authorized Finalize.
+
+### 2026-12-06 - Finalize preparation
+
+- Owner approval recorded at fbbdbf6b. Archived task records. The merge preview against main 386f0af3 found only a generated Codegraph conflict; regenerate on integrated source. Agent command grammar and rich UI are unchanged. Corrected the obsolete handoff reference.
+- Use a MINOR release because explicit standalone Agent configurations require four new templates and the Agent listener acceptance contract changes. Preserve all recorded testing limitations.
