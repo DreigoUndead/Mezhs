@@ -24,9 +24,19 @@ function* files(directory) {
 
 function egressFinding(file, content) {
   if (file.endsWith(".csproj")) {
-    if (/<PackageReference\b/.test(content)) return "Review provider SDK egress before allowing a package dependency";
-    for (const reference of content.matchAll(/<ProjectReference\s+Include="([^"]+)"/g)) {
-      if (!/Mezhs\.Integration\.(?:Browser|Abstractions)\.csproj$/.test(reference[1]))
+    if (!/<Project\s+Sdk\s*=\s*["']Microsoft\.NET\.Sdk["']/i.test(content) ||
+        /<(?:PackageReference|Reference|Analyzer|Import|UsingTask|Target)\b/i.test(content))
+      return "Review provider build inputs before allowing dependencies outside the provider source";
+    for (const reference of content.matchAll(/<(Compile|EmbeddedResource)\b[^>]*\bInclude\s*=\s*["']([^"']+)["']/gi)) {
+      const [, kind, include] = reference;
+      if (path.resolve(file) === approvedProbe && kind === "Compile" && include === "../AgentAdmissionProbe.cs")
+        continue;
+      if (!/^[\w.*/\\-]+$/.test(include) || /(^|[/\\])(?:\.\.|bin|obj|node_modules)($|[/\\])/i.test(include) || path.isAbsolute(include) ||
+          !(kind.toLowerCase() === "compile" ? /\.cs$/i : /\.(?:[cm]?js|ts)$/i).test(include))
+        return "Provider compiler and browser resources must stay in the reviewed source tree";
+    }
+    for (const reference of content.matchAll(/<ProjectReference\b[^>]*\bInclude\s*=\s*["']([^"']+)["']/gi)) {
+      if (!/^(?:\.\.[/\\]){2}src[/\\]Mezhs\.Integration\.(Browser|Abstractions)[/\\]Mezhs\.Integration\.\1\.csproj$/.test(reference[1]))
         return "Review additional provider project dependencies for unobserved egress";
     }
     return null;
@@ -43,9 +53,12 @@ function egressFinding(file, content) {
     if (allowedNative.includes(dependency)) continue;
     if (!dependency.startsWith("./") || dependency.includes("..") || /\.(?:node|json)$/.test(dependency))
       return "Review provider imports before allowing a dependency outside the observed transport";
-    const base = file === preload ? root : integrations;
+    const electronSource = file.startsWith("electron/");
+    const base = electronSource ? root : integrations;
+    const sourceTree = fs.realpathSync(path.join(base, file.split("/", 1)[0])) + path.sep;
     const target = path.resolve(base, path.dirname(file), dependency);
-    if (![target, target + ".js", target + ".ts"].some(candidate => fs.statSync(candidate, { throwIfNoEntry: false })?.isFile()))
+    if (![target, target + ".js", target + ".ts"].some(candidate =>
+      fs.statSync(candidate, { throwIfNoEntry: false })?.isFile() && fs.realpathSync(candidate).startsWith(sourceTree)))
       return "Provider imports must resolve to reviewed source";
   }
   if (/\.webRequest\s*\.|\b(?:fromPartition|fromPath)\s*\(/.test(content))
@@ -87,6 +100,7 @@ if (process.env.MEZHS_VERIFY_PROVIDER_INPUTS) {
 }
 
 test("egress guard identifies unobserved clients and replacement listeners", () => {
+  const project = item => `<Project Sdk="Microsoft.NET.Sdk"><ItemGroup>${item}</ItemGroup></Project>`;
   for (const [file, sample] of [
     ["provider.js", 'require("node:https");'],
     ["provider.js", 'globalThis.fetch("https://example.test")'],
@@ -96,6 +110,9 @@ test("egress guard identifies unobserved clients and replacement listeners", () 
     ["provider.ts", 'import { request } from "undici";'],
     ["provider.js", "attachedSession.webRequest.onBeforeRequest(handler)"],
     ["provider.js", "electron.session.fromPartition(partition)"],
-    ["Example.cs", "new System.Net.Http.HttpClient()"]
+    ["Example.cs", "new System.Net.Http.HttpClient()"],
+    ["Example.csproj", project('<Compile Include="../Shared/ExternalEgress.cs" />')],
+    ["Example.csproj", project('<EmbeddedResource Include="../Shared/network.js" />')],
+    ["Example.csproj", project('<Reference Include="UnreviewedSdk" />')]
   ]) assert.ok(egressFinding(file, sample), sample);
 });

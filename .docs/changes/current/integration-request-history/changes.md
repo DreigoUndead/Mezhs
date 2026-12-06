@@ -52,3 +52,13 @@ Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
 - Corrected: Remove synchronous history writes from provider dispatch and Electron stdout consumption. Use a bounded writer, a short startup allowance for opening an epoch, and a final sequence to report any lost updates.
 - Corrected: Keep approved direct route names and media types, and discard arbitrary media subtypes. Verify restart reconciliation distinguishes a stale process identity from a live peer.
 - Rechecked: 148 Node tests, the real Electron-to-Core probe, the V2 typed contracts, Agent API Release build, and the Agent admission fixture passed after these corrections.
+
+### 2026-12-06 — Step 7 — Final review corrections
+
+Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
+
+- Corrected: Link renderer traffic only for a verified provider submission route. Preserve the initial link across redirects. Unrelated or ambiguous requests remain visible at connection scope.
+- Corrected: Keep a temporary capture start marker before dispatch so a peer's SQLite write lock cannot erase evidence of an interrupted capture. Reconcile markers by process identity and remove them after durable storage.
+- Corrected: Reject external compiler sources, embedded resources and assembly references in provider projects. Normalize the provider verification input to one absolute path before building the admission manifest.
+- Rechecked: 149 Node tests, real Electron and Core, V2, crash-start reconciliation, held SQLite write lock, and provider verification with an absolute intermediate output path passed. Live signed-in verification is pending access to an isolated test session.
+- Independent re-review: The reviewer confirmed the verified renderer links, startup marker recovery, provider input restrictions, and normalized build path. No code blocker remains in the shipped provider graph.

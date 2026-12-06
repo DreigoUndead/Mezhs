@@ -7,6 +7,7 @@ const assets = new Set(["stylesheet", "script", "image", "font", "media"]);
 const knownRoutes = [
   /^\/api\/auth\/session$/,
   /^\/rest\/modes$/,
+  /^\/rest\/app-chat\/conversations\/new$/,
   /^\/backend-api\/(?:f\/)?conversation(?:\/(?:prepare|init|stop))?$/,
   /^\/backend-api\/sentinel\/chat-requirements(?:\/(?:prepare|finalize))?$/,
   /^\/backend-api\/(?:models|projects|files|settings\/user_last_used_model_config)$/
@@ -18,6 +19,17 @@ const dynamicRoutes = [
 const mediaTypes = new Set(["application/json", "application/problem+json", "application/octet-stream",
   "application/x-ndjson", "text/event-stream", "text/html", "text/plain", "text/css",
   "text/javascript", "application/javascript"]);
+const rendererSubmissions = new Set([
+  "https://grok.com/rest/app-chat/conversations/new",
+  "https://chatgpt.com/backend-api/conversation",
+  "https://chatgpt.com/backend-api/f/conversation"
+]);
+
+function verifiedRendererSubmission(details) {
+  if (details.resourceType !== "xhr" || details.method !== "POST") return false;
+  const { origin, pathname } = new URL(details.url);
+  return rendererSubmissions.has(origin + pathname);
+}
 
 function safeRoute(url, category) {
   const { pathname } = new URL(url);
@@ -35,7 +47,7 @@ function mediaType(headers) {
   return type && !mediaTypes.has(type) ? "other" : type;
 }
 
-function createNetworkHistory(output) {
+function createNetworkHistory(output, matchesRendererSubmission = verifiedRendererSubmission) {
   const sessions = new WeakMap();
   const responses = new WeakMap();
   let sequence = 0;
@@ -67,8 +79,8 @@ function createNetworkHistory(output) {
           ["mainFrame", "subFrame"].includes(details.resourceType) ? "navigation" : "request";
         const bindings = windows.get(details.webContentsId);
         const row = { id: details.id, hop: previous ? previous.hop + 1 : 0,
-          startedAt: Date.now(), started: performance.now(), messageId: previous?.messageId ??
-            (details.resourceType === "xhr" && details.method === "POST" && bindings?.size === 1
+          startedAt: Date.now(), started: performance.now(), messageId: previous ? previous.messageId :
+            (bindings?.size === 1 && matchesRendererSubmission(details)
               ? bindings.values().next().value.messageId : null),
           marker: previous?.marker };
         if (row.marker) row.marker.row = row;

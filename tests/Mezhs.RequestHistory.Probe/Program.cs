@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Reflection;
+using System.Text.Json;
 using Mezhs;
 using Mezhs.Api.Contracts;
 using Mezhs.Browser;
@@ -96,6 +97,13 @@ try
     InvokeStore(store, "EndRequestHistory", "empty-interruption", null);
     InvokeStore(store, "BeginRequestHistory", "live-peer", "probe", null);
     InvokeStore(store, "BeginRequestHistory", "stale-owner", "probe", null);
+    var pendingStart = Guid.NewGuid().ToString("N");
+    var markerDirectory = Path.Combine(root.FullName, ".http-capture-start");
+    File.WriteAllBytes(Path.Combine(markerDirectory, pendingStart + ".json"), JsonSerializer.SerializeToUtf8Bytes(new
+    {
+        epoch = pendingStart, connectionId = "probe", ownerPid = Environment.ProcessId, ownerStartedAt = 1,
+        openedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+    }));
     using (var sqlite = new SqliteConnection($"Data Source={Path.Combine(root.FullName, "chats.sqlite")}"))
     {
         sqlite.Open();
@@ -106,10 +114,10 @@ try
     var reopenedStore = new ChatStore(options);
     reopenedStore.Initialize();
     var after = await api.GetFromJsonAsync<IntegrationRequestPage>("/v1/integration-requests?connectionId=probe");
-    Require(after?.Requests.Count == 0 && after.Gaps.Count == 2,
-        "A deleted request, empty interruption, or stale owner was not reconciled.");
+    Require(after?.Requests.Count == 0 && after.Gaps.Count == 3 && !File.Exists(Path.Combine(markerDirectory, pendingStart + ".json")),
+        "A deleted request, empty interruption, stale owner, or crash before SQLite startup was not reconciled.");
     InvokeStore(store, "EndRequestHistory", "live-peer", 0L);
-    Require(reopenedStore.GetIntegrationRequests(null, "probe", null, 50, false).Gaps.Count == 2,
+    Require(reopenedStore.GetIntegrationRequests(null, "probe", null, 50, false).Gaps.Count == 3,
         "A capture gap was not persisted or a live peer was incorrectly closed during store initialization.");
 
     var package = Path.Combine(options.Transport.ElectronDirectory, "node_modules", "electron");
@@ -163,6 +171,29 @@ try
     }
     else if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")))
         throw new InvalidOperationException("Electron must be installed for the CI history probe.");
+
+    // A competing Core host can hold SQLite's write lock. A request still completes
+    // while the history writer waits and the observation is committed after release.
+    using (var sqlite = new SqliteConnection($"Data Source={Path.Combine(root.FullName, "chats.sqlite")}"))
+    {
+        sqlite.Open();
+        using var blockingWriter = sqlite.BeginTransaction();
+        using var command = sqlite.CreateCommand();
+        command.Transaction = blockingWriter;
+        command.CommandText = "UPDATE IntegrationHttpCaptureEpochs SET CommittedAt = CommittedAt WHERE Id = 'live-peer'";
+        Require(command.ExecuteNonQuery() == 1, "Could not take the fixture's SQLite write lock.");
+        using var client = host.CreateProviderHttpClient("probe", new(provider.Urls.Single()), null);
+        var result = await Task.Run(() => client.CallAsync(new HttpEndpoint<object, string>(HttpMethod.Get,
+            "/v1/models", HttpResultFormat.Text), null)).WaitAsync(TimeSpan.FromSeconds(2));
+        Require(result == "synthetic-response-secret", "A history write delayed the provider response.");
+        Require(Directory.EnumerateFiles(markerDirectory, "*.json").Count() == 1,
+            "The capture must retain a durable start even while SQLite is locked.");
+        blockingWriter.Rollback();
+    }
+    var unlockedHistory = await api.GetFromJsonAsync<IntegrationRequestPage>("/v1/integration-requests?connectionId=probe");
+    Require(unlockedHistory?.Requests.Any(row => row is { Route: "/v1/models", MessageId: null, Outcome: "completed" }) == true,
+        "The history writer did not persist the request after releasing the write lock.");
+    Require(!Directory.EnumerateFiles(markerDirectory, "*.json").Any(), "A committed capture left a transient start marker behind.");
     Console.WriteLine("PASS: Core request-history API, observed direct HTTP, pagination, late attribution, deletion, and capture gaps.");
 }
 finally

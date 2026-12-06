@@ -43,16 +43,26 @@ public sealed class IntegrationHost(
         Task? writer = null;
         long? finalSequence = null;
         var ending = false;
+        long openedAt = 0;
+
+        Task StartWriter()
+        {
+            if (writer is not null) return writer;
+            openedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            // Record the start outside SQLite so another host's write lock cannot
+            // hide an epoch when this process exits before the writer gets a lock.
+            ReportHistory(() => store.StageRequestHistoryStart(epoch, connectionId, openedAt));
+            return writer = Task.Run(PersistAsync);
+        }
 
         Task Begin()
         {
-            lock (gate) writer ??= Task.Run(PersistAsync);
+            lock (gate) _ = StartWriter();
             return started.Task;
         }
 
         async Task PersistAsync()
         {
-            var openedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var saved = false;
             void EnsureEpoch()
             {
@@ -84,14 +94,14 @@ public sealed class IntegrationHost(
         {
             lock (gate)
             {
-                writer ??= Task.Run(PersistAsync);
+                var completion = StartWriter();
                 if (!ending)
                 {
                     ending = true;
                     finalSequence = sequence;
                     channel.Writer.TryComplete();
                 }
-                return writer;
+                return completion;
             }
         });
     }

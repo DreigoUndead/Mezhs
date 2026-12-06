@@ -14,7 +14,7 @@ const observed = createNetworkHistory({
     frames.push(JSON.parse(line));
     callback?.();
   }
-});
+}, details => details.method === "POST" && new URL(details.url).pathname === "/backend-api/f/conversation");
 app.on("session-created", observed.attach);
 
 const served = [];
@@ -63,6 +63,7 @@ async function run() {
   await secondWindow.loadURL(origin + "/");
   const releaseFirst = observed.bindWindow(account, window.webContents.id, "renderer-turn-a");
   const releaseSecond = observed.bindWindow(account, secondWindow.webContents.id, "renderer-turn-b");
+  await window.webContents.executeJavaScript("fetch('/unrelated-analytics', {method:'POST'}).then(r => r.text())");
   await Promise.all([window, secondWindow].map(target => target.webContents.executeJavaScript(
     "fetch('/backend-api/f/conversation', {method:'POST'}).then(r => r.text())")));
   const releaseAmbiguous = observed.bindWindow(account, window.webContents.id, "other-window-operation");
@@ -128,6 +129,7 @@ async function run() {
   const rendererTurns = requests.filter(row => row.route === "/backend-api/f/conversation");
   assert.deepEqual(rendererTurns.map(row => row.messageId ?? "connection").sort(),
     ["connection", "renderer-turn-a", "renderer-turn-b"]);
+  assert.ok(requests.some(row => row.method === "POST" && row.route === "provider request" && !row.messageId));
   const prepares = requests.filter(row => row.route === "/backend-api/f/conversation/prepare");
   assert.deepEqual(prepares.map(row => row.messageId).sort(), ["message-a", "message-b"]);
   assert.ok(prepares.every(row => row.status === 200 && row.mediaType === "application/json" &&

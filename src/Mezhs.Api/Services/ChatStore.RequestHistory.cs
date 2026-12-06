@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Mezhs.Browser;
 
@@ -8,6 +9,9 @@ public sealed partial class ChatStore
 {
     private static readonly int OwnerPid = Environment.ProcessId;
     private static readonly long OwnerStartedAt = CurrentProcessStart();
+    private string RequestHistoryStarts => Path.Combine(_root, ".http-capture-start");
+
+    private sealed record HistoryStart(string Epoch, string ConnectionId, int OwnerPid, long OwnerStartedAt, long OpenedAt);
 
     private void InitializeRequestHistory()
     {
@@ -48,6 +52,7 @@ public sealed partial class ChatStore
             CREATE INDEX IF NOT EXISTS IX_HttpRequests_Message ON IntegrationHttpRequests(MessageId, Id);
             """);
 
+        RecoverRequestHistoryStarts();
         using var connection = _database.Open();
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT Id, OwnerPid, OwnerStartedAt FROM IntegrationHttpCaptureEpochs WHERE ClosedAt IS NULL;";
@@ -60,14 +65,66 @@ public sealed partial class ChatStore
         foreach (var epoch in ended) EndRequestHistory(epoch, null);
     }
 
+    internal void StageRequestHistoryStart(string epoch, string connectionId, long openedAt)
+    {
+        Directory.CreateDirectory(RequestHistoryStarts);
+        var marker = Path.Combine(RequestHistoryStarts, epoch + ".json");
+        var pending = marker + ".tmp";
+        try
+        {
+            using (var stream = new FileStream(pending, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(stream, new HistoryStart(epoch, connectionId, OwnerPid, OwnerStartedAt, openedAt), JsonOptions);
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(pending, marker);
+        }
+        finally { File.Delete(pending); }
+    }
+
     internal void BeginRequestHistory(string epoch, string connectionId, long? openedAt = null)
+    {
+        SaveRequestHistoryStart(new(epoch, connectionId, OwnerPid, OwnerStartedAt, openedAt ?? NowMilliseconds()));
+        try { File.Delete(Path.Combine(RequestHistoryStarts, epoch + ".json")); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine("Could not remove a persisted provider request history start marker.");
+        }
+    }
+
+    private void SaveRequestHistoryStart(HistoryStart start)
     {
         using var connection = _database.Open();
         Execute(connection, null, """
-            INSERT INTO IntegrationHttpCaptureEpochs(Id, ConnectionId, OwnerPid, OwnerStartedAt, CommittedAt)
+            INSERT OR IGNORE INTO IntegrationHttpCaptureEpochs(Id, ConnectionId, OwnerPid, OwnerStartedAt, CommittedAt)
             VALUES ($epoch, $connection, $pid, $started, $now);
-            """, ("$epoch", epoch), ("$connection", connectionId), ("$pid", OwnerPid),
-            ("$started", OwnerStartedAt), ("$now", openedAt ?? NowMilliseconds()));
+            """, ("$epoch", start.Epoch), ("$connection", start.ConnectionId), ("$pid", start.OwnerPid),
+            ("$started", start.OwnerStartedAt), ("$now", start.OpenedAt));
+    }
+
+    private void RecoverRequestHistoryStarts()
+    {
+        if (!Directory.Exists(RequestHistoryStarts)) return;
+        foreach (var marker in Directory.EnumerateFiles(RequestHistoryStarts, "*.json"))
+        {
+            try
+            {
+                HistoryStart? start;
+                using (var stream = File.Open(marker, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+                    start = JsonSerializer.Deserialize<HistoryStart>(stream, JsonOptions);
+                if (start is null || !Guid.TryParseExact(start.Epoch, "N", out _) ||
+                    Path.GetFileNameWithoutExtension(marker) != start.Epoch || !OwnerExited(start.OwnerPid, start.OwnerStartedAt))
+                    continue;
+                SaveRequestHistoryStart(start);
+                EndRequestHistory(start.Epoch, null);
+                File.Delete(marker);
+            }
+            catch (FileNotFoundException) { }
+            catch (JsonException)
+            {
+                Console.Error.WriteLine("Could not recover a provider request history start marker.");
+            }
+        }
     }
 
     internal void ObserveRequestHistory(string epoch, string connectionId, BrowserHttpObservation observation)
