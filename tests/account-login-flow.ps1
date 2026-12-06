@@ -169,8 +169,39 @@ static async Task TestGenericHttpProviderAsync(string root)
         .Select(x => JsonDocument.Parse(x.Arguments).RootElement.GetProperty("path").GetString()).ToArray();
     Assert(paths.SequenceEqual(["/example/models", "/example/send", "/example/stream", "/example/result"]),
         "Generic HTTP base did not dispatch exactly the declared operations.");
+
+    var directSendCount = host.Invocations.Count(x => x.Operation == "typedHttp" &&
+        JsonDocument.Parse(x.Arguments).RootElement.GetProperty("path").GetString() == "/example/send");
+    host.UnavailableDirectOnce = true;
+    var now = DateTimeOffset.UtcNow;
+    var history = new ChatMessage[]
+    {
+        new("old-user", "account", "user", "old question", true, now.AddMinutes(-2)),
+        new("old-assistant", "account", "assistant", "old answer", true, now.AddMinutes(-1))
+    };
+    var recoveryChat = new ChatContext("recovery", "account", "stale-example",
+        (_, _, _, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult<IReadOnlyList<ChatMessage>>(history);
+        });
+    var recovered = await integration.PromptWithRecoveryAsync(recoveryChat,
+        new PromptRequest(integration.CreateMessageId(), "new question", "example", []));
+    Assert(recovered.Text == "direct", "JSON continuation rejection did not restore the conversation.");
+    var recoverySends = host.Invocations.Where(x => x.Operation == "typedHttp" &&
+        JsonDocument.Parse(x.Arguments).RootElement.GetProperty("path").GetString() == "/example/send")
+        .Skip(directSendCount).ToArray();
+    Assert(recoverySends.Length == 2,
+        "JSON continuation rejection must produce one rejected send and one restored send.");
+    using var restoredSend = JsonDocument.Parse(recoverySends[^1].Arguments);
+    var restoredBody = restoredSend.RootElement.GetProperty("body").GetString() ?? "";
+    Assert(restoredBody.Contains("old question", StringComparison.Ordinal) &&
+        restoredBody.Contains("old answer", StringComparison.Ordinal) &&
+        restoredBody.Contains("new question", StringComparison.Ordinal),
+        "JSON continuation recovery did not restore local history.");
+
     Assert(host.Initializations.Count == 1, "Generic HTTP provider did not reuse the account session.");
-    Console.WriteLine("PASS: endpoint-only example HTTP account provider, direct and polled turns.");
+    Console.WriteLine("PASS: endpoint-only example HTTP account provider, direct, polled and restored turns.");
 }
 
 static async Task TestProjectDiscoveryAsync(string root)
@@ -626,6 +657,9 @@ sealed class ExampleEndpoints : BrowserEndpoints
     private sealed class ExampleTurn(PromptRequest request) : BrowserTurnEndpoints
     {
         private string? resultPath;
+        public override bool IsUnavailable(IntegrationHttpException error) =>
+            error.StatusCode == System.Net.HttpStatusCode.NotFound &&
+            error.ProviderCode == "conversation_inaccessible";
         public override BrowserCall<PromptResult> Send =>
             new(new(System.Net.Http.HttpMethod.Post,
                 request.Model == "example-poll" ? "/example/stream" : "/example/send",
@@ -665,6 +699,7 @@ sealed class FakeHost(string root, bool authorized) : IBrowserIntegrationHost
         new(TaskCreationOptions.RunContinuationsAsynchronously);
     public bool AuthorizationFailureOnce { get; set; }
     public bool UnavailableContinuationOnce { get; set; }
+    public bool UnavailableDirectOnce { get; set; }
 
     public string GetConnectionRoot(string connectionId)
     {
@@ -733,6 +768,12 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         if (request.Path == "/example/models")
             return Result<TResult>(new HttpTransportResponse(200,
                 JsonSerializer.Serialize(new { models = new[] { new IntegrationModel("example", "Example") } }, JsonOptions), "application/json"));
+        if (request.Path == "/example/send" && host.UnavailableDirectOnce)
+        {
+            host.UnavailableDirectOnce = false;
+            return Result<TResult>(new HttpTransportResponse(404, "", "application/json",
+                "conversation_inaccessible"));
+        }
         if (request.Path == "/example/send")
             return Result<TResult>(new HttpTransportResponse(200,
                 JsonSerializer.Serialize(new PromptResult("direct", "direct-answer", "example"), JsonOptions), "application/json"));
