@@ -25,6 +25,7 @@ await TestModelPreferenceCache();
 await TestOverlappingModelSelections();
 await TestStreamReply(false);
 await TestStreamReply(true);
+await TestContinuationIdentityOnMismatchedStream();
 await TestSingleRecoveryRead(false);
 await TestSingleRecoveryRead(true);
 await TestVisibleFinalModelMetadataPrecedence();
@@ -101,6 +102,22 @@ static async Task TestStreamReply(bool followUp)
     var reads = host.Calls.Where(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1").ToArray();
     Verify(reads.Length == 0, "complete stream triggered a conversation read");
     Verify(host.Posts == 1, "complete stream replayed the prompt");
+}
+
+static async Task TestContinuationIdentityOnMismatchedStream()
+{
+    var host = new FakeHost { StreamReply = true, StreamConversationId = "unexpected-conversation" };
+    await using var integration = NewIntegration(host);
+    var result = await integration.PromptAsync(Chat(continuation: true),
+        new PromptRequest(integration.CreateMessageId(), "continue existing conversation", "auto", []));
+    Verify(result.MessageId == "assistant-final", "mismatched stream conversation did not reconcile the exact turn");
+    var reads = host.Calls.Where(c => c.Method == "GET" &&
+        c.Path.StartsWith("/backend-api/conversation/", StringComparison.Ordinal)).ToArray();
+    Verify(reads.Length == 1 && reads[0].Path == "/backend-api/conversation/conv-1",
+        "mismatched stream conversation ID changed the existing conversation read target");
+    Verify(result.RemoteChatUrl == "https://chatgpt.com/c/conv-1",
+        "continuation result changed the original conversation identity");
+    Verify(host.Posts == 1, "conversation identity reconciliation replayed the prompt");
 }
 
 static async Task TestModelPreferenceCache()
@@ -467,6 +484,7 @@ sealed class FakeHost : IBrowserIntegrationHost
         SandboxOutput, SandboxFailure, ConflictingAssistantModels, MissingFinalMetadata, HiddenStreamMetadata, HiddenStreamIsHidden, HiddenStreamIsZeroWeight, UserStreamMetadata;
     public string? DownloadPath, SubmittedBody, SubmittedMessageId, SubmittedNativeHook;
     public string AccountMarker = "test-account";
+    public string StreamConversationId = "conv-1";
     public bool StreamReply, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery;
     public Func<HttpTransportRequest, CancellationToken, Task>? BeforeStream;
     public int Posts;
@@ -546,7 +564,9 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         if (host.BeforeStream is not null)
             await host.BeforeStream(req, cancellationToken);
         void Event(string text) => reportEvent(JsonSerializer.SerializeToElement(text));
-        Event("""{"type":"message_marker","marker":"cot_token","conversation_id":"conv-1"}""");
+        Event(JsonSerializer.Serialize(new {
+            type = "message_marker", marker = "cot_token", conversation_id = host.StreamConversationId
+        }, Json));
         if (host.HiddenStreamMetadata) Event(JsonSerializer.Serialize(new { v = new { message = new { author = new { role = "assistant" }, weight = host.HiddenStreamIsZeroWeight ? 0 : 1, metadata = new { model_slug = "early-stream-model", thinking_effort = "minimal", is_visually_hidden_from_conversation = host.HiddenStreamIsHidden } } } }));
         if (host.UserStreamMetadata) Event(JsonSerializer.Serialize(new { v = new { message = new { author = new { role = "user" }, metadata = new { model_slug = "wrong-user-model", thinking_effort = "minimal" } } } }));
         if (host.MalformedEvent)
