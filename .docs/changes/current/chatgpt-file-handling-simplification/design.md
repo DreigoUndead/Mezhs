@@ -1,6 +1,6 @@
 # Design
 
-Status: Ready for independent PlanReview. Owner approved Chromium as the design direction and accepted static genuine frontend call-site evidence plus isolated live omission evidence for the Design gate. The authenticated native composer trace remains incomplete. Resource bounds and Linux runtime behavior remain unverified. No implementation approval.
+Status: Corrected by PlanReview #4; independent re-review required before owner approval. Owner approved Chromium as the design direction and accepted static genuine frontend call-site evidence plus isolated live omission evidence for the Design gate. The authenticated native composer trace remains incomplete. Resource bounds and Linux runtime behavior remain unverified. No implementation approval.
 
 Source baseline: main at `15cf6e87ccd152b244c71cf56b6b87787539ce18`. Reconcile the operating branch with main before development. Recheck the affected declarations after reconciliation.
 
@@ -14,7 +14,11 @@ Add: public sealed record BrowserImageDimensions(int Width, int Height) // Retur
 
 File: electron/main.js
 
-Mod: invokeProvider(...) // Route the internal imageDimensions operation to a local helper with the operation AbortSignal. Do not use the authenticated window or session.
+Mod: queueProviderOperation(...) // Dispatch the reserved internal imageDimensions operation to the local helper before resolving a provider context. Reuse the existing operation state, terminal result and AbortSignal. Do not create a second operation queue or use a provider window/session.
+
+Mod: stopProviderOperation(...) // Return notActive for this local operation; do not invoke provider stopGeneration.
+
+Mod: cancelProviderOperation(...) // Abort the local operation through the existing controller. It has no provider context to retire. Keep cancellation and context retirement unchanged for all existing provider operations.
 
 Mod: application startup and shutdown // Register the helper's private scheme before app readiness. Dispose the helper on quit. Keep existing provider context and cancellation behavior.
 
@@ -24,11 +28,11 @@ Add: readImageDimensions({localPath, contentType, signal}) // Use Chromium Image
 
 Add: disposeImageDimensions() // Close the helper renderer, remove its protocol handler and cancel its active request.
 
-Use a separate in-memory Electron session and hidden sandboxed renderer with nodeIntegration disabled, contextIsolation enabled, no preload, no account cookies and no external network. Allow only the fixed local page and the current operation's private image URL. Deny navigation to other pages, popups, downloads and permissions. Do not expose a path or arbitrary file request to the renderer. The protocol handler serves only the validated current input file, not a path supplied in a URL.
+Use a separate in-memory Electron session and hidden sandboxed renderer with nodeIntegration disabled, contextIsolation enabled, no preload, no account cookies and no external network. Allow only the fixed local page and the current operation's private image URL. Enforce the network allowlist in the private session and restrict page content with a Content Security Policy. Deny navigation to other pages, popups, downloads and permissions. Do not grant the private scheme privileges that bypass the Content Security Policy. Do not expose a path or arbitrary file request to the renderer. The protocol handler serves only the validated current input file, not a path supplied in a URL.
 
-Serialize requests per Electron host. Wait with cancellation. Use a single private renderer; recreate it after a timeout, cancellation or renderer failure. No image bytes in the C# transport payload, progress or logs. Stream at most 2 MiB of the local file to the renderer, stop when dimensions are obtained, and use a five-second metadata deadline after admission. The 100 MiB upload cap remains unchanged. The 2 MiB metadata cap replaces the existing 256 KiB cap and permits the demonstrated large JPEG metadata case. A cap failure is a local metadata limit, not a provider rejection. Return safe error codes for invalid/unsupported metadata, deadline, input limit or renderer failure. On cancellation or failure, remove the active source, close its file stream and destroy only the helper renderer if necessary. Do not terminate an authenticated window or the shared Electron host.
+Serialize requests per Electron host. Wait with cancellation. Use a single private renderer; recreate it after a timeout, cancellation or renderer failure. No image bytes in the C# transport payload, progress or logs. Stream at most 2 MiB of the local file to the renderer, stop when dimensions are obtained, and use a five-second metadata deadline after admission. The 100 MiB upload cap remains unchanged. The 2 MiB metadata cap replaces the existing 256 KiB cap and permits the demonstrated large JPEG metadata case. A cap failure is a local metadata limit, not a provider rejection. Return safe error codes for invalid/unsupported metadata, deadline, input limit or renderer failure. Map filesystem, protocol and renderer exceptions to safe messages before they reach the existing operation error/stack reporting; do not expose local paths or image data. On cancellation or failure, remove the active source, close its file stream and destroy only the helper renderer if necessary. Do not terminate an authenticated window or the shared Electron host.
 
-Do not claim a hard decoded-memory bound from the compressed-byte cap, early naturalWidth availability or renderer isolation. Verify resource consumption and cancellation with representative large and malformed inputs before the candidate can pass. If a safe bound cannot be established, stop and request an owner decision; do not silently add a pixel limit or fall back to full decoding. A 32 million pixel candidate limit was explored but is not selected: it adds a restriction not justified by provider evidence and cannot prevent allocation before dimensions are reported.
+Do not claim a hard decoded-memory bound from the compressed-byte cap, early naturalWidth availability or renderer isolation. Measure peak and retained memory across the Electron host process tree, not just the helper renderer. Exercise valid high-pixel-count, compressed, malformed, repeated and concurrent inputs in the supported deployment environments. Verify resource consumption and cancellation before the candidate can pass. Measurements alone do not prove a hard bound; document the enforceable limit and its failure behavior. If a safe bound cannot be established, stop and request an owner decision; do not silently add a pixel limit or fall back to full decoding. A 32 million pixel candidate limit was explored but is not selected: it adds a restriction not justified by provider evidence and cannot prevent allocation before dimensions are reported.
 
 File: integrations/Mezhs.Integrations.ChatGpt/ChatGptAccountFiles.cs
 
@@ -52,7 +56,7 @@ Add: cases for non-image input, mixed input, invalid/missing dimension response,
 
 File: tests/electron-image-dimensions.test.cjs (new)
 
-Add: Electron runtime probe and contract tests // Exercise real Chromium, not an image-parser mock. Use synthetic valid PNG, GIF, JPEG, progressive/large-metadata JPEG, WebP variants, and BMP as a browser recognition test. Verify EXIF orientation behavior and provider acceptance separately. Exercise bounded stream input, invalid metadata, deadline, cancellation while queued and active, repeated requests, concurrent isolation, renderer crash recovery, disallowed URLs, shutdown and subsequent healthy provider operations. Test large compressed and high-pixel-count inputs with measured process memory under controlled limits. Use real Windows and Linux Electron 34.5.8 in the existing deployment environment; no new runtime packages or disabled sandbox as a workaround.
+Add: Electron runtime probe and contract tests // Exercise real Chromium, not an image-parser mock. Use synthetic valid PNG, GIF, JPEG, progressive/large-metadata JPEG, WebP variants, and BMP as a browser recognition test. Verify EXIF orientation behavior and provider acceptance separately. Exercise bounded stream input, invalid metadata, deadline, cancellation while queued and active, repeated requests, concurrent isolation, renderer crash recovery, disallowed URLs, shutdown and subsequent healthy provider operations. Test large compressed and high-pixel-count inputs with measured process-tree memory under controlled limits. Exercise the actual host /invoke, /stop and /cancel paths as well as the helper: metadata cancellation must not call provider stopGeneration, create or retire provider contexts, or interrupt concurrent provider operations; existing provider cancellation tests must remain unchanged in meaning. Test sanitized filesystem errors and blocked external/file URL requests. Use real Windows and Linux Electron 34.5.8 in the existing deployment environment; no new runtime packages or disabled sandbox as a workaround.
 
 File: .docs/specifications/current/integration-runtime.md
 
@@ -92,7 +96,7 @@ The separate metadata operation adds one internal round trip per image. It prese
 
 ## Change summary
 
-- Affected files: browser HTTP executor, Electron operation routing, new image metadata helper, ChatGPT input-file and payload mapping, tests and runtime documentation.
+- Affected files: browser HTTP executor, Electron operation routing and local-operation cancellation, new image metadata helper, ChatGPT input-file and payload mapping, tests and runtime documentation.
 - Added elements: one typed internal metadata operation, one dimensions result, one isolated Chromium helper and real Electron regression coverage.
 - Modified elements: ChatGPT upload orchestration, attachment mapping, local Electron lifecycle and protocol tests.
 - Removed elements: four format-specific C# parsing branches, binary primitives import and duplicate attachment dimensions.
