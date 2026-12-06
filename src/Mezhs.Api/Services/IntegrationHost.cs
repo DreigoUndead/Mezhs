@@ -6,14 +6,15 @@ using Mezhs.Integrations.Browser;
 namespace Mezhs.Services;
 
 public sealed class IntegrationHost(
-    MezhsOptions options,
+    int browserIdleMinutes,
+    string electronDirectory,
     ChatStore store) : IBrowserIntegrationHost
 {
-    public int BrowserIdleMinutes => options.Transport.IdleMinutes;
+    public int BrowserIdleMinutes => browserIdleMinutes;
 
     public string GetConnectionRoot(string connectionId) =>
         store.GetConnectionRoot(connectionId);
 
     public IChatBrowserTransport CreateBrowserTransport() =>
-        new ElectronBrowserTransport(options.Transport.ElectronDirectory);
+        new ElectronBrowserTransport(electronDirectory);
 }

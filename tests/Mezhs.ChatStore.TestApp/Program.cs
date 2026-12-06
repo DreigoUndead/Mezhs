@@ -28,7 +28,7 @@ void Write(string file, string content)
 }
 ChatStore Open(string path)
 {
-    var store = new ChatStore(new MezhsOptions { Storage = new StorageOptions { Root = path } });
+    var store = new ChatStore(path);
     store.Initialize();
     return store;
 }
@@ -194,7 +194,7 @@ try
     Check(store.GetChats().All(item => item.CategoryId is null),
         "Category removal did not unassign all chats.");
     var made = store.CreateChat(null);
-    var fileStore = new FileStore(new MezhsOptions { Storage = new StorageOptions { Root = mainRoot } });
+    var fileStore = new FileStore(mainRoot);
     using var fileBody = new MemoryStream(new byte[] { 42 });
     var file = await fileStore.CreateAsync("mock", "fixture.bin", "application/octet-stream",
         fileBody, FileSource.User);
@@ -265,7 +265,7 @@ try
     // Simulate the accepted Agent-first/Core-second interruption: the first
     // store has already committed, but Core remains and a retry must work.
     var agentPath = Path.Combine(root, "agent.sqlite");
-    var agents = new AgentStore(new AgentOptions { AgentStorage = agentPath });
+    var agents = new AgentStore(agentPath);
     agents.Initialize();
     using (var connection = new SqliteDatabase(agentPath).Open())
     {
