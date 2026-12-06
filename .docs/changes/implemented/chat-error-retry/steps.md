@@ -67,3 +67,9 @@ The task adds backward-compatible Web controls. The release uses a MINOR version
 The first local release candidate passed verification before publication was interrupted. Remote `main` advanced to `71e31543` and version `0.14.0` during the interruption. The release was prepared again on that revision as `0.15.0`. The chat UI files merged automatically. The generated Codegraph index was the only merge conflict.
 
 The integrated source and test patch matched the approved patch. The regenerated Codegraph used the native backend with zero fallback files. Both Web builds, the Core API build and smoke test, and 57 chat, model, and rich UI regression checks passed on the reconciled tree.
+
+### #9 — Reflection
+
+Execution: `chat-error-retry`
+
+Recorded the causes and proposed improvements for the missed approval gate, shared-host verification, and interrupted release. The verified release tag `v0.15.0` points to `bef9776f`.
