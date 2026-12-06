@@ -360,6 +360,7 @@ internal sealed class ChatGptStreamReply(string requestMessageId)
         parts[0] = _text.ToString();
         var message = JsonSerializer.SerializeToElement(_message);
         return ParentId(message) == requestMessageId &&
+            ChatGptConversationState.IsVisibleFinal(message) &&
             ChatGptJson.String(message, "status") == "finished_successfully" &&
             ChatGptJson.True(message, "end_turn") ? message : default;
     }
