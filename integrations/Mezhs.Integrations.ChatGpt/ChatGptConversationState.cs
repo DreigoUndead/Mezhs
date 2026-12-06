@@ -64,15 +64,13 @@ internal sealed class ChatGptExecution
 {
     public string? RequestedModel { get; set; }
     public string? RequestedThinkingEffort { get; set; }
-    public string? InitializedDefaultModel { get; set; }
     public string? Model { get; set; }
     public string? ThinkingEffort { get; set; }
     public string? ReasoningStatus { get; set; }
-    public string? RequestedModelExperience { get; set; }
-    public double? ServerTtfvtMs { get; set; }
     public double? ReasoningStart { get; set; }
     public double? ReasoningEnd { get; set; }
     public bool ReasoningObserved { get; set; }
+    public bool AnalysisObserved { get; set; }
     public List<string> Tools { get; } = [];
 
     public void AddTool(string? tool)
@@ -106,6 +104,8 @@ internal sealed class ChatGptExecution
         var author = ChatGptJson.Get(message, "author");
         var role = ChatGptJson.String(author, "role")?.ToLowerInvariant();
         var metadata = ChatGptJson.Get(message, "metadata");
+        if (role == "assistant" && ChatGptJson.String(message, "channel") == "analysis")
+            AnalysisObserved = true;
         var recipient = ChatGptJson.String(message, "recipient");
         if (role == "assistant" && !string.IsNullOrWhiteSpace(recipient) &&
             !string.Equals(recipient, "all", StringComparison.OrdinalIgnoreCase))
@@ -131,11 +131,6 @@ internal sealed class ChatGptExecution
             ChatGptJson.Get(value, "author").ValueKind != JsonValueKind.Object)
             ObserveMetadata(metadata);
         ObserveMessage(value);
-        if (ChatGptJson.String(value, "type") == "server_ste_metadata")
-        {
-            RequestedModelExperience ??= ChatGptJson.String(metadata, "requested_model_experience");
-            ServerTtfvtMs ??= ChatGptJson.Number(metadata, "server_ttfvt_ms");
-        }
         foreach (var child in ChatGptJson.Children(value))
             if (child.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
                 ObserveStream(child);
@@ -147,9 +142,8 @@ internal sealed class ChatGptExecution
         if (other.Model is not null) { Model = other.Model; ThinkingEffort = other.ThinkingEffort; }
         else ThinkingEffort ??= other.ThinkingEffort;
         ReasoningStatus ??= other.ReasoningStatus;
-        RequestedModelExperience ??= other.RequestedModelExperience;
-        ServerTtfvtMs ??= other.ServerTtfvtMs;
         ReasoningObserved |= other.ReasoningObserved;
+        AnalysisObserved |= other.AnalysisObserved;
         if (other.ReasoningStart is not null) ReasoningStart = ReasoningStart is null
             ? other.ReasoningStart : Math.Min(ReasoningStart.Value, other.ReasoningStart.Value);
         if (other.ReasoningEnd is not null) ReasoningEnd = ReasoningEnd is null
@@ -222,7 +216,7 @@ internal sealed class ChatGptStreamState(
     {
         if (ConversationId is null ||
             (expectedConversationId is not null && ConversationId != expectedConversationId) ||
-            execution.Tools.Count > 0)
+            execution.Tools.Count > 0 || execution.AnalysisObserved)
             return null;
         var message = _reply.Complete();
         if (!ChatGptConversationState.IsVisibleFinal(message))
@@ -366,6 +360,7 @@ internal sealed class ChatGptStreamReply(string requestMessageId)
         parts[0] = _text.ToString();
         var message = JsonSerializer.SerializeToElement(_message);
         return ParentId(message) == requestMessageId &&
+            ChatGptConversationState.IsVisibleFinal(message) &&
             ChatGptJson.String(message, "status") == "finished_successfully" &&
             ChatGptJson.True(message, "end_turn") ? message : default;
     }
@@ -382,20 +377,7 @@ internal sealed record ChatGptConversationResult(
 
 internal static class ChatGptConversationState
 {
-    public static async Task<ChatGptConversationResult> ReadAsync(
-        BrowserHttpExecutor http, string conversationId, string requestMessageId,
-        ChatGptExecution execution, CancellationToken cancellationToken)
-    {
-        var endpoint = new HttpEndpoint<EmptyHttpRequest, JsonElement>(
-            HttpMethod.Get, ChatGptAccountProtocol.ConversationPath(conversationId));
-        var conversation = await http.CallAsync(endpoint, request: null,
-            cancellationToken: cancellationToken);
-        return Inspect(conversation, requestMessageId, execution) ??
-            throw new InvalidOperationException(
-                "ChatGPT did not return a completed reply for the submitted turn.");
-    }
-
-    private static ChatGptConversationResult? Inspect(
+    internal static ChatGptConversationResult? Inspect(
         JsonElement conversation, string requestMessageId, ChatGptExecution execution)
     {
         var mapping = ChatGptJson.Get(conversation, "mapping");

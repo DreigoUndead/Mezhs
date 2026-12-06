@@ -25,6 +25,9 @@ await TestModelPreferenceCache();
 await TestOverlappingModelSelections();
 await TestStreamReply(false);
 await TestStreamReply(true);
+await TestContinuationIdentityOnMismatchedStream();
+await TestStreamAnalysisReconciles();
+await TestPatchedStreamVisibilityRevalidated();
 await TestSingleRecoveryRead(false);
 await TestSingleRecoveryRead(true);
 await TestVisibleFinalModelMetadataPrecedence();
@@ -40,7 +43,13 @@ await TestPostFailureNeverReplays();
 await TestKnownConversationStreamInterruptionReconciles();
 await TestAuthorizationFailureNeverReplays();
 await TestMalformedEventIsNeverSilentlyReconciled();
-await TestImageUploadAndDownload();
+// Minimal headers exercise each previously supported image layout.
+await TestImageUploadAndDownload("png", [0,80,78,71,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,3]);
+await TestImageUploadAndDownload("gif", [71,73,70,0,0,0,2,0,3,0]);
+await TestImageUploadAndDownload("jpeg", [255,216,255,192,0,9,8,0,3,0,2,0]);
+await TestImageUploadAndDownload("webp", WebpHeader("VP8X", [1,0,0,2,0,0], 24));
+await TestImageUploadAndDownload("webp", WebpHeader("VP8 ", [2,0,3,0], 26));
+await TestImageUploadAndDownload("webp", WebpHeader("VP8L", [47,1,128,0,0], 20));
 await TestSandboxOutputDownload();
 await TestSandboxOutputFailure();
 await TestUploadRejectsStaleSseProcessingEvent();
@@ -48,7 +57,7 @@ Console.WriteLine("PASS: typed C# ChatGPT protocol - metadata, citations, restor
 
 static async Task TestNewChatMetadataAndCitations()
 {
-    var host = new FakeHost();
+    var host = new FakeHost { StreamAnalysis = true };
     await using var integration = NewIntegration(host);
     var activities = new List<IntegrationActivity>();
     var id = integration.CreateMessageId();
@@ -95,6 +104,50 @@ static async Task TestStreamReply(bool followUp)
     var reads = host.Calls.Where(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1").ToArray();
     Verify(reads.Length == 0, "complete stream triggered a conversation read");
     Verify(host.Posts == 1, "complete stream replayed the prompt");
+}
+
+static async Task TestContinuationIdentityOnMismatchedStream()
+{
+    var host = new FakeHost { StreamReply = true, StreamConversationId = "unexpected-conversation" };
+    await using var integration = NewIntegration(host);
+    var result = await integration.PromptAsync(Chat(continuation: true),
+        new PromptRequest(integration.CreateMessageId(), "continue existing conversation", "auto", []));
+    Verify(result.MessageId == "assistant-final", "mismatched stream conversation did not reconcile the exact turn");
+    var reads = host.Calls.Where(c => c.Method == "GET" &&
+        c.Path.StartsWith("/backend-api/conversation/", StringComparison.Ordinal)).ToArray();
+    Verify(reads.Length == 1 && reads[0].Path == "/backend-api/conversation/conv-1",
+        "mismatched stream conversation ID changed the existing conversation read target");
+    Verify(result.RemoteChatUrl == "https://chatgpt.com/c/conv-1",
+        "continuation result changed the original conversation identity");
+    Verify(host.Posts == 1, "conversation identity reconciliation replayed the prompt");
+}
+
+static async Task TestStreamAnalysisReconciles()
+{
+    var host = new FakeHost { StreamReply = true, StreamAnalysis = true };
+    await using var integration = NewIntegration(host);
+    var activities = new List<IntegrationActivity>();
+    var result = await integration.PromptAsync(Chat(activities.Add),
+        new PromptRequest(integration.CreateMessageId(), "hello with analysis", "auto", []));
+    Verify(result.MessageId == "assistant-final", "analysis reconciliation selected the wrong assistant reply");
+    Verify(activities.Any(a => a.State == "completed" && a.Analysis == "Analysis summary"),
+        "stream-first completion dropped the current turn's analysis activity");
+    Verify(host.Calls.Count(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1") == 1,
+        "analysis-bearing stream did not use one conversation reconciliation read");
+    Verify(host.Posts == 1, "analysis reconciliation replayed the prompt");
+}
+
+static async Task TestPatchedStreamVisibilityRevalidated()
+{
+    var host = new FakeHost { StreamReply = true, HideStreamReplyViaPatch = true };
+    await using var integration = NewIntegration(host);
+    var result = await integration.PromptAsync(Chat(),
+        new PromptRequest(integration.CreateMessageId(), "hello with patched visibility", "auto", []));
+    Verify(result.Text.Contains("[Example](https://example.org)", StringComparison.Ordinal),
+        "a hidden streamed assistant node was returned as the visible reply");
+    Verify(host.Calls.Count(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1") == 1,
+        "patched visibility was not reconciled against the authoritative conversation");
+    Verify(host.Posts == 1, "patched visibility reconciliation replayed the prompt");
 }
 
 static async Task TestModelPreferenceCache()
@@ -331,28 +384,42 @@ static async Task TestMalformedEventIsNeverSilentlyReconciled()
         "Malformed stream was incorrectly treated as a recoverable network interruption.");
 }
 
-static async Task TestImageUploadAndDownload()
+static byte[] WebpHeader(string kind, byte[] dimensions, int offset)
+{
+    var bytes = new byte[30];
+    System.Text.Encoding.ASCII.GetBytes("RIFF").CopyTo(bytes, 0);
+    System.Text.Encoding.ASCII.GetBytes("WEBP" + kind).CopyTo(bytes, 8);
+    dimensions.CopyTo(bytes, offset);
+    return bytes;
+}
+
+static async Task TestImageUploadAndDownload(string format, byte[] bytes)
 {
     var host = new FakeHost { WithFiles = true };
-    var image = Path.Combine(Path.GetTempPath(), "mezhs-test-" + Guid.NewGuid().ToString("N") + ".png");
+    var image = Path.Combine(Path.GetTempPath(), "mezhs-test-" + Guid.NewGuid().ToString("N") + "." + format);
     var output = Path.Combine(Path.GetTempPath(), "mezhs-test-output-" + Guid.NewGuid().ToString("N"));
-    var bytes = new byte[24];
-    bytes[1] = (byte)'P'; bytes[2] = (byte)'N'; bytes[3] = (byte)'G';
-    bytes[19] = 2; bytes[23] = 3;
+    var contentType = "image/" + format;
     await File.WriteAllBytesAsync(image, bytes);
     await File.WriteAllTextAsync(output, "sample artifact");
     host.DownloadPath = output;
     try {
         await using var integration = NewIntegration(host);
-        var files = new[] { new IntegrationInputFile("local-test-file", image, "screenshot.png", "image/png", bytes.Length) };
+        var files = new[] { new IntegrationInputFile("local-test-file", image, "screenshot." + format, contentType, bytes.Length) };
         var result = await integration.PromptAsync(Chat(), new PromptRequest(
             integration.CreateMessageId(), "analyze screenshot", null, files));
         Verify(host.Transfers.Count == 2, "expected signed upload and output download");
         Verify(host.Transfers[0].Action == "upload" &&
-            host.Transfers[0].ContentType == "image/png", "wrong uploaded file");
+            host.Transfers[0].ContentType == contentType, "wrong uploaded file");
         Verify(host.Transfers[1].Action == "download", "output was not fetched");
         Verify(host.SubmittedBody!.Contains("image_asset_pointer") &&
             host.SubmittedBody.Contains("file-service://file-1"), "multimodal pointer missing");
+        using var submitted = JsonDocument.Parse(host.SubmittedBody!);
+        var message = submitted.RootElement.GetProperty("messages")[0];
+        var pointer = message.GetProperty("content").GetProperty("parts")[0];
+        var attachment = message.GetProperty("metadata").GetProperty("attachments")[0];
+        foreach (var item in new[] { pointer, attachment })
+            Verify(item.GetProperty("width").GetInt32() == 2 &&
+                item.GetProperty("height").GetInt32() == 3, format + " dimensions changed");
         Verify(result.Files is { Count: 1 } && result.Files[0].Path == output,
             "download artifact path was not propagated");
     }
@@ -447,7 +514,8 @@ sealed class FakeHost : IBrowserIntegrationHost
         SandboxOutput, SandboxFailure, ConflictingAssistantModels, MissingFinalMetadata, HiddenStreamMetadata, HiddenStreamIsHidden, HiddenStreamIsZeroWeight, UserStreamMetadata;
     public string? DownloadPath, SubmittedBody, SubmittedMessageId, SubmittedNativeHook;
     public string AccountMarker = "test-account";
-    public bool StreamReply, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery;
+    public string StreamConversationId = "conv-1";
+    public bool StreamReply, StreamAnalysis, HideStreamReplyViaPatch, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery;
     public Func<HttpTransportRequest, CancellationToken, Task>? BeforeStream;
     public int Posts;
     public List<HttpTransportRequest> Calls { get; } = [];
@@ -526,9 +594,16 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         if (host.BeforeStream is not null)
             await host.BeforeStream(req, cancellationToken);
         void Event(string text) => reportEvent(JsonSerializer.SerializeToElement(text));
-        Event("""{"type":"message_marker","marker":"cot_token","conversation_id":"conv-1"}""");
+        Event(JsonSerializer.Serialize(new {
+            type = "message_marker", marker = "cot_token", conversation_id = host.StreamConversationId
+        }, Json));
         if (host.HiddenStreamMetadata) Event(JsonSerializer.Serialize(new { v = new { message = new { author = new { role = "assistant" }, weight = host.HiddenStreamIsZeroWeight ? 0 : 1, metadata = new { model_slug = "early-stream-model", thinking_effort = "minimal", is_visually_hidden_from_conversation = host.HiddenStreamIsHidden } } } }));
         if (host.UserStreamMetadata) Event(JsonSerializer.Serialize(new { v = new { message = new { author = new { role = "user" }, metadata = new { model_slug = "wrong-user-model", thinking_effort = "minimal" } } } }));
+        if (host.StreamAnalysis) Event(JsonSerializer.Serialize(new { v = new { message = new {
+            id = "analysis-stream", author = new { role = "assistant" }, channel = "analysis",
+            status = "finished_successfully",
+            content = new { content_type = "text", parts = new[] { "Analysis summary" } }
+        } } }));
         if (host.MalformedEvent)
             Event("{malformed-json");
         Event("""{"type":"message_marker","marker":"final_channel_token"}""");
@@ -552,6 +627,8 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
                         {"p":"/message/end_turn","o":"replace","v":true}
                     ]}
                     """);
+            if (host.HideStreamReplyViaPatch)
+                Event("""{"p":"/message/metadata/is_visually_hidden_from_conversation","o":"add","v":true}""");
             if (host.HideStreamReply)
                 Event("""{"p":"","o":"add","c":2,"v":{"message":{"id":"assistant-final","author":{"role":"assistant"},"weight":0}}}""");
         }
@@ -613,7 +690,7 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         object m2 = new {
             id = "analysis", author = new { role = "assistant" }, channel = "analysis",
             status = "finished_successfully",
-            content = new { content_type = "text", parts = new [] { "Analysis summary" } },
+            content = new { content_type = "text", parts = host.StreamAnalysis ? new[] { "Analysis summary" } : Array.Empty<string>() },
             metadata = new { tool_name = "web.run", model_slug = host.ConflictingAssistantModels ? "wrong-analysis-model" : null, thinking_effort = host.ConflictingAssistantModels ? "minimal" : null }
         };
         object hidden = new {

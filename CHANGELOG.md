@@ -2,6 +2,26 @@
 
 This changelog records project releases. One approved implementation merge creates one release version. Earlier work is recorded in Git history.
 
+## [0.14.0] - 2026-12-06
+
+### Added
+- Add a reusable endpoint-driven HTTP account integration base for typed model discovery, turn submission, stream completion and reconciliation.
+
+### Changed
+- Move ChatGPT account orchestration into shared endpoint execution while preserving provider-specific protocol mappings, signed file transfers and browser authorization.
+- Prefer stream completion and use exact-turn conversation reads when reconciliation or project verification is necessary. Restore rejected continuations only on explicit provider rejection; do not replay uncertain submissions.
+- Reuse shared account operations for Grok while retaining native browser interaction.
+
+### Verification and approval
+- Independent review and live Testing #9 completed; owner accepted the implementation and authorized finalization.
+- Live ChatGPT new and continued turns, overlapping conversations, attachment byte equality, cancellation and subsequent delivery passed. Grok Fast and Default delivery passed.
+- Reconciled production candidate bd219054 passed Release build, 149 Node tests, 52 rich UI tests and 14 PowerShell regression suites (14288-14291). Live tests were not repeated after synchronization.
+
+### Known limitations
+- Live stale-conversation restoration failed and the owner accepted this edge case. The historical intermittent native requirements lookup failure remains outside scope. A separate API response serialization race remains unresolved.
+- Grok Build was not exercised live. Local cancellation and reported model identifiers do not independently establish remote interruption or underlying model execution.
+- The original code reduction target was not achieved; the owner accepted the implementation. Image metadata simplification is a separate task.
+
 ## [0.13.0] - 2026-12-06
 
 ### Added

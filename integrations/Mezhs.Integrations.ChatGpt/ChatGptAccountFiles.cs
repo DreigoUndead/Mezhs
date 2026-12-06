@@ -19,7 +19,7 @@ internal static class ChatGptAccountFiles
 
     public static async Task<IReadOnlyList<ChatGptUploadedFile>> UploadAsync(
         BrowserHttpExecutor http,
-        IReadOnlyList<ChatGptInputFile> files, CancellationToken cancellationToken)
+        IReadOnlyList<IntegrationInputFile> files, CancellationToken cancellationToken)
     {
         var uploads = new List<ChatGptUploadedFile>();
         foreach (var file in files)
@@ -31,11 +31,10 @@ internal static class ChatGptAccountFiles
             var contentType = string.IsNullOrWhiteSpace(file.ContentType)
                 ? "application/octet-stream" : file.ContentType;
             var (width, height) = await ReadImageDimensions(file.Path, contentType, cancellationToken);
-            if (contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) &&
-                (width is null || height is null || width < 1 || height < 1))
+            var isImage = contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+            if (isImage && (width is null || height is null || width < 1 || height < 1))
                 throw new InvalidOperationException("Unsupported or invalid image format or dimensions.");
-            var useCase = contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
-                ? "multimodal" : "my_files";
+            var useCase = isImage ? "multimodal" : "my_files";
 
             var created = await http.CallAsync(new HttpEndpoint<JsonObject, JsonElement>(
                 HttpMethod.Post, FilesEndpoint), new JsonObject {
@@ -107,13 +106,13 @@ internal static class ChatGptAccountFiles
         return paths;
     }
 
-    public static async Task<IReadOnlyList<BrowserArtifact>> DownloadAsync(
+    public static async Task<IReadOnlyList<IntegrationOutputFile>> DownloadAsync(
         BrowserHttpExecutor http,
         IReadOnlyDictionary<string, string> refs, string conversationId,
         string assistantMessageId, IReadOnlyList<string> sandboxPaths,
         Action<BrowserOperationProgress>? progress, CancellationToken cancellationToken)
     {
-        var artifacts = new List<BrowserArtifact>();
+        var artifacts = new List<IntegrationOutputFile>();
         var downloads = refs.Select(pair => (Endpoint:
             FilesEndpoint + "/" + Uri.EscapeDataString(pair.Key) + "/download", Name: pair.Value))
             .Concat(sandboxPaths.Select(path => (Endpoint:
@@ -128,7 +127,7 @@ internal static class ChatGptAccountFiles
             try
             {
                 var response = await http.CallAsync(
-                    new HttpEndpoint<EmptyHttpRequest, JsonElement>(HttpMethod.Get, endpoint),
+                    new HttpEndpoint<object, JsonElement>(HttpMethod.Get, endpoint),
                     request: null, cancellationToken: cancellationToken);
                 var url = ChatGptJson.String(response, "download_url");
                 if (url is null)
@@ -146,11 +145,15 @@ internal static class ChatGptAccountFiles
                 if (string.IsNullOrWhiteSpace(safeName)) safeName = "download";
                 var transferred = await http.TransferAsync(new BrowserBinaryTransferRequest(
                     "download", url, Name: safeName), cancellationToken: cancellationToken);
-                if (!string.IsNullOrWhiteSpace(transferred.LocalPath))
-                    artifacts.Add(new BrowserArtifact("", safeName,
-                        transferred.ContentType, transferred.LocalPath));
-                else
+                if (string.IsNullOrWhiteSpace(transferred.LocalPath))
                     progress?.Invoke(new("retrieving", "ChatGPT attachment transfer returned no local file."));
+                else if (File.Exists(transferred.LocalPath))
+                {
+                    foreach (var invalid in Path.GetInvalidFileNameChars())
+                        safeName = safeName.Replace(invalid, '_');
+                    artifacts.Add(new IntegrationOutputFile(transferred.LocalPath, safeName,
+                        transferred.ContentType ?? "application/octet-stream"));
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
             catch (IntegrationHttpException error)
@@ -221,20 +224,15 @@ internal static class ChatGptAccountFiles
             return (null, null);
         await using var input = File.OpenRead(path);
         var header = new byte[(int)Math.Min(input.Length, 256 * 1024)];
-        var read = 0;
-        while (read < header.Length)
-        {
-            var count = await input.ReadAsync(header.AsMemory(read), cancellationToken);
-            if (count == 0) break;
-            read += count;
-        }
+        var read = await input.ReadAtLeastAsync(header, header.Length,
+            false, cancellationToken: cancellationToken);
         var bytes = header.AsSpan(0, read);
         if (contentType == "image/png" && bytes.Length >= 24 &&
-            bytes[1] == (byte)'P' && bytes[2] == (byte)'N' && bytes[3] == (byte)'G')
+            bytes[1..4].SequenceEqual("PNG"u8))
             return (BinaryPrimitives.ReadInt32BigEndian(bytes[16..20]),
                 BinaryPrimitives.ReadInt32BigEndian(bytes[20..24]));
         if (contentType == "image/gif" && bytes.Length >= 10 &&
-            bytes[0] == (byte)'G' && bytes[1] == (byte)'I' && bytes[2] == (byte)'F')
+            bytes[..3].SequenceEqual("GIF"u8))
             return (BinaryPrimitives.ReadUInt16LittleEndian(bytes[6..8]),
                 BinaryPrimitives.ReadUInt16LittleEndian(bytes[8..10]));
         if (contentType == "image/jpeg" && bytes.Length >= 10 &&
@@ -254,22 +252,18 @@ internal static class ChatGptAccountFiles
             }
         }
         if (contentType == "image/webp" && bytes.Length >= 30 &&
-            bytes[0] == (byte)'R' && bytes[1] == (byte)'I' && bytes[2] == (byte)'F' &&
-            bytes[8] == (byte)'W' && bytes[9] == (byte)'E' && bytes[10] == (byte)'B')
+            bytes[..3].SequenceEqual("RIF"u8) && bytes[8..11].SequenceEqual("WEB"u8))
         {
-            if (bytes[12] == (byte)'V' && bytes[13] == (byte)'P' &&
-                bytes[14] == (byte)'8' && bytes[15] == (byte)'X')
+            if (bytes[12..16].SequenceEqual("VP8X"u8))
             {
                 var width = 1 + (bytes[24] | bytes[25] << 8 | bytes[26] << 16);
                 var height = 1 + (bytes[27] | bytes[28] << 8 | bytes[29] << 16);
                 return (width, height);
             }
-            if (bytes[12] == (byte)'V' && bytes[13] == (byte)'P' &&
-                bytes[14] == (byte)'8' && bytes[15] == (byte)' ')
+            if (bytes[12..16].SequenceEqual("VP8 "u8))
                 return (BinaryPrimitives.ReadUInt16LittleEndian(bytes[26..]) & 0x3fff,
                     BinaryPrimitives.ReadUInt16LittleEndian(bytes[28..]) & 0x3fff);
-            if (bytes[12] == (byte)'V' && bytes[13] == (byte)'P' &&
-                bytes[14] == (byte)'8' && bytes[15] == (byte)'L' && bytes[20] == 0x2f)
+            if (bytes[12..16].SequenceEqual("VP8L"u8) && bytes[20] == 0x2f)
                 return (1 + ((bytes[22] & 0x3f) << 8 | bytes[21]),
                     1 + ((bytes[24] & 0x0f) << 10 | bytes[23] << 2 | bytes[22] >> 6));
         }

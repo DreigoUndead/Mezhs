@@ -72,31 +72,11 @@ public sealed class IntegrationHttpClient(
         Action<HttpTransferProgress>? reportProgress = null,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(endpoint);
-        ValidatePath(endpoint.Path);
-        var method = endpoint.Method.Method.ToUpperInvariant();
-        if (method is not ("GET" or "POST" or "PATCH"))
-            throw new NotSupportedException($"HTTP method '{method}' is not supported.");
-        if (method == "GET" && request is not null)
-            throw new ArgumentException("GET endpoints do not accept request bodies.", nameof(request));
-        if (endpoint.Format == HttpResultFormat.HeadersOnly &&
-            (method != "GET" || endpoint.Interpret is null))
-            throw new ArgumentException(
-                "Headers-only GET endpoints require an explicit response interpreter.", nameof(endpoint));
-        if (endpoint.Accept is not null && (endpoint.Accept.Contains('\r') || endpoint.Accept.Contains('\n')))
-            throw new ArgumentException("Accept must not contain line breaks.", nameof(endpoint));
-        var body = method == "GET" || request is null
-            ? null : JsonSerializer.Serialize(request, JsonOptions);
+        var transportRequest = BuildRequest(endpoint, request);
         cancellationToken.ThrowIfCancellationRequested();
-
         // Exactly one transport invocation. A failed or ambiguous mutation is never replayed.
-        var response = await execute(new HttpTransportRequest(method, endpoint.Path, body, endpoint.Accept,
-                NativeHook: endpoint.NativeHook, NativeArgs: endpoint.NativeArgs,
-                HeadersOnly: endpoint.Format == HttpResultFormat.HeadersOnly),
-            reportProgress, cancellationToken);
-        if (response.StatusCode is < 200 or >= 300)
-            throw new IntegrationHttpException(method, endpoint.Path, response.StatusCode,
-                response.ProviderCode, response.RetryAfterMs);
+        var response = await execute(transportRequest, reportProgress, cancellationToken);
+        EnsureSuccess(transportRequest, response);
         if (Encoding.UTF8.GetByteCount(response.Body) > MaxResponseBytes)
             throw new InvalidOperationException("HTTP response exceeded the 16 MiB limit.");
 
@@ -117,41 +97,60 @@ public sealed class IntegrationHttpClient(
         HttpEndpoint<TRequest, TResponse> endpoint,
         TRequest? request,
         Action<string> onEvent,
-        string? nativeHook = null,
-        object? nativeArgs = null,
         string? turnMessageId = null,
         Action<HttpTransferProgress>? reportProgress = null,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(endpoint);
         ArgumentNullException.ThrowIfNull(onEvent);
+        var transportRequest = BuildRequest(endpoint, request, stream: true, turnMessageId);
+        if (executeStream is null)
+            throw new NotSupportedException("This HTTP transport does not support live stream events.");
+        cancellationToken.ThrowIfCancellationRequested();
+        // Exactly one dispatch; never replay a possibly delivered mutation.
+        var response = await executeStream(transportRequest, onEvent, reportProgress, cancellationToken);
+        EnsureSuccess(transportRequest, response);
+        return response;
+    }
+
+    private static HttpTransportRequest BuildRequest<TRequest, TResponse>(
+        HttpEndpoint<TRequest, TResponse> endpoint, TRequest? request,
+        bool stream = false, string? turnMessageId = null)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
         ValidatePath(endpoint.Path);
-        if (endpoint.Format is not (HttpResultFormat.ServerSentEvents or HttpResultFormat.Ndjson))
-            throw new ArgumentException("Streaming requires an SSE or NDJSON endpoint.", nameof(endpoint));
         var method = endpoint.Method.Method.ToUpperInvariant();
         if (method is not ("GET" or "POST" or "PATCH"))
             throw new NotSupportedException($"HTTP method '{method}' is not supported.");
         if (method == "GET" && request is not null)
             throw new ArgumentException("GET endpoints do not accept request bodies.", nameof(request));
-        if (executeStream is null)
-            throw new NotSupportedException("This HTTP transport does not support live stream events.");
-        var accept = endpoint.Format == HttpResultFormat.ServerSentEvents
-            ? "text/event-stream" : "application/x-ndjson";
-        if (endpoint.Accept is not null && endpoint.Accept != accept)
-            throw new ArgumentException("Streaming accept type does not match the endpoint format.", nameof(endpoint));
-        var body = method == "GET" || request is null
-            ? null : JsonSerializer.Serialize(request, JsonOptions);
-        cancellationToken.ThrowIfCancellationRequested();
-        // This is exactly one dispatch: a possibly delivered mutation is never replayed.
-        var result = await executeStream(
-            new HttpTransportRequest(method, endpoint.Path, body, accept,
-                Stream: true, NativeHook: nativeHook, NativeArgs: nativeArgs,
-                TurnMessageId: turnMessageId),
-            onEvent, reportProgress, cancellationToken);
-        if (result.StatusCode is < 200 or >= 300)
-            throw new IntegrationHttpException(method, endpoint.Path, result.StatusCode,
-                result.ProviderCode, result.RetryAfterMs);
-        return result;
+        if (endpoint.Format == HttpResultFormat.HeadersOnly &&
+            (method != "GET" || endpoint.Interpret is null))
+            throw new ArgumentException("Headers-only GET endpoints require an explicit response interpreter.", nameof(endpoint));
+        var accept = endpoint.Accept;
+        if (stream)
+        {
+            accept = endpoint.Format switch
+            {
+                HttpResultFormat.ServerSentEvents => "text/event-stream",
+                HttpResultFormat.Ndjson => "application/x-ndjson",
+                _ => throw new ArgumentException("Streaming requires an SSE or NDJSON endpoint.", nameof(endpoint))
+            };
+            if (endpoint.Accept is not null && endpoint.Accept != accept)
+                throw new ArgumentException("Streaming accept type does not match the endpoint format.", nameof(endpoint));
+        }
+        if (accept is not null && (accept.Contains('\r') || accept.Contains('\n')))
+            throw new ArgumentException("Accept must not contain line breaks.", nameof(endpoint));
+        var body = request is null ? null : JsonSerializer.Serialize(request, JsonOptions);
+        return new HttpTransportRequest(method, endpoint.Path, body, accept, stream,
+            endpoint.NativeHook, endpoint.NativeArgs, turnMessageId,
+            endpoint.Format == HttpResultFormat.HeadersOnly);
+    }
+
+    private static void EnsureSuccess(HttpTransportRequest request, HttpTransportResponse response)
+    {
+        if (response.StatusCode is < 200 or >= 300)
+            throw new IntegrationHttpException(request.Method, request.Path, response.StatusCode,
+                response.ProviderCode, response.RetryAfterMs);
     }
 
     public static IntegrationHttpClient ForHttpClient(HttpClient client)

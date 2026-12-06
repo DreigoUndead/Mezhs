@@ -17,7 +17,7 @@ Model selection and effort are passed with each ChatGPT turn. The existing provi
 The connection-scoped `IntegrationRegistry` constructs `IntegrationBase` providers.
 `MessageService` persists the integration-generated outgoing user ID **before**
 submission and passes an immutable per-turn `ChatContext` and `PromptRequest`
-into `PromptAsync`. `ChatContext.GetHistoryAsync` queries Core-owned chat
+into `PromptWithRecoveryAsync`. `ChatContext.GetHistoryAsync` queries Core-owned chat
 history on demand, including messages from other connections; integrations
 must not open Core storage directly. The `PromptResult` gives Core the
 assistant ID, complete reply text, returned model, optional provider
@@ -59,16 +59,15 @@ Streaming HTTP response bodies are incrementally framed as bounded SSE/NDJSON
 events inside Electron and delivered in order to C# while the request is active.
 An acknowledged, bounded event queue provides backpressure separately from
 best-effort progress snapshots; invalid frames and delivery failures fail
-explicitly. Headers-only GET probes avoid buffering large conversation bodies.
+explicitly. Headers-only GET probes are available when an endpoint needs only the response status.
 Shared signed binary transfer enforces destination/header validation, credential
 separation, redirect rejection and bounded upload/download streaming.
 
-ChatGPT Account models and projects use typed HTTP and C# normalization.
-Its prompt preparation, submission mapping, stream interpretation, reply
+`HttpAccountIntegrationBase<TEndpoints>` executes endpoint-defined account turns, including shared model catalog and preference caches, stream completion, and endpoint-selected reconciliation. ChatGPT Account models and projects use typed HTTP and C# normalization. ChatGPT completes eligible turns from the stream and uses one exact-turn conversation read when reconciliation or project verification is necessary. Grok retains its native browser operations.
+ChatGPT Account prompt preparation, submission mapping, stream interpretation, reply
 ancestry, citation handling, file processing and final conversation recovery
 are implemented in C#. The provider-specific JavaScript that remains owns
 authenticated browser fetch, request-local native Sentinel/conduit preparation
 and required browser-page security hooks. Uncertain prompt submissions are
 never automatically replayed. The existing provider-level model preference
-PATCH remains in place; concurrent distinct-model behavior awaits isolated
-live-provider verification.
+PATCH remains in place; isolated concurrent distinct-model requests returned the requested model IDs and independent replies. Reported model IDs do not independently establish the model used by the provider.

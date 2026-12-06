@@ -7,15 +7,6 @@ using Mezhs.Integrations.Browser;
 
 namespace Mezhs.Integrations.ChatGpt;
 
-internal sealed record ChatGptInputFile(string Path, string Name, string ContentType);
-internal sealed record ChatGptSendRequest(
-    string Prompt, string MessageId, string? ConversationId, string? ParentMessageId,
-    string? ProjectId, IReadOnlyList<ChatGptInputFile> Files);
-internal sealed record ChatGptSendResponse(
-    string Text, string ConversationId, string ParentMessageId,
-    string? ProjectId, string? ChatUrl, IReadOnlyList<BrowserArtifact>? Artifacts,
-    string? Model = null);
-
 internal readonly record struct ChatGptModelSelection(string Model, string? ThinkingEffort)
 {
     private const string Separator = "::thinking-effort=";
@@ -34,146 +25,130 @@ internal readonly record struct ChatGptModelSelection(string Model, string? Thin
         string.IsNullOrWhiteSpace(thinkingEffort) ? model : model + Separator + thinkingEffort;
 }
 
-/// <summary>
-/// ChatGPT's private API mapping and turn orchestration. Only request-local
-/// Sentinel/conduit generation and authenticated fetch stay inside Electron.
-/// </summary>
-internal static class ChatGptAccountProtocol
+// Provider mappings and turn-local state. The generic account base executes the calls.
+internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
 {
-    private static readonly HttpEndpoint<EmptyHttpRequest, JsonElement> Preference =
-        new(HttpMethod.Patch, "/backend-api/settings/user_last_used_model_config",
-            Interpret: _ => default);
+    private readonly ChatContext chat;
+    private readonly PromptRequest request;
+    private readonly bool isNew;
+    private readonly string? projectId, workspace, accountMarker;
+    private readonly ChatGptModelSelection selection;
+    private readonly string sessionId = Guid.NewGuid().ToString();
+    private readonly ChatGptExecution execution;
+    private readonly ChatGptStreamState stream;
+    private IReadOnlyList<ChatGptUploadedFile> uploads = [];
+    private ChatGptConversationResult? final;
 
-    private const string StreamEndpoint = "/backend-api/f/conversation";
-    private static readonly HttpEndpoint<JsonObject, string> ConversationStream =
-        new(HttpMethod.Post, StreamEndpoint, HttpResultFormat.ServerSentEvents);
-
-    public static Task<JsonElement> ApplyModelPreferenceAsync(
-        IChatBrowserTransport transport, ChatGptModelSelection selection, string? accountMarker,
-        Action<BrowserOperationProgress>? progress, CancellationToken cancellationToken)
+    internal ChatGptAccountProtocol(ChatContext chat, PromptRequest request, bool isNew,
+        string? projectId, string? workspace, string? accountMarker)
     {
-        progress?.Invoke(new("preparing", "Applying ChatGPT model selection."));
-        var path = Preference.Path + "?model_slug=" + Uri.EscapeDataString(selection.Model) +
-            (selection.ThinkingEffort is null ? "" :
-                "&thinking_effort=" + Uri.EscapeDataString(selection.ThinkingEffort));
-        return new BrowserHttpExecutor(transport).CallAsync(Preference with
-        {
-            Path = path,
-            NativeArgs = accountMarker is null ? null : new { AccountMarker = accountMarker }
-        }, request: null, cancellationToken: cancellationToken);
-    }
-
-    public static async Task<ChatGptSendResponse> SendAsync(
-        IChatBrowserTransport transport, ChatGptSendRequest request, bool isNew,
-        ChatGptModelSelection selection,
-        Action<BrowserOperationProgress>? progress, CancellationToken cancellationToken)
-    {
-        var http = new BrowserHttpExecutor(transport);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        progress?.Invoke(new("preparing", "Uploading files to ChatGPT."));
-        var uploads = await ChatGptAccountFiles.UploadAsync(http, request.Files,
-            cancellationToken);
-        var payload = BuildPayload(request, isNew, selection, uploads);
-        var sessionId = Guid.NewGuid().ToString();
-        var execution = new ChatGptExecution {
+        this.chat = chat;
+        this.request = request;
+        this.isNew = isNew;
+        this.projectId = projectId;
+        this.workspace = workspace;
+        this.accountMarker = accountMarker;
+        selection = ChatGptModelSelection.Parse(request.Model);
+        execution = new() {
             RequestedModel = selection.Model == "auto" ? null : selection.Model,
             RequestedThinkingEffort = selection.ThinkingEffort
         };
-        if (isNew && request.ProjectId is not null)
-        {
-            var initPayload = new JsonObject {
-                ["gizmo_id"] = request.ProjectId,
-                ["requested_default_model"] = null,
-                ["conversation_id"] = null,
-                ["timezone"] = Timezone(),
-                ["timezone_offset_min"] = OffsetMinutes(),
-                ["conversation_origin"] = null
-            };
-            var initialized = await http.CallAsync(new HttpEndpoint<JsonObject, JsonElement>(
-                HttpMethod.Post, "/backend-api/conversation/init",
-                Accept: "*/*", NativeHook: "chatgptWeb",
-                NativeArgs: new { ClientSessionId = sessionId }),
-                initPayload, cancellationToken: cancellationToken);
-            execution.InitializedDefaultModel = ChatGptJson.String(initialized,
-                "intended_default_model_slug", "default_model_slug");
-        }
+        stream = new(execution, Report, request.MessageId, isNew ? null : chat.ProviderId);
+        Report(new("preparing", "Checking ChatGPT account session."));
+    }
 
-        cancellationToken.ThrowIfCancellationRequested();
-        if (!Guid.TryParse(request.MessageId, out _))
-            throw new InvalidOperationException("ChatGPT request requires a persisted UUID message id.");
+    private void Report(BrowserOperationProgress progress) =>
+        chat.ReportActivity?.Invoke(new(progress.State, progress.Detail, progress.Analysis));
 
-        var stream = new ChatGptStreamState(execution, progress,
-            request.MessageId, request.ConversationId);
-        var streamFinished = false;
-        var prepare = BuildPreparePayload(payload);
-        progress?.Invoke(new("preparing", "Preparing ChatGPT turn and security requirements."));
-        try
-        {
-            // One POST. Native tokens live only inside the same browser operation.
-            await http.CallStreamAsync(ConversationStream, payload, stream.OnEvent,
-                nativeHook: "chatgptTurn",
-                nativeArgs: new { ClientSessionId = sessionId, Prepare = prepare },
-                turnMessageId: request.MessageId,
-                reportProgress: progress, cancellationToken: cancellationToken);
-            streamFinished = true;
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch (BrowserAuthorizationRequiredException) { throw; }
-        catch (BrowserRequestNotSubmittedException) { throw; }
-        catch (BrowserStreamProtocolException) { throw; }
-        catch (IntegrationAuthorizationRequiredException) { throw; }
-        catch (IntegrationHttpException error) when (!isNew &&
-            error.StatusCode == HttpStatusCode.NotFound &&
-            error.ProviderCode == "conversation_inaccessible")
-        {
-            throw new ConversationContinuationRejectedException(error);
-        }
-        catch (IntegrationHttpException) { throw; }
-        catch (Exception error)
-        {
-            if (stream.ConversationId is null && request.ConversationId is null)
-                throw new InvalidOperationException(
-                    "ChatGPT stream failed after submission; delivery may have succeeded, " +
-                    "so the turn must not be resent.", error);
-            progress?.Invoke(new("waiting", "Stream interrupted; reconciling existing conversation."));
-        }
+    public override string? PreferenceKey => selection.Model == "auto" ? null :
+        ChatGptModelSelection.Id(selection.Model, selection.ThinkingEffort);
 
-        var conversationId = stream.ConversationId ?? request.ConversationId;
-        if (string.IsNullOrEmpty(conversationId))
-            throw new InvalidOperationException("ChatGPT did not return a conversation id. " +
-                "The submission outcome is uncertain and must not be replayed.");
+    public override BrowserCall<JsonElement>? Preference
+    {
+        get
+        {
+            if (selection.Model == "auto") return null;
+            Report(new("preparing", "Applying ChatGPT model selection."));
+            return new(new(HttpMethod.Patch, "/backend-api/settings/user_last_used_model_config?model_slug=" +
+                Uri.EscapeDataString(selection.Model) + (selection.ThinkingEffort is null ? "" :
+                    "&thinking_effort=" + Uri.EscapeDataString(selection.ThinkingEffort)), Interpret: _ => default,
+                NativeArgs: accountMarker is null ? null : new { AccountMarker = accountMarker }));
+        }
+    }
 
-        cancellationToken.ThrowIfCancellationRequested();
-        var result = streamFinished && request.ProjectId is null
-            ? stream.TryGetReply()
-            : null;
-        if (result is null)
+    public override bool IsUnavailable(IntegrationHttpException error) =>
+        error.StatusCode == HttpStatusCode.NotFound && error.ProviderCode == "conversation_inaccessible";
+
+    public override async Task UploadAsync(BrowserHttpExecutor http, CancellationToken token)
+    {
+        Report(new("preparing", "Uploading files to ChatGPT."));
+        uploads = await ChatGptAccountFiles.UploadAsync(http, request.Files, token);
+    }
+
+    public override BrowserCall<JsonElement>? Initialize => !isNew || projectId is null ? null : new(
+        new(HttpMethod.Post, "/backend-api/conversation/init", Accept: "*/*", NativeHook: "chatgptWeb",
+            NativeArgs: new { ClientSessionId = sessionId }),
+        new JsonObject {
+            ["gizmo_id"] = projectId, ["requested_default_model"] = null, ["conversation_id"] = null,
+            ["timezone"] = Timezone(), ["timezone_offset_min"] = OffsetMinutes(), ["conversation_origin"] = null
+        });
+
+    public override BrowserCall<PromptResult> Send
+    {
+        get
         {
-            progress?.Invoke(new("retrieving", "Retrieving final ChatGPT response."));
-            result = await ChatGptConversationState.ReadAsync(http, conversationId,
-                request.MessageId, execution, cancellationToken);
+            if (!Guid.TryParse(request.MessageId, out _))
+                throw new InvalidOperationException("ChatGPT request requires a persisted UUID message id.");
+            var payload = BuildPayload(chat, request, isNew, projectId, selection, uploads);
+            Report(new("preparing", "Preparing ChatGPT turn and security requirements."));
+            return new(new(HttpMethod.Post, "/backend-api/f/conversation", HttpResultFormat.ServerSentEvents,
+                NativeHook: "chatgptTurn", NativeArgs: new { ClientSessionId = sessionId, Prepare = BuildPreparePayload(payload) }), payload);
         }
-        progress?.Invoke(new("completed", execution.CompletionDetail(), result.Analysis));
-        IReadOnlyList<BrowserArtifact> artifacts = [];
-        if (result.Files.Count > 0 || result.SandboxPaths.Count > 0)
+    }
+
+    public override void ObserveEvent(string data) => stream.OnEvent(data);
+    private string? ConversationId => isNew ? stream.ConversationId : chat.ProviderId;
+    public override HttpEndpoint<object, JsonElement>? Conversation => string.IsNullOrEmpty(ConversationId)
+        ? null : new(HttpMethod.Get, ConversationPath(ConversationId));
+    public override bool PollConversation => false;
+
+    public override PromptResult? CompleteStream() =>
+        projectId is null && stream.TryGetReply() is { } reply ? MapReply(reply) : null;
+
+    public override (PromptResult? Result, bool Active, string? ProgressKey) ObserveConversation(JsonElement value) =>
+        (ChatGptConversationState.Inspect(value, request.MessageId, execution) is { } reply ? MapReply(reply) : null, false, null);
+
+    private PromptResult MapReply(ChatGptConversationResult reply)
+    {
+        final = reply;
+        Report(new("completed", execution.CompletionDetail(), reply.Analysis));
+        return new PromptResult(reply.Text, reply.ParentMessageId, reply.Model ?? request.Model ?? "default",
+            ConversationId, [], reply.ParentMessageId, "https://chatgpt.com/c/"+ Uri.EscapeDataString(ConversationId!));
+    }
+
+    public override async Task<PromptResult> DownloadAsync(BrowserHttpExecutor http, PromptResult result,
+        CancellationToken token)
+    {
+        var reply = final ?? throw new InvalidOperationException("ChatGPT did not return a final response.");
+        IReadOnlyList<IntegrationOutputFile> artifacts = [];
+        if (reply.Files.Count > 0 || reply.SandboxPaths.Count > 0)
         {
-            progress?.Invoke(new("retrieving", "Downloading ChatGPT response attachments."));
-            artifacts = await ChatGptAccountFiles.DownloadAsync(http,
-                result.Files, conversationId, result.ParentMessageId, result.SandboxPaths,
-                progress, cancellationToken);
+            Report(new("retrieving", "Downloading ChatGPT response attachments."));
+            artifacts = await ChatGptAccountFiles.DownloadAsync(http, reply.Files, ConversationId!,
+                reply.ParentMessageId, reply.SandboxPaths, Report, token);
         }
-        return new ChatGptSendResponse(result.Text, conversationId,
-            result.ParentMessageId, result.ProjectId,
-            "https://chatgpt.com/c/" + Uri.EscapeDataString(conversationId),
-            artifacts, result.Model);
+        if (projectId is not null && !string.Equals(reply.ProjectId, projectId, StringComparison.Ordinal))
+            throw new InvalidOperationException($"ChatGPT created the chat outside project '{workspace}'.");
+        if (string.IsNullOrWhiteSpace(reply.ParentMessageId))
+            throw new InvalidOperationException("ChatGPT did not return the final assistant message id.");
+        return result with { Files = artifacts };
     }
 
     internal static string ConversationPath(string id) =>
         "/backend-api/conversation/" + Uri.EscapeDataString(id);
 
-    private static JsonObject BuildPayload(ChatGptSendRequest request, bool isNew,
-        ChatGptModelSelection selection, IReadOnlyList<ChatGptUploadedFile> uploaded)
+    private static JsonObject BuildPayload(ChatContext chat, PromptRequest request, bool isNew,
+        string? projectId, ChatGptModelSelection selection, IReadOnlyList<ChatGptUploadedFile> uploaded)
     {
         var parts = new JsonArray();
         var attachments = new JsonArray();
@@ -198,7 +173,7 @@ internal static class ChatGptAccountProtocol
             }
             attachments.Add(attachment);
         }
-        parts.Add(request.Prompt);
+        parts.Add(request.Text);
         var metadata = new JsonObject {
             ["selected_sources"] = new JsonArray(),
             ["serialization_metadata"] = new JsonObject {
@@ -222,7 +197,7 @@ internal static class ChatGptAccountProtocol
                 ["metadata"] = metadata
             }),
             ["model"] = selection.Model,
-            ["parent_message_id"] = isNew ? "client-created-root" : request.ParentMessageId,
+            ["parent_message_id"] = isNew ? "client-created-root" : chat.RemoteParentMessageId,
             ["client_prepare_state"] = "success",
             ["timezone_offset_min"] = OffsetMinutes(),
             ["timezone"] = Timezone(),
@@ -235,12 +210,12 @@ internal static class ChatGptAccountProtocol
             ["force_parallel_switch"] = "auto",
             ["local_function_names"] = new JsonArray("local.continue_in_work")
         };
-        if (!isNew) payload["conversation_id"] = request.ConversationId;
+        if (!isNew) payload["conversation_id"] = chat.ProviderId;
         if (isNew)
-            payload["conversation_mode"] = request.ProjectId is null
+            payload["conversation_mode"] = projectId is null
                 ? new JsonObject { ["kind"] = "primary_assistant" }
                 : new JsonObject { ["kind"] = "gizmo_interaction",
-                    ["gizmo_id"] = request.ProjectId };
+                    ["gizmo_id"] = projectId };
         if (selection.ThinkingEffort is not null)
             payload["thinking_effort"] = selection.ThinkingEffort;
         return payload;
@@ -249,39 +224,28 @@ internal static class ChatGptAccountProtocol
     private static JsonObject BuildPreparePayload(JsonObject payload)
     {
         var message = payload["messages"]?[0];
-        var rawParts = message?["content"]?["parts"]?.AsArray();
         var preparedParts = new JsonArray();
-        foreach (var part in rawParts ?? [])
+        foreach (var part in message?["content"]?["parts"]?.AsArray() ?? [])
             if (part is JsonValue value && value.TryGetValue<string>(out var text))
                 preparedParts.Add(text);
-        var result = new JsonObject {
-            ["action"] = payload["action"]?.DeepClone(),
-            ["parent_message_id"] = payload["parent_message_id"]?.DeepClone(),
-            ["model"] = payload["model"]?.DeepClone(),
-            ["client_prepare_state"] = "none",
-            ["client_prepare_dispatch"] = "debounced",
-            ["client_prepare_source"] = "composer_editor_state",
-            ["timezone_offset_min"] = payload["timezone_offset_min"]?.DeepClone(),
-            ["timezone"] = payload["timezone"]?.DeepClone(),
-            ["conversation_mode"] = payload["conversation_mode"]?.DeepClone() ??
-                new JsonObject { ["kind"] = "primary_assistant" },
-            ["system_hints"] = new JsonArray(),
-            ["partial_query"] = new JsonObject {
-                ["id"] = message?["id"]?.DeepClone(),
-                ["author"] = message?["author"]?.DeepClone(),
-                ["content"] = new JsonObject {
-                    ["content_type"] = "text", ["parts"] = preparedParts
-                }
-            },
-            ["supports_buffering"] = payload["supports_buffering"]?.DeepClone(),
-            ["supported_encodings"] = payload["supported_encodings"]?.DeepClone(),
-            ["client_contextual_info"] = ClientContext(),
-            ["local_function_names"] = payload["local_function_names"]?.DeepClone()
+
+        // Copy only fields shared by the two request schemas, not the entire send body.
+        var result = new JsonObject();
+        foreach (var key in new[] { "action", "parent_message_id", "model", "timezone_offset_min", "timezone",
+            "system_hints", "supports_buffering", "supported_encodings", "client_contextual_info", "local_function_names" })
+            result[key] = payload[key]?.DeepClone();
+        foreach (var key in new[] { "conversation_id", "thinking_effort" })
+            if (payload[key] is { } value) result[key] = value.DeepClone();
+        result["conversation_mode"] = payload["conversation_mode"]?.DeepClone() ??
+            new JsonObject { ["kind"] = "primary_assistant" };
+        result["client_prepare_state"] = "none";
+        result["client_prepare_dispatch"] = "debounced";
+        result["client_prepare_source"] = "composer_editor_state";
+        result["partial_query"] = new JsonObject {
+            ["id"] = message?["id"]?.DeepClone(),
+            ["author"] = message?["author"]?.DeepClone(),
+            ["content"] = new JsonObject { ["content_type"] = "text", ["parts"] = preparedParts }
         };
-        if (payload["conversation_id"] is { } id)
-            result["conversation_id"] = id.DeepClone();
-        if (payload["thinking_effort"] is { } effort)
-            result["thinking_effort"] = effort.DeepClone();
         return result;
     }
 
