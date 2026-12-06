@@ -99,17 +99,13 @@ The existing `ChatStore` JSON serialization will persist this property in the cu
 
 Do not change RichDocumentView, Registration, generated registry, command discovery or the rich document contract. Data is not a tag attribute. It must not be possible for model-authored attributes to replace it.
 
-### 4. Admit existing literal syntax
+### 4. Simplify generic attribute parsing
 
-**File:** `src/Mezhs.Api/RichUi/RichTagRegistry.cs`
-
-- Add optional `IReadOnlySet<string>? LiteralArrayAttributes { get; init; }` to RichTagDefinition.
-- Set it to refs for the existing Cite registration. Set Interactive to true. Keep only ref and refs as allowed attributes.
-
-**File:** `src/Mezhs.Api/RichUi/RichDocumentParser.cs`
-
-- Modify only TryParseAttributes. For an attribute registered in LiteralArrayAttributes, accept only an actual bounded literal array expression using the existing SafeLiteralReader. Reject quoted json: strings, bare attributes and non-array expressions for that attribute. Serialize with the existing json: encoding and retain the existing attribute size limit. Do not enable top-level arrays for other attributes.
-- Keep Parse, DispatchTag and ProcessContent unchanged. Do not add metadata to the parser.
+- Remove AllowedAttributes and LiteralArrayAttributes from RichTagDefinition and all registrations.
+- Accept bounded literal objects and arrays generically. Keep duplicate-name, unsafe attribute, syntax and resource-limit checks.
+- UI components own parameter semantics. Unused parameters remain inert. The SVG component retains its finite-language validation.
+- Agent command handlers reject nonempty parameter dictionaries before collecting commands. Keep structural containment and execution authority unchanged.
+- Cite accepts reference IDs through its existing component; model-authored source metadata cannot replace message Data.
 
 ### 5. Resolve and render in Cite
 
@@ -165,7 +161,7 @@ Verify optional `PromptResult.Data` transport to the completed message using a t
 
 **Server parser — `tests/Mezhs.RichUi.TestApp/Program.cs`**
 
-Cover quoted ref and literal refs arrays. Verify literal-array admission is limited to the registered attribute. Test quoted json: strings, bare refs, non-array refs expressions, attribute limits, arbitrary URL/title rejection and nested interactive links. Keep existing parser and Agent command containment tests.
+Cover quoted ref and literal refs arrays. Verify generic bounded arrays, malformed expressions, attribute limits, inert unknown parameters and nested interactive links. Keep existing parser and Agent command containment tests.
 
 **Frontend — `tests/rich-model-ui-rendering.test.cjs`**
 
@@ -187,7 +183,7 @@ New contracts:
 1. Optional JSON Data on PromptResult, StoredMessage and existing API message contracts.
 2. Optional opaque data on existing frontend message types and MarkdownContent.
 3. One message-scoped React context for data, separate from action authority.
-4. LiteralArrayAttributes on the existing tag registration.
+4. No per-tag attribute registration.
 
 The native search_result_groups structure is retained. No normalized source schema or separate resolver abstraction is introduced.
 

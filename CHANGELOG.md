@@ -2,6 +2,24 @@
 
 This changelog records project releases. One approved implementation merge creates one release version. Earlier work is recorded in Git history.
 
+## [0.12.0] - 2026-12-06
+
+### Changed
+- Consolidate Core, Agent and instruction configuration into shared YAML loading and typed configuration access. Remove redundant loaders and policy models.
+- Configure four additional Agent prompt templates in YAML while retaining fixed execution metadata, command enforcement and detached effective policy snapshots.
+- Ignore unused YAML keys, apply property defaults and validate consumed values on access. Preserve override merging and explicit configuration paths.
+- Permit configured Agent API network listeners while retaining the loopback default and Agent Web restrictions. Deployment must restrict access to trusted callers.
+
+### Verification and approval
+- Independent CodeReview #11 passed; the owner approved finalization of fbbdbf6b.
+- Integrated candidate: Agent API Release build passed with zero warnings and errors (14066); browser configuration, policy decoder, Core architecture and Agent architecture checks passed (14067). Codegraph regenerated with native parsing and zero fallback files (14065).
+- Earlier candidate checks included Core and Agent HTTP smoke and partial isolated live Gemini verification.
+
+### Known limitations
+- Standalone Agent configurations must provide initial, policyInstructions, truncationNotice and completionGuidance templates.
+- Remaining live command execution and continuation checks were waived by the owner after partial verification. No new authenticated provider, remote listener or personal deployment override verification was performed.
+- The earlier unrelated diagnostics assertion failure remains outside this task.
+
 ## [0.11.5] - 2026-12-05
 
 ### Changed

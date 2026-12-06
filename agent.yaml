@@ -1,4 +1,3 @@
-version: 1
 
 server:
   listen: http://127.0.0.1:5060
@@ -8,6 +7,17 @@ agentStorage: data/agent.sqlite
 workspace: .
 
 messages:
+  initial: |-
+    {bootstrap}Task:
+    {task}
+  policyInstructions: |+
+    Policy instructions:
+    {instructions}
+
+  truncationNotice: |-
+    [command result truncated in prompt; full result remains in execution history]
+  completionGuidance: |-
+    If all required actions are complete or further progress requires user input, report any remaining blockers or required owner decisions, then return <{done}> exactly once on a line by itself as your final Agent command. This signals completion of the current execution, not task success. Otherwise, continue execution.
   continue: |
     Continue the assigned agent task according to the applicable policy.
   policyCorrection: |

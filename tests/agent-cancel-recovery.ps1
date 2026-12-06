@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
 $temp = Join-Path ([System.IO.Path]::GetTempPath()) ('mezhs-cancel-recovery-' + [Guid]::NewGuid().ToString('N'))
@@ -86,23 +86,7 @@ try
     if (executor.Get(shellId).Status != ExecutionStatus.Running)
         throw new InvalidOperationException($"Shell did not reach Running before recovery: {executor.Get(shellId).Status}");
 
-    var options = new AgentOptions
-    {
-        Server = new() { Listen = "http://127.0.0.1:1" },
-        AgentStorage = agentPath,
-        Workspace = workspace,
-        Messages = new AgentRuntimeMessages
-        {
-            Continue = "continue",
-            PolicyCorrection = "policy",
-            CommandCorrection = "command",
-            CommandResults = "results",
-            ProtocolIntro = "protocol",
-            ShellContext = "shell"
-        },
-        Policies = new Dictionary<string, PolicyContext>()
-    };
-    var recovery = new AgentRecoveryState(new AgentStore(options), executor);
+    var recovery = new AgentRecoveryState(new AgentStore(agentPath), executor);
     recovery.Prepare();
 
     using (var connection = agentDatabase.Open())

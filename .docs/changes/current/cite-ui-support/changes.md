@@ -81,3 +81,12 @@ Execution: exec_28d869e215a54054b988e5f6b79a718d; continuation exec_901ce6437fe2
 - The isolated live test used seeded persisted fixture rows, not a live provider. The ChatStore suite separately verified the integration result through the real message worker. No provider work performed.
 - Corrected test setup only: explicit test builds, cmd.exe/PowerShell invocation, mock history count and trusted browser input. Initial synthetic click did not open a tab; subsequent trusted click passed. No production fix or cause claim.
 - Existing build/audit warnings were not investigated. All isolated hosts stopped and worktree removed (14120). Owner configuration edits preserved. No production changes. Testing PASS; hand off to CodeReview #8.
+
+
+### 2026-12-06 — 8 — CodeReview
+
+Execution: exec_09c1b597e9f948a2846a3fbe75fe2438
+
+- Owner approved removal of redundant attribute registration and continuation of the workflow.
+- Removed generic per-tag attribute allowlists and array admission metadata. Component semantics remain local; Agent command handlers reject parameters.
+- Reconciled current main and verified the merged working tree: Release build, ChatStore, 163 parser tests and 72 frontend/Chromium tests passed. No provider changes.

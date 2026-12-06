@@ -1,9 +1,6 @@
 using System.Text.RegularExpressions;
 using Mezhs.Agent.Commands;
-using Mezhs.Agent.Configuration;
 using Mezhs.Agent.Models;
-using Mezhs.Configuration;
-using YamlDotNet.RepresentationModel;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
 
@@ -18,73 +15,17 @@ public sealed class PolicyDecoder
         .Build();
 
     public IReadOnlyDictionary<string, PolicyContext> DecodePolicies(
-        YamlMappingNode policiesNode,
-        YamlMappingNode defaultMessages,
+        IReadOnlyDictionary<string, PolicySettings> policies,
         IReadOnlyDictionary<string, string>? instructionTexts = null)
     {
-        if (policiesNode.Children.Count == 0)
-            throw new InvalidOperationException("At least one agent policy must be configured.");
-
-        var result = new Dictionary<string, PolicyContext>(StringComparer.OrdinalIgnoreCase);
-        var messagesKey = new YamlScalarNode("messages");
-        foreach (var (key, node) in policiesNode.Children)
-        {
-            var id = (key as YamlScalarNode)?.Value?.Trim() ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(id))
-                throw new InvalidOperationException("Agent policy id cannot be empty.");
-            if (node is not YamlMappingNode policyNode)
-                throw new InvalidOperationException($"policies.{id} must be a YAML mapping.");
-
-            var messages = new YamlMappingNode();
-            YamlConfig.Merge(messages, defaultMessages);
-            if (policyNode.Children.TryGetValue(messagesKey, out var overrides))
-            {
-                if (overrides is not YamlMappingNode messageOverrides)
-                    throw new InvalidOperationException($"policies.{id}.messages must be a YAML mapping.");
-                YamlConfig.Merge(messages, messageOverrides);
-            }
-
-            var effective = new YamlMappingNode();
-            foreach (var entry in policyNode.Children)
-                effective.Add(entry.Key, entry.Value);
-            effective.Children[messagesKey] = messages;
-            var definition = YamlModelMapper.Map<PolicyDefinition>(effective, $"policies.{id}");
-
-            if (!result.TryAdd(id, Compile(id, definition, instructionTexts)))
-                throw new InvalidOperationException($"Duplicate agent policy id '{id}'.");
-        }
-        return result;
+        var result = policies.ToDictionary(entry => entry.Key, entry => Compile(entry.Key, entry.Value, instructionTexts), StringComparer.OrdinalIgnoreCase);
+        return new System.Collections.ObjectModel.ReadOnlyDictionary<string, PolicyContext>(result);
     }
 
-    private PolicyContext Compile(string id, PolicyDefinition definition, IReadOnlyDictionary<string, string>? instructionTexts)
+    private PolicyContext Compile(string id, PolicySettings settings, IReadOnlyDictionary<string, string>? instructionTexts)
     {
-        var commands = definition.Commands!;
-        var completion = definition.Completion!;
-        var limits = definition.Limits!;
-        var name = string.IsNullOrWhiteSpace(definition.Name) ? id : definition.Name.Trim();
-        var connectionId = definition.ConnectionId!.Trim();
-        var defaultModel = string.IsNullOrWhiteSpace(definition.DefaultModel)
-            ? null
-            : definition.DefaultModel.Trim();
-        var instructions = ExpandInstructions(id, definition.Instructions?.Trim() ?? string.Empty, instructionTexts);
-
-        var settings = new PolicySettings(
-            name,
-            connectionId,
-            defaultModel,
-            instructions,
-            new PolicyCommandSettings(
-                NormalizeCommandNames(commands.Allow, $"policies.{id}.commands.allow"),
-                NormalizeCommandNames(commands.Deny, $"policies.{id}.commands.deny")),
-            new PolicyEnvironmentSettings(
-                NormalizeEnvironmentNames(definition.Environment.Allow, $"policies.{id}.environment.allow")),
-            new PolicyCompletionSettings(
-                completion.RequireDone,
-                NormalizeCommandNames(
-                    completion.RequiredSuccessfulCommands,
-                    $"policies.{id}.completion.requiredSuccessfulCommands")),
-            new PolicyLimitsSettings(limits.CommandTimeoutSeconds),
-            definition.Messages!);
+        var instructions = ExpandInstructions(id, settings.Instructions, instructionTexts);
+        settings = settings.WithInstructions(instructions);
 
         return new PolicyContext(
             id,
@@ -202,39 +143,4 @@ public sealed class PolicyDecoder
         return string.Join("\n", rules);
     }
 
-    private static IReadOnlyList<string> NormalizeCommandNames(
-        IEnumerable<string>? values,
-        string path)
-    {
-        var result = new List<string>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var raw in values ?? [])
-        {
-            var value = raw?.Trim().ToUpperInvariant() ?? string.Empty;
-            if (!Registry.TryGet(value, out var definition) || definition.Behavior == CommandBehavior.Complete)
-                throw new InvalidOperationException($"{path} contains unknown executable command '{raw}'.");
-            if (seen.Add(value))
-                result.Add(value);
-        }
-        return result;
-    }
-
-    private static IReadOnlyList<string> NormalizeEnvironmentNames(
-        IEnumerable<string>? values,
-        string path)
-    {
-        var result = new List<string>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var raw in values ?? [])
-        {
-            var value = raw?.Trim() ?? string.Empty;
-            if (value.Length == 0 || value.Contains('=') || value.Contains('\0'))
-                throw new InvalidOperationException($"{path} contains invalid environment variable name '{raw}'.");
-            if (value.StartsWith("MEZHS_", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException($"{path} cannot allow reserved MEZHS_ environment variable '{value}'.");
-            if (seen.Add(value))
-                result.Add(value);
-        }
-        return result;
-    }
 }

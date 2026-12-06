@@ -2,7 +2,7 @@
 
 `Mezhs.Agent.Api` can execute policy-approved commands on the host operating system. That is an intentional capability boundary, not a sandbox.
 
-The current Agent API trust boundary is the local machine. Both `Mezhs.Agent.Api` and `Mezhs.Agent.Web` must bind only to loopback addresses, and Agent Web may proxy only to a loopback Agent API. There is deliberately no bearer-token layer between these cooperating local processes; if MEŽS later gains a remotely reachable Agent entry point, authentication belongs at that external boundary.
+Agent API defaults to loopback but can bind to a configured network address. The deployment environment must restrict access to trusted callers and provide authentication and authorization for remote access. The API has no built-in bearer-token authentication and can execute shell commands with the host user privileges. Agent Web remains loopback-only and may proxy only to a loopback Agent API.
 
 Loopback does not make external event content trusted. A future WhatsApp/Jira/reminder listener may feed untrusted text into a local Agent. Policies for those sources must therefore expose only the capabilities they are intended to have; unrestricted `SH` still means the privileges of the account running MEŽS Agent. Prefer narrow structured tools or real OS isolation where an external source must not have host-shell authority.
 

@@ -571,11 +571,9 @@ test("unknown presentation attributes remain inert data for their owning control
   assert.doesNotMatch(output, /(?:futureTheme|futureTone|data-mezhs-future)/);
 });
 
-test("invalid SVG/editor/event attributes render diagnostics instead of host components", () => {
+test("invalid SVG and unsafe event attributes render diagnostics", () => {
   for (const source of [
     '<svg futureTheme="violet"><rect width="2" height="2" /></svg>',
-    '<CodeBlock unexpected="value">\nraw\n</CodeBlock>',
-    '<WritingBlock variant="document" unexpected="value">\nraw\n</WritingBlock>',
     '<box style="color:red">no</box>',
     '<box onClick="alert(1)">no</box>',
   ]) {
@@ -680,7 +678,9 @@ test("Cite uses host fallback, escaped title and only message-scoped data", () =
   assert.deepEqual(slots(adjacent), ["link","unavailable","unavailable"]);
   assert.deepEqual(slots(html(cite, {document})), ["unavailable"]);
   const spoofed = '<Cite ref="turn0search0" data="https://evil.test"/>';
-  assert.doesNotMatch(html(spoofed, {data}), /href=/);
+  assert.ok(html(spoofed, {data}).includes('href="https://example.test"'));
+  assert.doesNotMatch(html(spoofed, {data}), /evil\.test/);
+  assert.deepEqual(slots(html(spoofed)), ["unavailable"]);
   for (const input of ['<Cite/>','<Cite refs={[]}/>','<Cite ref="" refs={["turn0search0"]}/>','<Cite ref="turn0search0" refs={[]}/>']) {
     assert.deepEqual(slots(html(input, {data})), ["unavailable"], input);
   }

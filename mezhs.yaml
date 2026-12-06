@@ -1,10 +1,8 @@
-version: 1
 
 server:
   listen: http://127.0.0.1:5050
 
 transport:
-  type: electron
   idleMinutes: 15
   electronDirectory: electron
 

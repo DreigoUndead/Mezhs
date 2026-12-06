@@ -14,7 +14,7 @@ public sealed class AgentAttachmentStaging(
     AgentStore store,
     FileStore files,
     IntegrationRegistry integrations,
-    AgentOptions options)
+    string workspace)
 {
     private static readonly FileExtensionContentTypeProvider ContentTypes = new();
 
@@ -49,7 +49,7 @@ public sealed class AgentAttachmentStaging(
             // Validate *all* paths before importing any file.
             var imports = paths.Select(path =>
             {
-                var fullPath = Path.GetFullPath(path, options.Workspace);
+                var fullPath = Path.GetFullPath(path, workspace);
                 if (!File.Exists(fullPath))
                     throw new FileNotFoundException("Attachment file does not exist.", fullPath);
                 if (!ContentTypes.TryGetContentType(fullPath, out var contentType))

@@ -94,11 +94,9 @@ try {
     $data = (Join-Path $temp 'generic-data').Replace('\', '/')
     $electron = (Join-Path $root 'electron').Replace('\', '/')
     @"
-version: 1
 server:
   listen: http://0.0.0.0:52951
 transport:
-  type: electron
   idleMinutes: 1
   electronDirectory: $electron
 storage:

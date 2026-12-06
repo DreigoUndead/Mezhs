@@ -61,3 +61,14 @@ Continuation: exec_901ce6437fe24100880d2b596103d756
 - Release build emitted a WhatsApp CS0114 warning and npm audit warnings; these are not investigated in this task. Provider extraction and provider-specific tests remain outside approved scope.
 - Stopped all isolated processes, released listeners and removed the temporary worktree (14120). Original local agent.yaml and instructions.yaml edits preserved. No production files changed.
 - Next role: CodeReview #8.
+
+
+### #8 — CodeReview
+
+Execution: exec_cf66787ac351460ca64c107bc9e2a5cc
+Owner correction and approval: exec_09c1b597e9f948a2846a3fbe75fe2438
+
+- Reviewed the shared Cite implementation and reconciled main 05d43481 in an isolated worktree. Regenerated the conflicting Codegraph and adapted two test fixture constructor calls to the current configuration contract.
+- Removed per-tag attribute allowlists and literal-array registrations. Retained generic syntax and resource limits. Moved command parameter rejection to the Agent command handler.
+- Release solution build PASS with zero warnings and errors; ChatStore and Core/Agent projection PASS (14225). RichUi 163/163 PASS (14215); frontend rendering and Chromium regressions 72/72 PASS (14224). Corrected a test assertion syntax error before the successful run.
+- Prior independent live fixture verification applies to 15e84bc8. Provider source extraction remains outside scope. Owner approved the correction and gate. Original local configuration edits remain untouched.

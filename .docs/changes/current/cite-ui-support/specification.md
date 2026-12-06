@@ -38,3 +38,8 @@ The shared renderer currently shows an unavailable-source indicator for every Ci
 - After reload, Cite resolves the same citations from the stored message without a provider request or a separate store. Existing messages with no data still show safe unavailable indicators.
 - Automated tests cover optional data transport, storage and projection, parser/security regressions and shared rendering. Live application tests use isolated fixture-backed messages to verify both hosts, navigation and reload. No provider-specific implementation or verification is required.
 - Existing native citation markers, ordinary Markdown, rich UI and Agent command authority retain their behavior.
+
+## Owner-approved parser simplification
+
+- Remove per-tag attribute allowlists and literal-array registration. Keep generic bounded syntax checks and component-owned parameter semantics.
+- Preserve strict Agent command parameter rejection and structural containment. Unknown presentation parameters cannot provide citation evidence.

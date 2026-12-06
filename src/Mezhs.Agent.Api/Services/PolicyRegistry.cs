@@ -4,12 +4,19 @@ using Mezhs.Agent.Policy;
 
 namespace Mezhs.Agent.Services;
 
-public sealed class PolicyRegistry(AgentOptions options)
+public sealed class PolicyRegistry
 {
+    private readonly IReadOnlyDictionary<string, PolicyContext> _policies;
+
+    public PolicyRegistry(IReadOnlyDictionary<string, PolicySettings> policies, IReadOnlyDictionary<string, string> instructionTexts)
+    {
+        _policies = new PolicyDecoder().DecodePolicies(policies, instructionTexts);
+    }
+
     public PolicyContext Get(string policyId)
     {
         policyId = policyId?.Trim() ?? string.Empty;
-        if (!options.Policies.TryGetValue(policyId, out var policy))
+        if (!_policies.TryGetValue(policyId, out var policy))
             throw new ResourceNotFoundException($"Agent policy '{policyId}' was not found.");
         return policy;
     }
@@ -27,7 +34,7 @@ public sealed class PolicyRegistry(AgentOptions options)
     }
 
     public IReadOnlyList<AgentPolicyView> GetViews() =>
-        options.Policies.Keys
+        _policies.Keys
             .Select(GetView)
             .ToArray();
 
