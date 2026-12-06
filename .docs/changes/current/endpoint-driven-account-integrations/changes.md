@@ -65,3 +65,7 @@ Tested revision `d0d67460f3b7d5c330d9343df23719b3ee4542da`; production candidate
 ### 2026-12-06 — Owner-requested main synchronization
 
 Merged main `131a9281dd7c62e56759e06d6c740d96c576b7b9` into task head `2bbc64dad4838afb271c3bf9d2c3ed5e1c9d7b39` as merge commit `bd2190543e67cc35f0217df938d91a00360e15fa` (14285–14295). Only generated Codegraph conflicted; retained main graph for automatic regeneration by GitHub Actions. Source and test changes merged automatically. Release build passed (14288; existing WhatsApp warning and npm audit notices), Node 149/149 passed, all 14 integration/configuration/architecture PowerShell suites passed (14289), and rich UI rendering tests 52/52 passed (14291). No manual production corrections. Previous live evidence applies to the pre-merge revision; live tests were not repeated. Existing accepted limitations remain. Owner requested branch synchronization only; no main merge or release.
+
+### 2026-12-06 — Owner acceptance
+
+Owner execution `exec_6926dddfeb93418ab2ee264cc3afa52e`: accepts the remaining endpoint-driven implementation. Existing image-format-specific header parsing and the need for client-supplied image dimensions are to be investigated as a separate task, beginning with an independent Plan agent. No image-handling change belongs to this task. Previously recorded testing limitations remain unchanged. Owner acceptance permits the existing task to proceed to Finalization under the project release procedure.
