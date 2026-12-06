@@ -4720,6 +4720,14 @@
       "from": 200,
       "to": {
         "type": "external",
+        "name": "Mezhs.Integrations"
+      },
+      "raw": "Mezhs.Integrations"
+    },
+    {
+      "from": 200,
+      "to": {
+        "type": "external",
         "name": "System.Diagnostics"
       },
       "raw": "System.Diagnostics"
@@ -5067,6 +5075,14 @@
         "name": "System.Text.Json"
       },
       "raw": "System.Text.Json"
+    },
+    {
+      "from": 226,
+      "to": {
+        "type": "external",
+        "name": "System.Text.Json.Serialization"
+      },
+      "raw": "System.Text.Json.Serialization"
     },
     {
       "from": 227,
