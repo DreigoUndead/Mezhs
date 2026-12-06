@@ -62,3 +62,9 @@ Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
 - Corrected: Reject external compiler sources, embedded resources and assembly references in provider projects. Normalize the provider verification input to one absolute path before building the admission manifest.
 - Rechecked: 149 Node tests, real Electron and Core, V2, crash-start reconciliation, held SQLite write lock, and provider verification with an absolute intermediate output path passed. Live signed-in verification is pending access to an isolated test session.
 - Independent re-review: The reviewer confirmed the verified renderer links, startup marker recovery, provider input restrictions, and normalized build path. No code blocker remains in the shipped provider graph.
+
+### 2026-12-07 — Sync with main
+
+- Incorporated MEŽS v0.15.0 and kept main's endpoint-driven account flow. The shared account send path passes the existing message ID into Electron request capture. ChatGPT retains its safe progress categories and records the prepare response shape and validation in history.
+- Passed the Agent API Release build, both production Web builds, 154 Node tests, the real Electron-to-Core loopback probe, the typed ChatGPT protocol checks for new and continued turns, and the Chromium checks for Request history and chat retry.
+- Authenticated ChatGPT verification for request history remains open.

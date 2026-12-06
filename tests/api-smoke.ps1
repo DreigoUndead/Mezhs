@@ -391,19 +391,26 @@ try {
         throw "Unexpected persisted assistant models: $($assistantModels -join ',')."
     }
 
-    $replay = Invoke-RestMethod -Method Post -Uri "$baseUrl/v1/messages/$($created.messageId)/replay"
-    if ($replay.replayOfMessageId -ne $created.messageId) { throw 'Replay linkage failed.' }
-    if ($replay.connectionId -ne 'test') { throw 'Replay did not retain the original request connection.' }
-    if ($replay.model -ne 'mock-fast') { throw 'Replay did not retain the original request model.' }
+    foreach ($originalRequest in @($created, $second)) {
+        $replay = Invoke-RestMethod -Method Post -Uri "$baseUrl/v1/messages/$($originalRequest.messageId)/replay"
+        if ($replay.replayOfMessageId -ne $originalRequest.messageId -or $replay.chatId -ne $originalRequest.chatId -or
+            $replay.messageId -eq $originalRequest.messageId) { throw 'Replay linkage failed.' }
+        if ($replay.connectionId -ne $originalRequest.connectionId) { throw 'Replay did not retain the original request connection.' }
+        if ($replay.model -ne $originalRequest.model) { throw 'Replay did not retain the original request model.' }
+        if ($replay.content -ne $originalRequest.content -or
+            ($replay.files.fileId -join ',') -ne ($originalRequest.files.fileId -join ',')) {
+            throw 'Replay did not retain the original prompt and attachments.'
+        }
 
-    $deadline = [DateTimeOffset]::UtcNow.AddSeconds(10)
-    do {
-        $replayCompleted = Invoke-RestMethod -Uri "$baseUrl/v1/messages/$($replay.messageId)"
-        if ($replayCompleted.status -eq 'Completed') { break }
-        if ($replayCompleted.status -eq 'Failed') { throw $replayCompleted.error }
-        if ([DateTimeOffset]::UtcNow -ge $deadline) { throw 'Replay polling timed out.' }
-        Start-Sleep -Milliseconds 50
-    } while ($true)
+        $deadline = [DateTimeOffset]::UtcNow.AddSeconds(10)
+        do {
+            $replayCompleted = Invoke-RestMethod -Uri "$baseUrl/v1/messages/$($replay.messageId)"
+            if ($replayCompleted.status -eq 'Completed') { break }
+            if ($replayCompleted.status -eq 'Failed') { throw $replayCompleted.error }
+            if ([DateTimeOffset]::UtcNow -ge $deadline) { throw 'Replay polling timed out.' }
+            Start-Sleep -Milliseconds 50
+        } while ($true)
+    }
 
     Invoke-RestMethod `
         -Method Patch `

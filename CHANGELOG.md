@@ -2,6 +2,22 @@
 
 This changelog records project releases. One approved implementation merge creates one release version. Earlier work is recorded in Git history.
 
+## [0.15.0] - 2026-12-07
+
+### Added
+
+- Add separate error and warning boxes to the shared chat interface. Errors start collapsed at their first line. Activity warnings show their full text.
+- Add **Retry** beside replayable errors in Core Web. It sends a new request using the original prompt, connection, model, and attachments and preserves the original message in history.
+
+### Verification and approval
+
+- Independent live testing verified Core Retry and keyboard disclosure in both Web interfaces. Agent warning rendering was verified with a seeded activity event. Independent Code Review passed and the owner approved the implementation for release. See the [verification record](.docs/changes/implemented/chat-error-retry/steps.md).
+- The integrated release passed both Web builds, the Core API build and smoke test, and 57 chat, model, and rich UI regression checks.
+
+### Known limitations
+
+- Core Web can use Agent API. Agent recovery considers the latest chat message, which can include a Core replay. Command re-execution in that mixed-host recovery scenario was outside the live verification.
+
 ## [0.14.0] - 2026-12-06
 
 ### Added
