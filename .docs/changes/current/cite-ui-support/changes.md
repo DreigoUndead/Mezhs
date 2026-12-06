@@ -71,3 +71,13 @@ Execution: exec_2a9715c9ccf6404bab05adcfd9cc8ac7
 - The Development execution reported Release build PASS, optional Data persistence PASS, rich UI parser 163/163 PASS and frontend rendering 52/52 PASS.
 - Live fixture-backed verification in Web and Agent Web, citation navigation and reload remain pending.
 - Existing local changes to agent.yaml and instructions.yaml were not included in the task commits.
+
+### 2026-12-06 — 7 — Testing
+
+Execution: exec_28d869e215a54054b988e5f6b79a718d; continuation exec_901ce6437fe24100880d2b596103d756.
+
+- Independent testing PASS at 15e84bc8eca8b66f6cc7b9771947b63595eadec7: Release build (14109), ChatStore, RichUi, frontend rendering, browser regression and Agent Web shared UI suites (14110).
+- Live fixture-backed Core and Agent API restart and projection PASS (14117). Actual production Web and Agent Web with isolated Chromium: titles and host fallback, order and duplicates, missing and unsafe source fallback, message isolation, trusted click navigation and reload PASS (14119).
+- The isolated live test used seeded persisted fixture rows, not a live provider. The ChatStore suite separately verified the integration result through the real message worker. No provider work performed.
+- Corrected test setup only: explicit test builds, cmd.exe/PowerShell invocation, mock history count and trusted browser input. Initial synthetic click did not open a tab; subsequent trusted click passed. No production fix or cause claim.
+- Existing build/audit warnings were not investigated. All isolated hosts stopped and worktree removed (14120). Owner configuration edits preserved. No production changes. Testing PASS; hand off to CodeReview #8.
