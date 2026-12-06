@@ -53,3 +53,13 @@ Independent live verification passed at `9672839f`, which has the same productio
 Execution: `chat_box_code_review`
 
 Independent Code Review of `330a1bea` confirmed the separate controls, preserved warning status, unchanged replay eligibility, and per-conversation duplicate-click protection. Verified that the reviewed production files match the live-tested files and that the original implementation commit `3951f749` remains in history. Owner approval of the reviewed implementation is pending.
+
+### #8 — Finalize
+
+Execution: `chat-error-retry`
+
+The owner approved the reviewed implementation and requested integration into `main`. GitHub added Codegraph commit `5ac06e04` after the reviewed candidate was published. The application and test files match the approved candidate `cdad3319`.
+
+The owner was informed that Core Web can target Agent API. Agent recovery considers the latest chat message and does not exclude Core replay, so this mixed-host recovery case does not have a guarantee against re-execution. The independent verification covered Core replay in a Core chat and Agent Web error and warning rendering.
+
+The task adds backward-compatible Web controls. The release uses a MINOR version bump.
