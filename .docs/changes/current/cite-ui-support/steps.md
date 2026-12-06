@@ -35,3 +35,15 @@ Execution: exec_e6e15e5d8d7c4a7aa63c2951ae0630f5
 Owner decision: exec_20a35330a657412e99c776a2031c1993
 
 Independent review passed. Owner approved Development with all provider implementation changes and provider-specific verification removed. The shared design remains intact; fixture-backed verification replaces live provider source extraction. No production code changed.
+
+### #6 — Development
+
+Execution: exec_2a9715c9ccf6404bab05adcfd9cc8ac7
+
+- Implemented the approved shared-only Cite design.
+- Added persistence, parser and frontend regression tests.
+- Updated the Core, integration and supported rich UI documentation.
+- Development reported Release build PASS, optional Data persistence PASS, rich UI parser 163/163 PASS and frontend rendering 52/52 PASS.
+- Live Web and Agent Web fixture-backed tests, citation navigation and reload remain pending.
+- No provider implementation was added. Existing local agent.yaml and instructions.yaml changes were preserved.
+- Next role: Testing #7.
