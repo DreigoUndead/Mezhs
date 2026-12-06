@@ -260,7 +260,7 @@ setTimeout(run, 100);
 `.replace("__MEZHS_TITLE_SOURCE__", JSON.stringify(titleSource))
   .replace("__MEZHS_TITLE_DOCUMENT__", JSON.stringify(titleDocument));
 
-const renameSource = String.raw`
+const coreChatSource = String.raw`
 import React from "react";
 import { createRoot } from "react-dom/client";
 import MezhsChatApp from "./node_modules/@mezhs/web-lib/src/MezhsChatApp";
@@ -273,6 +273,16 @@ const makeChat = (id, title) => ({
 });
 let categories = [{ categoryId: "group-a", name: "Alpha", color: "#abcdef", createdAt: now }];
 let chats = [makeChat("chat-a", "First chat"), makeChat("chat-b", "Second chat")];
+const firstLine = "The provider could not respond.";
+const errorDetail = "Provider error detail";
+const failed = {
+  chatId: "chat-a", messageId: "failed-request", connectionId: "no-provider",
+  role: "user", origin: "human", content: "Try this", status: "Failed",
+  createdAt: now, files: [], error: firstLine + "\r\n" + errorDetail,
+};
+const retry = { ...failed, messageId: "retried-request", status: "Running", error: undefined };
+let replayRequests = 0;
+let finishRetry = false;
 const json = value => Promise.resolve(new Response(JSON.stringify(value), {
   status: 200, headers: { "Content-Type": "application/json" },
 }));
@@ -280,9 +290,19 @@ window.fetch = (url, init = {}) => {
   const endpoint = new URL(String(url), location.href).pathname;
   const method = String(init?.method || "GET").toUpperCase();
   if (endpoint === "/health") return json({ status: "ok" });
-  if (endpoint === "/v1/connections" && method === "GET") return json([]);
+  if (endpoint === "/v1/connections" && method === "GET")
+    return json([{ id: "no-provider", name: "Mock", integration: "mock", requiresLogin: false }]);
+  if (endpoint === "/v1/connections/no-provider/models" && method === "GET") return json([]);
   if (endpoint === "/v1/categories" && method === "GET") return json(categories);
   if (endpoint === "/v1/chats" && method === "GET") return json(chats);
+  if (endpoint === "/v1/chats/chat-a" && method === "GET") return json(chats[0]);
+  if (endpoint === "/v1/chats/chat-a/messages" && method === "GET") return json([failed]);
+  if (endpoint === "/v1/messages/failed-request/replay" && method === "POST") {
+    replayRequests++;
+    return json(retry);
+  }
+  if (endpoint === "/v1/messages/retried-request" && method === "GET")
+    return json(finishRetry ? { ...retry, status: "Completed" } : retry);
   if (endpoint === "/v1/chats/chat-b" && method === "PATCH") {
     chats[1].title = JSON.parse(init.body).title;
     return json(chats[1]);
@@ -329,6 +349,27 @@ async function run() {
     check(document.querySelectorAll(".chat-title")[1].textContent === expected, "Renamed chat changed position");
     document.querySelectorAll(".chat-options")[1].click();
     steps.push("rename-tail-truncation");
+
+    document.querySelector(".chat-open").click();
+    await waitFor(() => document.querySelector(".message-error"), "failed chat request");
+    const errorRow = document.querySelector(".message-error");
+    const details = errorRow.querySelector("details");
+    const summary = details.querySelector("summary");
+    const retryButton = errorRow.querySelector("button");
+    check(!details.open && summary.textContent === firstLine, "Failed request did not start collapsed at its first line");
+    summary.click();
+    check(details.open && details.innerText.includes(errorDetail), "Opening error did not show the details");
+    summary.click();
+    check(!details.open, "Error could not be collapsed again");
+    check(retryButton?.textContent === "Retry", "Retry button missing from the error row");
+    retryButton.click();
+    retryButton.click();
+    await waitFor(() => retryButton.disabled, "retry in progress");
+    check(replayRequests === 1 && !details.open, "Retry repeated the POST or opened the error");
+    finishRetry = true;
+    await waitFor(() => !retryButton.disabled, "retry completion");
+    check(document.querySelectorAll("article.message").length === 2, "Retried request was not added to the conversation");
+    steps.push("collapsed-error-and-replay");
     report("pass", steps.join(", "));
   } catch (error) {
     report("fail", String(error?.stack || error));
@@ -397,7 +438,8 @@ test("real Chromium rendering: drafts, scroll transitions, controls and title la
   ]) assert.ok(report.includes(scenario), "Missing Chromium scenario: " + scenario);
 });
 
-test("Chromium chat rename: tail truncation, caret and list position", { timeout: 70000 }, () => {
-  const report = runBrowser(renameSource, "chat-rename-harness.tsx", "mezhs-chat-rename-", 15000);
+test("Chromium Core chat: rename, collapsed errors and retry", { timeout: 70000 }, () => {
+  const report = runBrowser(coreChatSource, "core-chat-harness.tsx", "mezhs-core-chat-", 15000);
   assert.ok(report.includes("rename-tail-truncation"));
+  assert.ok(report.includes("collapsed-error-and-replay"));
 });

@@ -83,6 +83,23 @@ export function modelActivityLabel(activity?: string | null, detail?: string | n
   }
 }
 
+export function ChatMessageError({ error, onRetry, retryDisabled }: {
+  error: string;
+  onRetry?: () => void;
+  retryDisabled?: boolean;
+}) {
+  const [firstLine, ...detailLines] = error.split(/\r\n?|\n/);
+  return (
+    <div className="message-error">
+      <details>
+        <summary>{firstLine.trim() ? firstLine : "Message error"}</summary>
+        {detailLines.length > 0 && <div className="message-error-detail">{detailLines.join("\n")}</div>}
+      </details>
+      {onRetry && <button type="button" className="message-retry" onClick={onRetry} disabled={retryDisabled}>Retry</button>}
+    </div>
+  );
+}
+
 export function ChatTranscript({
   messages,
   apiBaseUrl = "",
@@ -143,7 +160,10 @@ export function ChatTranscript({
             )}
             {message.activityHistory?.filter((activity) => activity.state === "warning" && activity.detail)
               .map((activity) => <p key={activity.at} className="message-warning" role="status">{activity.detail}</p>)}
-            {message.error && <p className="message-error">{message.error}</p>}
+            {message.error && <ChatMessageError error={message.error}
+              onRetry={onReplay && message.role === "user" && terminalStatuses.has(message.status)
+                ? () => onReplay(message.messageId) : undefined}
+              retryDisabled={replayDisabled} />}
             {message.analysis && (
               <details className="message-analysis">
                 <summary>Model analysis</summary>
@@ -151,7 +171,7 @@ export function ChatTranscript({
               </details>
             )}
             {renderMessageFooter?.(message)}
-            {onReplay && message.role === "user" && terminalStatuses.has(message.status) && (
+            {onReplay && !message.error && message.role === "user" && terminalStatuses.has(message.status) && (
               <button className="replay" onClick={() => onReplay(message.messageId)} disabled={replayDisabled}>Replay request</button>
             )}
           </div>
