@@ -157,3 +157,17 @@ Created proposed design.md at `f172e5223bd1a5a147fc183472105fa4a7f1ac5f`. Owner 
 Execution: exec_85f5eaeb89734f808332230724a1713f
 
 Owner accepted option A. Static genuine frontend call-site analysis and controlled isolated live dimension-omission evidence are sufficient for the Design gate. The authenticated native composer trace remains incomplete. Updated specification.md, design.md and changes.md. Linux, memory, cancellation and all final candidate live acceptance tests remain mandatory. No production implementation approved or performed. Next: independent PlanReview #4.
+
+### #4 — PlanReview
+
+Execution: exec_45dac9ca58dd43b1900d00de3681f443
+
+Reviewed specification, design, accepted changes, and source at main `15cf6e87ccd152b244c71cf56b6b87787539ce18` using connected GitHub. The local checkout did not contain the task directory (14428); the operating branch does. The branch was 20 commits ahead and 48 behind main before review. Reconciliation remains mandatory before implementation.
+
+Batman/Catwoman: the evidence supports retaining dimensions in image pointers and removing duplicate attachment dimensions. The isolated Chromium approach preserves original bytes and avoids private provider exports and a new dependency. A separate metadata operation preserves pre-registration rejection and the signed transfer contract. Do not fold dimensions into signed upload results or create another operation manager.
+
+Confirmed defect in the proposed operation routing: main electron/main.js:392–435 resolves a provider context before invokeProvider; lines 465–510 invoke provider stop and retire the context on cancellation. ElectronBrowserTransport.cs:206–227 requests stop before cancel on token cancellation and also requests cancel on failures. The previous design cannot guarantee its local-only cleanup through this path. Corrected design: dispatch the reserved local operation before context resolution, reuse existing operation state and AbortSignal, return notActive from stop, and leave provider cancellation/context semantics unchanged. No public API or second operation manager. This is a material lifecycle correction; repeat independent PlanReview before owner approval.
+
+Additional corrections: explicit network allowlist and page CSP, safe mapping of local exceptions before the host exposes error stacks, host-level cancellation/isolation tests, and process-tree resource measurements with an enforceable limit. A compressed byte cap and observed early dimensions alone do not establish a safe memory bound. No new pixel limit or waiver selected. Linux remains unverified; incomplete authenticated composer trace remains explicitly accepted for the Design gate only. No production changes or tests performed in PlanReview. Design correction commit: `42de4419fafa3b77950c1d12fcb34362c77e5be9`.
+
+Next: independent PlanReview #5, then owner approval if review succeeds.
