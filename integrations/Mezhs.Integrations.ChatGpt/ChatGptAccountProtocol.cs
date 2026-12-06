@@ -87,13 +87,7 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
 
     public override BrowserCall<JsonElement>? Initialize => !isNew || projectId is null ? null : new(
         new(HttpMethod.Post, "/backend-api/conversation/init", Accept: "*/*", NativeHook: "chatgptWeb",
-            NativeArgs: new { ClientSessionId = sessionId }, Interpret: body =>
-            {
-                using var document = JsonDocument.Parse(body);
-                execution.InitializedDefaultModel = ChatGptJson.String(document.RootElement,
-                    "intended_default_model_slug", "default_model_slug");
-                return document.RootElement.Clone();
-            }),
+            NativeArgs: new { ClientSessionId = sessionId }),
         new JsonObject {
             ["gizmo_id"] = projectId, ["requested_default_model"] = null, ["conversation_id"] = null,
             ["timezone"] = Timezone(), ["timezone_offset_min"] = OffsetMinutes(), ["conversation_origin"] = null
