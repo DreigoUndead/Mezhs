@@ -36,4 +36,14 @@ Added separate error and warning controls and connected them to the chat message
 
 - Core Web and Agent Web passed TypeScript and production Vite builds.
 - Chromium and model mismatch tests passed. The browser test covered the separate boxes, long error summary, expansion, duplicate-click protection, and draft preservation.
-- The Core API smoke test passed with the deterministic integration. Replay preserved the original prompt, connection, model, and attachment ID and created a new request linked to the original.
+- The Core API smoke test passed with the deterministic integration. At `a1f6e616` it verified replay both after a model change and for an original request on a second connection with an attachment. Each replay preserved the request fields and created a linked request.
+- The adjacent Agent formatting, Agent status, and Core conversation browser tests passed.
+
+### #6 — Testing
+
+Execution: `chat_box_testing`
+
+Independent live verification passed at `9672839f`, which has the same production files as `a1f6e616`. Both web hosts and APIs ran from an isolated worktree with dedicated ports and data. A real Chromium session used the deterministic mock integration.
+
+- Core Web showed only the first line of a failed turn. Enter expanded and collapsed the details. Two rapid Retry clicks created one new request linked to the original. The API retained the prompt, connection, model, and attachment. The composer draft and original failed request remained present.
+- Agent Web showed the failed turn's first error line and supported keyboard expansion and collapse. A seeded two-line activity warning in the isolated Agent database rendered in a separate box with status semantics before and after toggling the error. Retry was available in Core Web, as approved.
