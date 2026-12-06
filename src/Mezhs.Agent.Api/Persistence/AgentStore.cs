@@ -7,10 +7,10 @@ using Microsoft.Data.Sqlite;
 
 namespace Mezhs.Agent.Persistence;
 
-public sealed class AgentStore(AgentOptions options)
+public sealed class AgentStore(string databasePath)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    private readonly SqliteDatabase _database = new(options.AgentStorage);
+    private readonly SqliteDatabase _database = new(databasePath);
 
     public void Initialize()
     {

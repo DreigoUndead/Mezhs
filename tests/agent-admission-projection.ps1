@@ -106,11 +106,9 @@ try {
     New-Item -ItemType Directory -Path $coreFolder, $agentFolder -Force | Out-Null
     $portableTemp = $temp.Replace('\', '/')
     @"
-version: 1
 server:
   listen: $baseUrl
 transport:
-  type: electron
   electronDirectory: ../../electron
 storage:
   root: data/core

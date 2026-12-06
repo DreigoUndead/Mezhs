@@ -514,8 +514,17 @@ async function nativeAccountTurnHeaders({ window, session, args, endpoint, signa
   else if (!conduit) validation = "token_blank";
   else if (conduit.length > 8192) validation = "token_too_long";
   annotateResponse?.(prepareResponse, validation, shape);
-  if (validation !== "valid")
+  if (validation !== "valid") {
+    const reason = prepared == null ? "empty_response" : {
+      token_missing: "missing_field",
+      token_blank: "empty_value",
+      token_too_long: "excessive_length",
+      token_line_break: "invalid_line_break"
+    }[validation] ?? validation;
+    reportProgress?.({ state: "preparing",
+      detail: "ChatGPT conversation prepare returned an invalid token (" + reason + ")." });
     throw new Error("ChatGPT conversation prepare did not return a valid conduit token.");
+  }
 
   signal?.throwIfAborted();
   reportProgress?.({ state: "preparing", detail: "Preparing ChatGPT native requirements." });

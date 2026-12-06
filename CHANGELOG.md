@@ -2,6 +2,60 @@
 
 This changelog records project releases. One approved implementation merge creates one release version. Earlier work is recorded in Git history.
 
+## [0.14.0] - 2026-12-06
+
+### Added
+- Add a reusable endpoint-driven HTTP account integration base for typed model discovery, turn submission, stream completion and reconciliation.
+
+### Changed
+- Move ChatGPT account orchestration into shared endpoint execution while preserving provider-specific protocol mappings, signed file transfers and browser authorization.
+- Prefer stream completion and use exact-turn conversation reads when reconciliation or project verification is necessary. Restore rejected continuations only on explicit provider rejection; do not replay uncertain submissions.
+- Reuse shared account operations for Grok while retaining native browser interaction.
+
+### Verification and approval
+- Independent review and live Testing #9 completed; owner accepted the implementation and authorized finalization.
+- Live ChatGPT new and continued turns, overlapping conversations, attachment byte equality, cancellation and subsequent delivery passed. Grok Fast and Default delivery passed.
+- Reconciled production candidate bd219054 passed Release build, 149 Node tests, 52 rich UI tests and 14 PowerShell regression suites (14288-14291). Live tests were not repeated after synchronization.
+
+### Known limitations
+- Live stale-conversation restoration failed and the owner accepted this edge case. The historical intermittent native requirements lookup failure remains outside scope. A separate API response serialization race remains unresolved.
+- Grok Build was not exercised live. Local cancellation and reported model identifiers do not independently establish remote interruption or underlying model execution.
+- The original code reduction target was not achieved; the owner accepted the implementation. Image metadata simplification is a separate task.
+
+## [0.13.0] - 2026-12-06
+
+### Added
+- Render message-scoped Cite source links in both Web hosts using optional native message data persisted with the original message. Preserve reference order, duplicates and unavailable indicators.
+
+### Changed
+- Remove per-tag attribute allowlists and literal-array registration. Parse bounded literal data generically and keep parameter semantics in the owning component or command handler.
+
+### Verification and approval
+- Owner approved CodeReview and the attribute simplification (exec_09c1b597e9f948a2846a3fbe75fe2438).
+- Reconciled candidate: Release solution build with zero warnings and errors, ChatStore and Core/Agent projection passed (14225); RichUi 163/163 (14215); frontend and Chromium 72/72 (14224).
+- Earlier independent live fixture verification of both Web hosts, navigation and reload passed on 15e84bc8 (14117, 14119).
+
+### Known limitations
+- Provider source extraction remains outside this release. Messages without matching native data display unavailable indicators. The earlier live fixture scenarios were not repeated on the reconciled candidate; automated parser and browser regressions were repeated.
+
+## [0.12.0] - 2026-12-06
+
+### Changed
+- Consolidate Core, Agent and instruction configuration into shared YAML loading and typed configuration access. Remove redundant loaders and policy models.
+- Configure four additional Agent prompt templates in YAML while retaining fixed execution metadata, command enforcement and detached effective policy snapshots.
+- Ignore unused YAML keys, apply property defaults and validate consumed values on access. Preserve override merging and explicit configuration paths.
+- Permit configured Agent API network listeners while retaining the loopback default and Agent Web restrictions. Deployment must restrict access to trusted callers.
+
+### Verification and approval
+- Independent CodeReview #11 passed; the owner approved finalization of fbbdbf6b.
+- Integrated candidate: Agent API Release build passed with zero warnings and errors (14066); browser configuration, policy decoder, Core architecture and Agent architecture checks passed (14067). Codegraph regenerated with native parsing and zero fallback files (14065).
+- Earlier candidate checks included Core and Agent HTTP smoke and partial isolated live Gemini verification.
+
+### Known limitations
+- Standalone Agent configurations must provide initial, policyInstructions, truncationNotice and completionGuidance templates.
+- Remaining live command execution and continuation checks were waived by the owner after partial verification. No new authenticated provider, remote listener or personal deployment override verification was performed.
+- The earlier unrelated diagnostics assertion failure remains outside this task.
+
 ## [0.11.5] - 2026-12-05
 
 ### Changed

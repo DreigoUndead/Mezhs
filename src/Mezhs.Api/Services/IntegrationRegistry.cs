@@ -12,11 +12,11 @@ public sealed class IntegrationRegistry : IAsyncDisposable
     private readonly Dictionary<string, IntegrationBase> _integrations;
 
     public IntegrationRegistry(
-        MezhsOptions options,
+        IReadOnlyList<ConnectionOptions> connections,
         IIntegrationHost host)
     {
         var registrations = DiscoverRegistrations();
-        _integrations = options.Connections.ToDictionary(
+        _integrations = connections.ToDictionary(
             connection => connection.Id,
             connection => Create(connection, host, registrations),
             StringComparer.OrdinalIgnoreCase);
@@ -84,7 +84,7 @@ public sealed class IntegrationRegistry : IAsyncDisposable
             configured.Name,
             configured.Integration,
             settings,
-            configured.Limits);
+            new IntegrationLimits { MaxParallel = configured.Limits.MaxParallel, MinInterval = configured.Limits.MinInterval });
 
         if (!registrations.TryGetValue(connection.Type, out var integrationType))
             throw new InvalidOperationException(

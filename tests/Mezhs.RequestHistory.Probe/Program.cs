@@ -34,23 +34,32 @@ try
     var repository = new DirectoryInfo(AppContext.BaseDirectory);
     while (!File.Exists(Path.Combine(repository.FullName, "Mezhs.sln")))
         repository = repository.Parent ?? throw new InvalidOperationException("Could not find the Mezhs repository.");
-    var options = new MezhsOptions { Storage = new() { Root = root.FullName },
-        Transport = new() { ElectronDirectory = Path.Combine(repository.FullName, "electron") },
-        Connections = [new() { Id = "probe", Name = "Probe", Integration = "mock" }] };
+    var configPath = Path.Combine(root.FullName, "mezhs.yaml");
+    var electronDirectory = Path.Combine(repository.FullName, "electron");
+    await File.WriteAllTextAsync(configPath, $$"""
+        storage:
+          root: .
+        transport:
+          electronDirectory: '{{electronDirectory.Replace("'", "''")}}'
+        connections:
+          - id: probe
+            integration: mock
+        """);
+    MezhsOptions.Initialize(new ConfigSource(configPath));
     var coreBuilder = WebApplication.CreateBuilder([]);
     coreBuilder.Logging.ClearProviders();
-    coreBuilder.AddMezhsApi(options, "http://127.0.0.1:0");
+    coreBuilder.AddMezhsApi("http://127.0.0.1:0");
     await using var core = coreBuilder.Build();
     core.UseMezhsApi().MapMezhsApi();
     await core.StartAsync();
 
     var store = core.Services.GetRequiredService<ChatStore>();
-    var host = core.Services.GetRequiredService<IIntegrationHost>();
+    var host = new IntegrationHost(MezhsOptions.Transport.IdleMinutes, electronDirectory, store);
     var unverified = Path.Combine(AppContext.BaseDirectory, "Mezhs.Integrations.UnverifiedHistoryProbe.dll");
     File.Copy(Path.Combine(AppContext.BaseDirectory, "Mezhs.Integrations.Mock.dll"), unverified);
     try
     {
-        try { _ = new IntegrationRegistry(options, host); throw new Exception("Unexpected unverified provider admission."); }
+        try { _ = new IntegrationRegistry(MezhsOptions.Connections, host); throw new Exception("Unexpected unverified provider admission."); }
         catch (InvalidOperationException error) when (error.Message.Contains("not verified for request history")) { }
     }
     finally { File.Delete(unverified); }
@@ -111,7 +120,7 @@ try
         command.CommandText = "UPDATE IntegrationHttpCaptureEpochs SET OwnerStartedAt = 1 WHERE Id = 'stale-owner'";
         Require(command.ExecuteNonQuery() == 1, "Could not set the fixture's stale process identity.");
     }
-    var reopenedStore = new ChatStore(options);
+    var reopenedStore = new ChatStore(MezhsOptions.Storage.Root);
     reopenedStore.Initialize();
     var after = await api.GetFromJsonAsync<IntegrationRequestPage>("/v1/integration-requests?connectionId=probe");
     Require(after?.Requests.Count == 0 && after.Gaps.Count == 3 && !File.Exists(Path.Combine(markerDirectory, pendingStart + ".json")),
@@ -120,7 +129,7 @@ try
     Require(reopenedStore.GetIntegrationRequests(null, "probe", null, 50, false).Gaps.Count == 3,
         "A capture gap was not persisted or a live peer was incorrectly closed during store initialization.");
 
-    var package = Path.Combine(options.Transport.ElectronDirectory, "node_modules", "electron");
+    var package = Path.Combine(electronDirectory, "node_modules", "electron");
     if (File.Exists(Path.Combine(package, "path.txt")))
     {
         var browserChat = store.CreateChat(null);

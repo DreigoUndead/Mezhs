@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('mezhs-agent-attach-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temp | Out-Null
@@ -25,8 +25,7 @@ static void Check(bool condition, string label)
     Console.WriteLine("PASS: " + label);
 }
 
-var options = new AgentOptions { AgentStorage = args[0] };
-var store = new AgentStore(options);
+var store = new AgentStore(args[0]);
 store.Initialize();
 ExecutionRecord Create(string label) => store.TryCreateRootExecution(
     "test-policy", "test-connection", null, "manual", null, label,
@@ -56,7 +55,7 @@ catch (InvalidOperationException ex) when (ex.Message.Contains("no longer runnin
 var two = Create("restart pending");
 Check(store.TryClaimNextQueuedExecution()?.ExecutionId == two.ExecutionId, "second execution claimed");
 store.StageAttachments(two.ExecutionId, "assistant-message-B", 0, ["file-recovery"]);
-store = new AgentStore(options);
+store = new AgentStore(args[0]);
 store.Initialize();
 Check(store.GetStagedAttachments(two.ExecutionId).Single().FileIds.Single() == "file-recovery", "pending ledger survives process restart");
 Check(store.GetStagedAttachments(one.ExecutionId).All(x => x.ConsumedByMessageId == "user-message-1"), "consumption survives process restart");

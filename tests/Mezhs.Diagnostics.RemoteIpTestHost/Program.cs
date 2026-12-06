@@ -2,9 +2,9 @@ using System.Net;
 using Mezhs;
 using Mezhs.Configuration;
 
-var options = MezhsConfigLoader.Load(args[1]);
+MezhsOptions.Initialize(new ConfigSource(args[1]));
 var builder = WebApplication.CreateBuilder(args);
-builder.AddMezhsApi(options);
+builder.AddMezhsApi();
 var app = builder.Build();
 app.UseMezhsApi();
 

@@ -1,11 +1,12 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
 function Read([string]$path) { Get-Content (Join-Path $root $path) -Raw }
 function Assert([bool]$condition, [string]$message) { if (-not $condition) { throw $message } }
 
 $program = Read "src/Mezhs.Agent.Api/Program.cs"
-$config = Read "src/Mezhs.Agent.Api/Configuration/AgentConfigLoader.cs"
+$config = Read "src/Mezhs.Agent.Api/Configuration/AgentOptions.cs"
+$coreConfig = Read "src/Mezhs.Api/Configuration/MezhsOptions.cs"
 $options = Read "src/Mezhs.Agent.Api/Configuration/AgentOptions.cs"
 $worker = Read "src/Mezhs.Agent.Api/Services/AgentWorker.cs"
 $recovery = Read "src/Mezhs.Agent.Api/Services/AgentRecoveryState.cs"
@@ -14,6 +15,7 @@ $store = Read "src/Mezhs.Agent.Api/Persistence/AgentStore.cs"
 $models = Read "src/Mezhs.Agent.Api/Models/AgentModels.cs"
 $mapper = Read "src/Mezhs.Agent.Api/Models/AgentApiMapper.cs"
 $policyContext = Read "src/Mezhs.Agent.Api/Policy/PolicyContext.cs"
+$policyModels = Read "src/Mezhs.Agent.Api/Policy/PolicyModels.cs"
 $policyDecoder = Read "src/Mezhs.Agent.Api/Policy/PolicyDecoder.cs"
 $evaluation = Read "src/Mezhs.Agent.Api/Policy/PolicyEvaluationService.cs"
 $agentService = Read "src/Mezhs.Agent.Api/Services/AgentService.cs"
@@ -40,12 +42,14 @@ $markdown = Read "src/Mezhs.Web.Lib/src/MarkdownContent.tsx"
 Assert ($program -notmatch 'AgentApiAuthentication|MEZHS_AGENT_API_KEY|StatusCodes\.Status401Unauthorized') "Decorative bearer authentication still exists in Agent API."
 Assert ($program -notmatch 'AllowAnyOrigin') "Agent API exposes unrestricted cross-origin access."
 Assert ($program -match 'AddCors' -and $program -match 'UseCors' -and $program -match 'SetIsOriginAllowed' -and $program -match 'uri\.IsLoopback') "Agent API does not restrict browser CORS to loopback origins."
-Assert ($program -match 'AddMezhsApi\(coreOptions, options\.Server\.Listen\)' -and $program -match 'UseMezhsApi\(\)' -and $program -match 'MapMezhsApi\(deleteChats:') "Agent API is not composed from the reusable MEŽS API foundation."
+Assert ($program -match 'AddMezhsApi\(AgentOptions\.Server\.Listen\)' -and $program -match 'UseMezhsApi\(\)' -and $program -match 'MapMezhsApi\(deleteChats:') "Agent API is not composed from the reusable MEŽS API foundation."
 Assert ($agentProject -match 'Mezhs\.Api\\Mezhs\.Api\.csproj' -and $agentProject -notmatch 'Mezhs\.Api\.Client') "Agent API still consumes the normal API through its HTTP client project."
+Assert ($options -match 'public static class AgentOptions' -and $policyModels -notmatch 'class PolicyDefinition|class PolicyCommandsDefinition|class PolicyEnvironmentDefinition|class PolicyCompletionDefinition|class PolicyLimitsDefinition') "Duplicate policy configuration models remain."
+Assert ($program -match 'InstructionsConfiguration\.Initialize' -and $program -match 'new PolicyRegistry' -and $program.IndexOf('new PolicyRegistry') -lt $program.IndexOf('WebApplication.CreateBuilder')) "Policy compilation must precede host startup."
 Assert ($worker -match 'ChatService' -and $worker -match 'MessageService' -and $worker -notmatch 'MezhsApiClient') "Agent worker still crosses an HTTP boundary instead of using core services directly."
 Assert ($agentClient -match ': MezhsApiClient') "Agent API client is not the normal MEŽS client plus Agent-specific operations."
 Assert ($coreComposition -match 'MapMezhsApi' -and $coreComposition -match 'AddMezhsApi' -and $coreComposition -match 'UseMezhsApi') "Reusable MEŽS API composition is incomplete."
-Assert ($options -notmatch ': MezhsOptions|Connections|Transport|StorageOptions|Extensions' -and $config -match 'coreConnectionIds' -and $program -match 'MezhsConfigLoader\.Load\(coreConfigPath\)' -and $program -match 'AgentConfigLoader\.Load\(configPath' -and $config -match 'listen\.IsLoopback') "Agent configuration does not independently compose Core MEŽS configuration while enforcing loopback binding."
+Assert ($options -notmatch ': MezhsOptions|public static class Transport|public static class Storage|public static .* Extensions' -and $config -notmatch 'coreConnectionIds' -and $config -notmatch 'private static void Validate' -and $coreConfig -notmatch 'private static void Validate' -and $program -match 'MezhsOptions\.Initialize\(coreConfigPath\)' -and $program -match 'AgentOptions\.Initialize\(configPath') "Agent configuration does not independently compose Core MEŽS configuration."
 Assert ($agentWebHost -match 'RequireLoopbackUrls' -and $agentWebHost -match 'RequireLoopbackUri' -and $agentWebHost -match 'builder\.WebHost\.UseUrls') "Agent Web does not enforce its loopback listener boundary."
 Assert ($agentWebHost -notmatch 'Authorization|Bearer|MEZHS_AGENT_API_KEY') "Agent Web still carries redundant bearer authentication machinery."
 Assert ($options -match 'Workspace' -and $options -notmatch 'QueueCapacity|MaxConcurrentExecutions|AgentRuntimeOptions' -and $config -notmatch 'Validate\(options\.Runtime') "Global capacity settings or obsolete runtime configuration remain."
@@ -54,8 +58,8 @@ Assert ($options -notmatch 'ManualChats|AgentManualChatOptions' -and
         $agentClient -notmatch 'ManualChat') "Redundant manual Agent chat configuration/API still exists."
 Assert ($policyContext -match 'DefaultModel' -and
         $policyContext -match 'Name => Settings\.Name' -and
-        $policyDecoder -match 'definition\.DefaultModel' -and
-        $policyDecoder -match 'definition\.Name' -and
+        $policyModels -match 'public virtual string\? DefaultModel => NormalizeOptional\(config\.GetMemberValue' -and
+        $policyModels -match 'public virtual string Name => NormalizeOptional\(config\.GetMemberValue' -and
         $agentService -match 'policy\.DefaultModel') "Policy-owned names/model defaults are not compiled and applied by Agent."
 
 Assert ($worker -match 'Channel\.CreateBounded<bool>' -and $worker -match 'SignalWork' -and $worker -notmatch 'Channel\.CreateBounded<string>|_queuedCount|_activeCount') "Agent worker still owns execution IDs/state instead of using a wake-only channel."
@@ -71,7 +75,7 @@ Assert ($models -match 'string\? ConnectionId' -and
 Assert ($models -match 'CancelRequested' -and $store -match 'RequestCancel' -and $store -match 'CompleteCancellation') "Cancellation acknowledgement state is not represented durably."
 Assert ($worker -match 'Only root Agent executions can be cancelled directly' -and $worker -match '_executor\.Kill') "Root Agent cancellation does not own cancellation of its active Executor children."
 
-Assert ($shell -match 'executor\.Execute' -and $shell -match 'executor\.WaitAsync' -and $shell -match 'options\.Workspace') "Agent shell commands are not routed through Executor with the configured workspace."
+Assert ($shell -match 'executor\.Execute' -and $shell -match 'executor\.WaitAsync' -and $shell -match 'string workspace' -and $shell -match 'executor\.Execute\(commandText, workspace,') "Agent shell commands are not routed through Executor with the configured workspace."
 Assert ($shell -notmatch 'ProcessStartInfo|Process\.Start|Kill\(|CancelAfter|GetTempPath|\.cmd"|TryDelete|ShellTerminationException') "Agent shell layer still owns direct process lifecycle mechanics."
 Assert ($executorRunner -match 'ProcessStartInfo' -and $executorRunner -match 'platform\.PrepareShell\(execution\.Command\)' -and $executorRunner -match 'RedirectStandardInput = shell\.StandardInput is not null' -and $executorPlatform -match 'PrepareShell\(string command\)') "Executor does not own host shell process creation and platform-specific command delivery."
 Assert ($executorRunner -match 'Kill\(entireProcessTree: true\)' -and $executorRunner -match 'TimeoutSeconds') "Executor does not own process-tree termination and timeout."

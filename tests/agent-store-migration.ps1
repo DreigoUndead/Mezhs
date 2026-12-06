@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
 $temp = Join-Path ([IO.Path]::GetTempPath()) ("mezhs-agent-migration-" + [Guid]::NewGuid().ToString("N"))
@@ -31,8 +31,7 @@ using Mezhs.Agent.Persistence;
 using Microsoft.Data.Sqlite;
 
 var databasePath = args[0];
-var options = new AgentOptions { AgentStorage = databasePath };
-var store = new AgentStore(options);
+var store = new AgentStore(databasePath);
 store.Initialize();
 
 var execution = store.TryCreateRootExecution(
@@ -64,7 +63,7 @@ using (var connection = new SqliteConnection($"Data Source={databasePath}"))
 
 // Opening an old database with the current store must migrate persisted enum values
 // before any execution rows are materialized through Enum.Parse.
-store = new AgentStore(options);
+store = new AgentStore(databasePath);
 store.Initialize();
 
 var migrated = store.GetExecution(execution.ExecutionId)

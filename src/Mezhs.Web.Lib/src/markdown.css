@@ -96,7 +96,16 @@
 .markdown-content .rich-question button:disabled { opacity: .45; cursor: not-allowed; }
 .markdown-content .rich-question-readonly { display: block; margin-top: 7px; color: #777169; }
 
-/* Verified transient citation IDs have no destination metadata in MEŽS. */
+/* Message-scoped source links and unavailable citation slots. */
+.markdown-content .rich-citation-link {
+  display: inline;
+  font-size: .78em;
+  overflow-wrap: anywhere;
+}
+.markdown-content .rich-citation-link + .rich-citation-link,
+.markdown-content .rich-citation-link + .rich-citation-unavailable,
+.markdown-content .rich-citation-unavailable + .rich-citation-link,
+.markdown-content .rich-citation-unavailable + .rich-citation-unavailable { margin-left: .35em; }
 .markdown-content .rich-citation-unavailable {
   display: inline;
   white-space: nowrap;

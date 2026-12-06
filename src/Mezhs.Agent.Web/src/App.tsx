@@ -60,6 +60,7 @@ type AgentChatMessage = {
   content: string;
   displayContent: string;
   document?: ChatSurfaceMessage["document"];
+  data?: unknown;
   commands: ProtocolCommand[];
   completionClaimed: boolean;
   fileIds: string[];
@@ -297,6 +298,7 @@ function toSharedMessage(message: AgentChatMessage, executions: Execution[]): Ch
     origin: message.origin,
     content,
     document: message.document,
+    data: message.data,
     status: message.status,
     createdAt: message.createdAt,
     error: message.error,

@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
 $coreFiles = @(
@@ -6,7 +6,7 @@ $coreFiles = @(
     "src/Mezhs.Api/RequestExceptions.cs",
     "src/Mezhs.Api/Program.cs",
     "src/Mezhs.Api/Models/ApiModels.cs",
-    "src/Mezhs.Api/Configuration/MezhsConfigLoader.cs",
+    "src/Mezhs.Api/Configuration/Configuration.cs",
     "src/Mezhs.Api/Configuration/MezhsOptions.cs",
     "src/Mezhs.Api/Services/IntegrationRegistry.cs",
     "src/Mezhs.Api/Services/IntegrationHost.cs",
@@ -201,7 +201,7 @@ if ($models -notmatch 'ChatConnectionState' -or $models -notmatch 'RemoteStates'
 }
 
 $chatGpt = Get-Content (Join-Path $root "integrations/Mezhs.Integrations.ChatGpt/ChatGptIntegration.cs") -Raw
-if ($chatGpt -notmatch 'ChatGptAccountIntegration\s*:\s*BrowserAccountIntegrationBase') {
+if ($chatGpt -notmatch 'ChatGptAccountIntegration\s*\([^)]*\)\s*:\s*HttpAccountIntegrationBase<ChatGptEndpoints>') {
     throw "ChatGPT Account must use the common account browser base instead of inheriting Guest."
 }
 $accountBase = Get-Content (Join-Path $root "src/Mezhs.Integration.Browser/BrowserAccountIntegrationBase.cs") -Raw

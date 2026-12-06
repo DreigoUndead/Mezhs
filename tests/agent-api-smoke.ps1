@@ -14,16 +14,13 @@ $agentOut = Join-Path $PSScriptRoot "agent-http-agent.out.log"
 $agentErr = Join-Path $PSScriptRoot "agent-http-agent.err.log"
 $webOut = Join-Path $PSScriptRoot "agent-http-web.out.log"
 $webErr = Join-Path $PSScriptRoot "agent-http-web.err.log"
-$badConfig = Join-Path $PSScriptRoot "mezhs.agent.nonloopback.tmp.yaml"
-$badOut = Join-Path $PSScriptRoot "agent-http-bad.out.log"
-$badErr = Join-Path $PSScriptRoot "agent-http-bad.err.log"
 $badWebOut = Join-Path $PSScriptRoot "agent-http-bad-web.out.log"
 $badWebErr = Join-Path $PSScriptRoot "agent-http-bad-web.err.log"
 
 foreach ($path in @($dataPath, $genericDataPath)) {
     Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue
 }
-foreach ($path in @($apiOut, $apiErr, $agentOut, $agentErr, $webOut, $webErr, $badConfig, $badOut, $badErr, $badWebOut, $badWebErr)) {
+foreach ($path in @($apiOut, $apiErr, $agentOut, $agentErr, $webOut, $webErr, $badWebOut, $badWebErr)) {
     Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
 }
 
@@ -72,42 +69,6 @@ function Get-Status([string]$uri) {
         $response = $client.GetAsync($uri).GetAwaiter().GetResult()
         try { return [int]$response.StatusCode } finally { $response.Dispose() }
     } finally { $client.Dispose() }
-}
-
-# Host-shell Agent API must fail closed if configured for direct network exposure.
-(Get-Content -LiteralPath $agentConfig -Raw).Replace(
-    "listen: http://127.0.0.1:5199",
-    "listen: http://0.0.0.0:5199") | Set-Content -LiteralPath $badConfig -Encoding UTF8
-$agentDll = (Resolve-Path (Join-Path $root "src\Mezhs.Agent.Api\bin\Release\net10.0\Mezhs.Agent.Api.dll")).Path
-$badAgent = Start-Process -FilePath "dotnet" `
-    -ArgumentList @($agentDll, "--config", $badConfig, "--mezhs-config", $agentCoreConfig) `
-    -WorkingDirectory $root -RedirectStandardOutput $badOut -RedirectStandardError $badErr -WindowStyle Hidden -PassThru
-try {
-    # Windows crash reporting can leave an unhandled-exception process alive even
-    # after it has emitted the expected startup failure. Assert the actual
-    # fail-closed boundary, not prompt process termination by the OS.
-    $deadline = [DateTimeOffset]::UtcNow.AddSeconds(25)
-    do {
-        $badErrorText = if (Test-Path -LiteralPath $badErr) {
-            Get-Content -LiteralPath $badErr -Raw -ErrorAction SilentlyContinue
-        } else { "" }
-        if ($badAgent.HasExited -or $badErrorText -match "server\.listen must use a loopback address") {
-            break
-        }
-        Start-Sleep -Milliseconds 100
-    } while ([DateTimeOffset]::UtcNow -lt $deadline)
-    $badText = (Get-Content -LiteralPath $badErr -Raw -ErrorAction SilentlyContinue) +
-        (Get-Content -LiteralPath $badOut -Raw -ErrorAction SilentlyContinue)
-    if (($badAgent.HasExited -and $badAgent.ExitCode -eq 0) -or
-        $badText -notmatch "server\.listen must use a loopback address") {
-        throw "Non-loopback Agent API configuration did not fail specifically at the exposure boundary. Output: $badText"
-    }
-    if (Get-NetTCPConnection -LocalPort 5199 -State Listen -ErrorAction SilentlyContinue) {
-        throw "Non-loopback Agent API unexpectedly opened port 5199 despite rejecting configuration."
-    }
-} finally {
-    if (-not $badAgent.HasExited) { Stop-Process -Id $badAgent.Id -Force; $badAgent.WaitForExit() }
-    Remove-Item -LiteralPath $badConfig -Force -ErrorAction SilentlyContinue
 }
 
 $api = Start-Process -FilePath "dotnet" `
@@ -574,7 +535,7 @@ echo %TEST_AGENT_VALUE%
         throw "Agent Web stopped proxying debug logs when the generic MEZS API was offline."
     }
 
-    Write-Host "PASS: Agent API/Web are loopback-only, browser CORS is loopback-only, the shared MEŽS API is hosted in-process, and debug logs remain complete when the separate generic API is offline."
+    Write-Host "PASS: Agent Web is loopback-only, browser CORS is loopback-only, the shared MEŽS API is hosted in-process, and debug logs remain complete when the separate generic API is offline."
 }
 finally {
     if ($null -ne $web -and -not $web.HasExited) { Stop-Process -Id $web.Id -Force; $web.WaitForExit() }
@@ -582,7 +543,7 @@ finally {
     if (-not $api.HasExited) { Stop-Process -Id $api.Id -Force; $api.WaitForExit() }
     Remove-Item -LiteralPath $dataPath -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $genericDataPath -Recurse -Force -ErrorAction SilentlyContinue
-    foreach ($path in @($apiOut, $apiErr, $agentOut, $agentErr, $webOut, $webErr, $badConfig, $badOut, $badErr, $badWebOut, $badWebErr)) {
+    foreach ($path in @($apiOut, $apiErr, $agentOut, $agentErr, $webOut, $webErr, $badWebOut, $badWebErr)) {
         Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
     }
 }

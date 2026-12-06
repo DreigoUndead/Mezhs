@@ -1,17 +1,17 @@
 using System.Threading.Channels;
 using Mezhs.Browser;
 using Mezhs.Browser.Electron;
-using Mezhs.Configuration;
 using Mezhs.Integrations;
 using Mezhs.Integrations.Browser;
 
 namespace Mezhs.Services;
 
 public sealed class IntegrationHost(
-    MezhsOptions options,
+    int browserIdleMinutes,
+    string electronDirectory,
     ChatStore store) : IBrowserIntegrationHost
 {
-    public int BrowserIdleMinutes => options.Transport.IdleMinutes;
+    public int BrowserIdleMinutes => browserIdleMinutes;
 
     public string GetConnectionRoot(string connectionId) =>
         store.GetConnectionRoot(connectionId);
@@ -20,7 +20,7 @@ public sealed class IntegrationHost(
         throw new InvalidOperationException("Provider browser history requires a connection ID.");
 
     public IChatBrowserTransport CreateBrowserTransport(string connectionId) =>
-        new ElectronBrowserTransport(options.Transport.ElectronDirectory, CaptureFor(connectionId));
+        new ElectronBrowserTransport(electronDirectory, CaptureFor(connectionId));
 
     public IntegrationHttpClient CreateProviderHttpClient(string connectionId, Uri origin, string? messageId)
     {
