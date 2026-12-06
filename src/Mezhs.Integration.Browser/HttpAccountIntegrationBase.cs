@@ -100,7 +100,14 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
         }
         else
         {
-            result = await http.CallAsync(send.Definition, send.Request, Report, cancellationToken);
+            try
+            {
+                result = await http.CallAsync(send.Definition, send.Request, Report, cancellationToken);
+            }
+            catch (IntegrationHttpException error) when (!newChat && turn.IsUnavailable(error))
+            {
+                throw new ConversationContinuationRejectedException(error);
+            }
         }
         return await turn.DownloadAsync(http, result, cancellationToken);
     }
