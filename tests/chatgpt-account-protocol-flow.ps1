@@ -57,7 +57,7 @@ Console.WriteLine("PASS: typed C# ChatGPT protocol - metadata, citations, restor
 
 static async Task TestNewChatMetadataAndCitations()
 {
-    var host = new FakeHost();
+    var host = new FakeHost { StreamAnalysis = true };
     await using var integration = NewIntegration(host);
     var activities = new List<IntegrationActivity>();
     var id = integration.CreateMessageId();
@@ -690,7 +690,7 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         object m2 = new {
             id = "analysis", author = new { role = "assistant" }, channel = "analysis",
             status = "finished_successfully",
-            content = new { content_type = "text", parts = new [] { "Analysis summary" } },
+            content = new { content_type = "text", parts = host.StreamAnalysis ? new[] { "Analysis summary" } : Array.Empty<string>() },
             metadata = new { tool_name = "web.run", model_slug = host.ConflictingAssistantModels ? "wrong-analysis-model" : null, thinking_effort = host.ConflictingAssistantModels ? "minimal" : null }
         };
         object hidden = new {
