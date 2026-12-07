@@ -88,3 +88,10 @@ Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
 Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
 
 - The independent reviewer cleared `1b741b64` after Batman, Catwoman, and Joker checks. Grok typechecking, 14 focused Node tests, and the isolated Core/Electron request-history probe passed independently.
+
+### 2026-12-07 — Step 10 — Finalize
+
+Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
+
+- The owner approved release as a minor version after reviewing the open signed-in ChatGPT verification gap.
+- Archived the task and prepared v0.16.0 from main v0.15.0. The isolated browser did not authenticate, so live first-turn and continuation delivery remain unverified for this release.

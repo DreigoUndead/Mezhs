@@ -55,3 +55,9 @@ The owner approved fixes for three confirmed findings. Add the browser module ty
 Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
 
 Independent review of `1b741b64` cleared all three findings. The reviewer reran Grok typechecking, 14 focused Node tests, and the isolated request-history probe. Signed-in ChatGPT delivery and owner release approval are open for the overall task.
+
+### #10 — Finalize
+
+Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
+
+The owner approved a minor release with signed-in ChatGPT first-turn and continuation verification outstanding. Archive the approved task and integrate the release with version 0.16.0. Record the verification exception in the release notes.
