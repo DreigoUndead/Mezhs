@@ -29,6 +29,15 @@ module.exports = {
    const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().startsWith('mezhs-image:'));
    return w.webContents.executeJavaScript('new Promise(resolve=>{const i=new Image();i.onload=()=>resolve(true);i.onerror=()=>resolve(false);i.src='+JSON.stringify(args.url)+';})');
   },
+  async popup({window}) {
+   const popup = await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error('Popup timeout')),3000);
+    window.webContents.once('did-create-window',w=>{clearTimeout(timer);resolve(w);});
+    window.webContents.executeJavaScript("window.open('about:blank'); undefined").catch(reject);
+   });
+   try { return { sandbox:popup.webContents.getLastWebPreferences().sandbox, sameSession:popup.webContents.session===window.webContents.session }; }
+   finally { popup.destroy(); }
+  },
   async hold({window}) { await new Promise(r=>setTimeout(r,1500)); return window.id; },
   async stopGeneration() { throw new Error('Unexpected provider stop'); }
  }, async isAuthorized(){return true;}
@@ -54,6 +63,7 @@ const image=(name,type)=>({localPath:path.join(fixtures,name),contentType:'image
  try {
   port=await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(new Error('Host startup timeout')),15000);child.once('exit',code=>{clearTimeout(timeout);reject(new Error('Host exited '+code));});child.once('error',reject);readline.createInterface({input:child.stdout}).on('line',line=>{try{const m=JSON.parse(line);if(m.event==='ready'){clearTimeout(timeout);resolve(m.port);}else if(m.event==='error'){clearTimeout(timeout);reject(new Error(m.error));}}catch{}});});
   const baseline=await call('inspect');
+  assert.deepEqual(await call('popup'),{sandbox:false,sameSession:true});
   for(const [name,type,w,h] of [['sample.png','png',2,3],['sample.gif','gif',2,3],['sample.jpg','jpeg',2,3],['progressive.jpg','jpeg',2,3],['large-metadata.jpg','jpeg',2,3],['lossy.webp','webp',2,3],['lossless.webp','webp',2,3],['alpha.webp','webp',2,3],['sample.bmp','bmp',2,3],['oriented.jpg','jpeg',3,2]]) {
    assert.deepEqual(await call('imageDimensions',image(name,type)),{width:w,height:h},name);
   }
@@ -109,6 +119,8 @@ const image=(name,type)=>({localPath:path.join(fixtures,name),contentType:'image
   console.log('High-pixel workload (67,108,864 pixels)',JSON.stringify({inputBytes:fs.statSync(large).size,beforeKiB:before.rssKiB,sampledPeakKiB:peak,retainedKiB:(await call('inspect')).rssKiB}));
   const malformed=path.join(temp,'invalid.png');fs.writeFileSync(malformed,Buffer.from('not an image'));
   assert.equal((await result(await invoke('imageDimensions',{localPath:malformed,contentType:'image/png'}))).code,'image_metadata_invalid');
+  const oversized=path.join(temp,'oversized.png'); fs.closeSync(fs.openSync(oversized,'w')); fs.truncateSync(oversized,100*1024*1024+1);
+  assert.equal((await result(await invoke('imageDimensions',{localPath:oversized,contentType:'image/png'}))).code,'image_metadata_invalid');
   console.log('Final process metrics',JSON.stringify(await call('inspect')));
   console.log('PASS: Electron image metadata host contracts');
  } finally { if(port)await request('/shutdown',{}).catch(()=>{}); await sleep(1000); if(child.exitCode===null)child.kill(); fs.rmSync(temp,{recursive:true,force:true,maxRetries:5,retryDelay:200}); }

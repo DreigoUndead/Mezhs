@@ -207,3 +207,17 @@ Windows verification: typed protocol PASS (14465); real Electron host PASS (1446
 Owner decision exec_4026a9fd6f1b4f13aca8d4ed98c3aafc: accept the revised resource controls as recorded in changes.md and design.md. Linux remains mandatory. Both Docker engine endpoints unavailable (14468, 14472, 14480). No Linux result, final live acceptance or independent review claimed.
 
 Owner decision exec_39dcec48e0624ff0881e51f1f78f72e9: defer Linux deployment and runtime verification to a separate task. Docker Desktop was not started. Linux support remains unverified. The current task continues with Windows verification and independent acceptance.
+
+### #9 - Development
+
+Execution: exec_bf27cedb82074e49b47d05592f324407
+
+Completed the remaining Windows host verification from Development #8. The real Electron test passed (14516). It verified the effective helper sandbox, no global no-sandbox switch, existing provider popup preferences and session, image fixtures, blocked file and external URLs, safe errors, renderer crash recovery, queued and active cancellation, provider isolation, concurrent requests, repeated high-pixel workloads and oversized input rejection.
+
+The 67,108,864-pixel workload used 65,303 compressed bytes. Sampled process-tree memory was 440320 KiB before, 440988 KiB peak and 441052 KiB retained. Final process metrics were 363472 KiB. These measurements do not establish a hard decoded-memory bound.
+
+Updated integration architecture and runtime specification with verified behavior. The Electron regression test now covers the provider popup and oversized metadata input. Git diff check passed (14517). The generated registry file had the same content hash as the index and was restored without a content change.
+
+The owner deferred Linux deployment and runtime verification to a separate task. No Linux support is claimed. Final candidate provider acceptance and independent Testing remain outstanding. No production implementation changes were made in this step.
+
+Next: independent Testing #10.

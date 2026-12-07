@@ -64,6 +64,13 @@ Shared signed binary transfer enforces destination/header validation, credential
 separation, redirect rejection and bounded upload/download streaming.
 
 `HttpAccountIntegrationBase<TEndpoints>` executes endpoint-defined account turns, including shared model catalog and preference caches, stream completion, and endpoint-selected reconciliation. ChatGPT Account models and projects use typed HTTP and C# normalization. ChatGPT completes eligible turns from the stream and uses one exact-turn conversation read when reconciliation or project verification is necessary. Grok retains its native browser operations.
+
+The local imageDimensions operation uses the same operation lifecycle but does
+not acquire a provider context. Its private in-memory Chromium session has a
+sandboxed renderer and a bounded local image stream. It returns dimensions
+only; it does not change file contents or access the authenticated page.
+Local metadata cancellation does not retire provider windows.
+
 ChatGPT Account prompt preparation, submission mapping, stream interpretation, reply
 ancestry, citation handling, file processing and final conversation recovery
 are implemented in C#. The provider-specific JavaScript that remains owns
