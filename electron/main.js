@@ -40,7 +40,7 @@ const MAX_OPERATION_EVENT_BYTES_SINGLE = 16 * 1024 * 1024;
 // Fixed classifications only: never transport a provider frame or arbitrary exception text.
 const STREAM_FAILURE_REASONS = new Set([
   "invalid_utf8", "frame_oversized", "line_oversized", "sse_event_oversized",
-  "missing_reader", "queue_invalid_event", "queue_event_oversized", "queue_cancelled"
+  "missing_reader", "queue_invalid_event", "queue_event_oversized", "queue_cancelled", "reader_cleanup_failed"
 ]);
 
 function streamFailureProgress(error) {
@@ -459,7 +459,12 @@ function queueProviderOperation(request) {
           discardContext(contextId, state.pending);
       }
     } catch (error) {
-      if (!state.cancelled && !state.retired) {
+      const expectedRetirement = state.retired &&
+        (error?.name === "AbortError" || error?.reason === "queue_cancelled");
+      if (!state.cancelled && !expectedRetirement) {
+        // Retirement must not turn a concurrent protocol/cleanup failure
+        // into success. Keep the terminal result for ordered polling.
+        state.retired = false;
         const safeCode = typeof error?.code === "string" &&
           /^[a-z0-9_-]{1,80}$/i.test(error.code) ? error.code : null;
         state.error = String(error?.stack ?? error);
@@ -537,7 +542,7 @@ async function retireProviderOperation(operationId, after) {
   let timer;
   try {
     return await Promise.race([
-      state.settled.then(() => ({ outcome: "retired" })),
+      state.settled.then(() => ({ outcome: state.status === "failed" ? "terminal" : "retired" })),
       new Promise(resolve => { timer = setTimeout(() => resolve({ outcome: "cleanupTimeout" }), 3000); })
     ]);
   } finally { clearTimeout(timer); }

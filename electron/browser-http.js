@@ -149,14 +149,22 @@ class StreamFramer {
 function bindReaderAbort(reader, signal) {
   let cancellation;
   const cancel = () => cancellation ??= Promise.resolve()
-    .then(() => reader.cancel()).catch(() => {});
-  const onAbort = () => { void cancel(); };
+    .then(() => reader.cancel());
+  // Observe the promise immediately, then await the same cleanup in finally.
+  const onAbort = () => { void cancel().catch(() => {}); };
   signal?.addEventListener("abort", onAbort, { once: true });
   if (signal?.aborted) onAbort();
   return async completed => {
     signal?.removeEventListener("abort", onAbort);
-    if (!completed || cancellation) await cancel();
-    reader.releaseLock();
+    try {
+      if (!completed || cancellation) await cancel();
+    } catch (error) {
+      // A fetch abort may already have errored the body. An independent
+      // cleanup error must not be reported as a successful retirement.
+      if (signal?.aborted && error?.name !== "AbortError")
+        throw Object.assign(new Error("Browser HTTP reader retirement failed."),
+          { code: "stream_delivery_failed", reason: "reader_cleanup_failed" });
+    } finally { reader.releaseLock(); }
   };
 }
 
@@ -240,7 +248,7 @@ async function executeBrowserHttp({ window, session, args, signal, reportProgres
     const framer = new StreamFramer(request.accept, value => reportEvent(value));
     if (response.body?.getReader) {
       const reader = response.body.getReader();
-    const releaseReader = bindReaderAbort(reader, signal);
+      const releaseReader = bindReaderAbort(reader, signal);
       let completed = false;
       try {
         while (true) {
@@ -267,7 +275,7 @@ async function executeBrowserHttp({ window, session, args, signal, reportProgres
   let size = 0;
   if (response.body?.getReader) {
     const reader = response.body.getReader();
-      const releaseReader = bindReaderAbort(reader, signal);
+    const releaseReader = bindReaderAbort(reader, signal);
     let completed = false;
     try {
       while (true) {

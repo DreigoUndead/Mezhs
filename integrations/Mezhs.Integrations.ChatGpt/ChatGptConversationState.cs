@@ -420,9 +420,7 @@ internal sealed class ChatGptStreamReply(string requestMessageId)
         parts[0] = _text.ToString();
         var message = JsonSerializer.SerializeToElement(_message);
         return ParentId(message) == requestMessageId &&
-            ChatGptConversationState.IsVisibleFinal(message) &&
-            ChatGptJson.String(message, "status") == "finished_successfully" &&
-            ChatGptJson.True(message, "end_turn") ? message : default;
+            ChatGptConversationState.HasTerminalReply(message) ? message : default;
     }
 
     private static string? ParentId(JsonElement message) =>
@@ -484,9 +482,7 @@ internal static class ChatGptConversationState
             ? replies.FirstOrDefault(IsVisibleAssistant)
             : replies.FirstOrDefault(IsVisibleFinal);
         if (assistant.ValueKind != JsonValueKind.Object || !IsVisibleFinal(assistant) ||
-            (openStream && (active ||
-                ChatGptJson.String(assistant, "status") != "finished_successfully" ||
-                !ChatGptJson.True(assistant, "end_turn"))))
+            (openStream && (active || !HasTerminalReply(assistant))))
             return (null, active, key);
 
         // A recovery observation must not mutate stream execution state. Only
@@ -570,6 +566,11 @@ internal static class ChatGptConversationState
         var recipient = ChatGptJson.String(message, "recipient");
         return recipient is null || recipient.Equals("all", StringComparison.OrdinalIgnoreCase);
     }
+
+    internal static bool HasTerminalReply(JsonElement message) =>
+        IsVisibleFinal(message) &&
+        ChatGptJson.String(message, "status") == "finished_successfully" &&
+        ChatGptJson.True(message, "end_turn");
 
     internal static bool IsVisibleFinal(JsonElement message)
     {

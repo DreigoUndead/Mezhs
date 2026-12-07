@@ -163,10 +163,12 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
             {
                 token.ThrowIfCancellationRequested();
                 long progress;
+                long streamVersion;
                 HttpEndpoint<object, JsonElement>? conversation;
                 lock (gate)
                 {
                     progress = lastProgress;
+                    streamVersion = turn.StreamProgressVersion;
                     conversation = turn.Conversation;
                 }
                 var now = clock.ElapsedMilliseconds;
@@ -197,8 +199,9 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
                 {
                     retireRead.Cancel();
                     try { await read; }
-                    catch (BrowserOperationRetirementFailedException) { throw; }
-                    catch (Exception) when (!token.IsCancellationRequested) { }
+                    catch (BrowserOperationRetiredException) when (!token.IsCancellationRequested) { }
+                    catch (IntegrationHttpException) when (!token.IsCancellationRequested) { }
+                    catch (BrowserAuthorizationRequiredException) when (!token.IsCancellationRequested) { }
                     await stream;
                     return null;
                 }
@@ -209,7 +212,7 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
                 { continue; }
                 catch (IntegrationHttpException error) when (error.StatusCode == HttpStatusCode.TooManyRequests)
                 {
-                    nextRead = clock.ElapsedMilliseconds + Math.Max(turn.PollIntervalMs, error.RetryAfterMs ?? 0);
+                    nextRead = clock.ElapsedMilliseconds + Math.Max((long)turn.PollIntervalMs, error.RetryAfterMs ?? 0);
                     continue;
                 }
                 catch (IntegrationHttpException error) when ((int?)error.StatusCode >= 500 ||
@@ -221,7 +224,7 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
                 lock (gate)
                 {
                     // New stream evidence arrived during the read: prefer it.
-                    if (lastProgress != progress) continue;
+                    if (turn.StreamProgressVersion != streamVersion) continue;
                     var observation = turn.ObserveConversation(value, openStream: true);
                     if (observation.ProgressKey is { } key && key != lastKey)
                     {

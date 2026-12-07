@@ -562,14 +562,8 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
     {
         if (reportEvent is null)
             return await InvokeAsync<TResult>(operation, arguments, cancellationToken);
-        var result = await InvokeWithEventsAsync<TResult>(operation, arguments,
-            reportEvent, reportProgress, cancellationToken);
-        if (!host.StallStream) return result;
-        var retired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var registration = retirementToken.Register(() => retired.TrySetResult());
-        await retired.Task.WaitAsync(cancellationToken);
-        host.Retirements++;
-        throw new BrowserOperationRetiredException();
+        return await InvokeStreamAsync<TResult>(operation, arguments, reportEvent,
+            reportProgress, cancellationToken, retirementToken);
     }
     public Task InitializeAsync(BrowserTransportOptions _, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task ShowAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
@@ -601,10 +595,17 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         throw new Exception("Unexpected browser operation: " + operation);
     }
 
-    public async Task<TResult> InvokeWithEventsAsync<TResult>(string operation,
+    public Task<TResult> InvokeWithEventsAsync<TResult>(string operation,
         object? arguments, Action<JsonElement> reportEvent,
         Action<BrowserOperationProgress>? reportProgress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        InvokeStreamAsync<TResult>(operation, arguments, reportEvent, reportProgress,
+            cancellationToken, CancellationToken.None);
+
+    private async Task<TResult> InvokeStreamAsync<TResult>(string operation,
+        object? arguments, Action<JsonElement> reportEvent,
+        Action<BrowserOperationProgress>? reportProgress, CancellationToken cancellationToken,
+        CancellationToken retirementToken)
     {
         var req = (HttpTransportRequest)arguments!;
         host.Calls.Add(req);
@@ -677,6 +678,16 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         }
         if (host.InterruptAfterId)
             throw new InvalidOperationException("Stream interrupted after conversation id.");
+        if (host.StallStream)
+        {
+            // Without local retirement this never reaches EOF, even though
+            // the conversation GET has a final reply.
+            var retired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var registration = retirementToken.Register(() => retired.TrySetResult());
+            await retired.Task.WaitAsync(cancellationToken);
+            host.Retirements++;
+            throw new BrowserOperationRetiredException();
+        }
         return await Result<TResult>(new HttpTransportResponse(200, "", "text/event-stream"));
     }
 
