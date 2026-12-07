@@ -524,3 +524,134 @@ Model: GPT-6.2, reasoning effort Unknown
     - Result: A metadata-only comparison of generated graph artifacts was performed after the current main instructions said not to review generated graph changes. This inspection was unnecessary and will not be repeated.
 - Check the required owner gate and next-role handoff.
     - Result: PlanReview approval remains pending. Development is the next role; no independent-agent creation capability is exposed, so the workflow requires presenting the Development handoff prompt to the owner after approval.
+
+### #5 — PlanReview
+
+Execution: exec_c139786c18c340929c41cab579e312b1
+Environment: ChatGPT with GitHub integration; MEŽS repository on GitHub
+Model: GPT-6.2, reasoning effort Unknown
+
+#### init.md
+
+- Do: Identify the target project and execution environment.
+    - Result: MEŽS is the target project; the task operates on the sh-command-parameters branch.
+- Do: Identify available workflow overrides.
+    - Result: The shared Gotham workflow applies; no project PlanReview override was identified.
+- Read: [workflow]/Workspace.md.
+    - Result: Used the GitHub integration to inspect and update task documents.
+- Ask: Does [project]/.docs/ exist?
+    - Result: Yes.
+- Read: [project]/.gotham/project.md.
+    - Result: Read the task-branch project instructions and checked the newer main version; main adds Codegraph query-only guidance that is not yet on this branch.
+- Do: Apply other project instructions referenced by [project]/AGENTS.md.
+    - Result: Read MEŽS AGENTS.md and Gotham AGENTS.md; initialized through workflow/init.md.
+- Ask: What type of task is this? (New change, Assigned role, Bug fix, Research, Other)
+    - Result: Assigned role; owner feedback continues the outstanding sh-command-parameters PlanReview.
+- Do: Identify the task, operating branch, assigned role and step number from the handoff prompt.
+    - Result: sh-command-parameters, branch sh-command-parameters, PlanReview step 5 (continuation after the owner rejected the previous review result).
+- Read: [operating]/specification.md.
+    - Result: Read the current functional requirements.
+- Read: [operating]/design.md if present.
+    - Result: Read the proposed generic command parameter flow and identified the per-command permission flag and Registry rejection as the rejected design point.
+
+#### Roles/PlanReview.md
+
+- Do: Validate the proposed design against the specification and source code.
+    - Result: Confirmed that the per-command parameter permission flag is not required for generic parameter forwarding and is not required by the functional specification.
+- Execute: [workflow]/Wayne/Batman.md.
+    - Result: Found unnecessary per-command metadata and Registry gating; the generic parser already produces a normalized parameter dictionary.
+- For each confirmed finding:
+    - Ask: Does the finding invalidate a previous correction?
+        - Result: No; it removes an unnecessary proposed restriction without reversing the earlier SH ownership decisions.
+    - Do: Correct the identified problem.
+        - Result: Removed the per-command flag and generic parameter rejection from the design.
+- Ask: Were any corrections made or decisions accepted?
+    - Result: Yes; the generic parameter dictionary now passes through every registered command candidate and command-specific handlers own interpretation.
+- Execute: [workflow]/Documents/Changes.md.
+    - Result: Updated specification.md, design.md and changes.md.
+- Ask: Do the corrections substantially change the logical design?
+    - Result: No; generic parameter transport is simplified, while SH-specific behavior remains in Shell.
+
+#### Wayne/Batman.md
+
+- Ask: Does any existing or proposed logic, state or abstraction introduce complexity that is unnecessary to satisfy established requirements?
+    - Result: Yes; a per-command permission flag and matching Registry branch duplicate parameter policy in the generic command layer.
+- Ask: Does implementing a specialized requirement or adding another implementation reveal a missing or insufficient abstraction in shared functionality?
+    - Result: No new abstraction is needed; the parser already supplies a normalized parameter dictionary.
+- Ask: Does a recurring responsibility require explicit management when it could be autonomous and transparent to the code that benefits from it?
+    - Result: No additional finding.
+- Ask: Is functionality unnecessarily coupled to its specific use case when it could be isolated and made reusable without introducing unnecessary complexity?
+    - Result: Yes; parameter acceptance must not be coupled to SH in the generic Registry.
+- Ask: Does an existing mechanism already solve the problem we are attempting to solve?
+    - Result: Yes; RichTagContent.Parameters is the existing normalized parameter map.
+- Ask: Does any component contain logic that belongs to another component?
+    - Result: Yes; SH-specific parameter validation belongs in Shell, not Registry.
+- Ask: Do implementations violate the guarantees of their shared abstraction or require special handling by their consumers?
+    - Result: Yes; the proposed permission flag forces generic command registration to know which handler consumes parameters.
+- Ask: Are there findings?
+    - Result: Yes; one finding covers the unnecessary flag and generic rejection.
+- Execute: [workflow]/Wayne/Catwoman.md with the findings.
+    - Result: Checked the source evidence and the simpler pass-through alternative.
+
+#### Wayne/Catwoman.md
+
+- Read: [operating]/changes.md if present.
+    - Result: Read previous corrections and retained all earlier accepted SH ownership decisions.
+- For each supplied finding:
+    - Do: Investigate supporting evidence.
+        - Result: RichTagContent.Parameters is IReadOnlyDictionary<string,string>; Registry.Collect currently rejects any non-empty map; RichCommandCandidate and Command currently omit it; Interpreter currently dispatches only body and context to Shell and AgentAttachmentStaging.
+    - Do: Identify requirements that justify the existing design.
+        - Result: SH must reject unsupported SH parameter names and invalid SH values before launching the affected shell. Generic parsing, authorization, command placement and completion rules remain unchanged.
+    - Do: Evaluate simpler alternatives.
+        - Result: Carry the normalized dictionary through every registered command candidate and existing command dispatch. Shell validates SH parameters; ATTACH ignores its dictionary; DONE remains a marker.
+    - Do: Verify that the alternative preserves required behavior.
+        - Result: SH validation remains in Shell; ATTACH and DONE gain no new parameter semantics; whole-batch authorization, structural validation, command order and completion behavior remain unchanged.
+    - Ask: Is the finding confirmed?
+        - Result: Yes.
+    - Do: Recommend a change.
+        - Result: Remove the flag and Registry rejection; forward the dictionary generically.
+- Return: Confirmed findings and recommended changes.
+    - Result: Returned the generic pass-through correction to PlanReview.
+
+#### Documents/Changes.md
+
+- Ask: Did the agreed requirements change?
+    - Result: No user-facing SH parameter behavior changed; the specification now clarifies generic transport and handler ownership.
+- Ask: Did the technical design change?
+    - Result: Yes; remove per-command parameter permission metadata and pass the dictionary to existing handlers.
+- Do: Replace [operating]/specification.md with the updated specification.
+    - Result: Clarified generic parameter forwarding and limited this task's validation requirements to SH.
+- Do: Replace [operating]/design.md with the updated design.
+    - Result: Removed the flag and Registry rejection; added generic forwarding to Shell and attachment staging.
+- Do: Append an entry to [operating]/changes.md.
+    - Result: Recorded the owner correction and its reason.
+
+#### Owner/Approval.md
+
+- Do: Present the results of the current role to the owner.
+    - Result: The owner explicitly rejected the per-command permission flag and directed generic parameter forwarding.
+- Execute: [workflow]/Owner/GrillMe.md with any unresolved feedback.
+    - Result: The owner decision is explicit; no clarification is required.
+- Do: Apply the owner's feedback.
+    - Result: Applied the generic pass-through design and documented it.
+- Execute: [workflow]/Documents/Changes.md.
+    - Result: Updated specification, design and changes records.
+- Execute: [workflow]/Repository/Commit.md.
+    - Result: Pending below; task-document changes must be committed to the operating branch.
+- Execute: [workflow]/Execution/Handoff.md with the current role as the assigned role.
+    - Result: Pending commit; the next independent review will be PlanReview step 6.
+
+#### Outside workflow
+
+- Inspect current source contracts on main.
+    - Result: Read RichTagRegistry.cs, Registry.cs, RichDocumentParser.cs, RichParseResult.cs, CommandBatchAdapter.cs, Interpreter.cs, Shell.cs and AgentAttachmentStaging.cs. The branch comparison shows no application-source changes on the task branch.
+- Search the existing normalized parameter contract.
+    - Result: Confirmed that RichTagContent.Parameters is IReadOnlyDictionary<string,string> and is already parsed before Registry.Collect.
+- Use Codegraph.
+    - Result: Reused targeted RichCommandCandidate and AddCommandCandidate searches from the previous review; the available search backend was semantic-only, so direct source inspection established the actual call path.
+- Recover from an unsuccessful documentation edit attempt.
+    - Result: The first design replacement did not match the exact verification text and wrote nothing; the design was fetched again and the corrected replacement succeeded.
+- Check branch synchronization.
+    - Result: The branch is 16 commits ahead and 1 behind main. The main-only commit updates Codegraph retrieval instructions; no merge or generated graph review was performed.
+- Check independent-agent capability.
+    - Result: No agent-creation tool is exposed in this session; present the PlanReview step 6 handoff prompt to the owner after commit.
