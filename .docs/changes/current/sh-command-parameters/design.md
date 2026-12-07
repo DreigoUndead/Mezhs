@@ -51,12 +51,13 @@ Mod: CompileModelInstructions // Describe SH parameters, exact supported attribu
 
 File: src/Mezhs.Agent.Api/Commands/Interpreter.cs
 
+Mod: ExecutionContext // Remove Timeout. Keep the parent execution, trigger message ID and command index. SH parameters own the effective timeout; attachment staging does not need it.
 Mod: InterpretAsync // Carry SH attributes through the existing whole-batch structural/policy validation. Resolve them at the shell's execution slot. Return a failed command Result for a semantic parameter error without calling Executor. Keep the slot index and continue the existing command order.
 Mod: Result // Add optional output selection information (filtered line count, abbreviated line count, selection warning and full-record retrieval guidance). Leave existing fields and their meaning unchanged.
 
 File: src/Mezhs.Agent.Api/Commands/Shell.cs
 
-Mod: ExecuteAsync // Accept resolved SH parameters. Pass the effective timeout to ExecutorService.Execute. Set the reserved MEZHS_EXECUTOR_STORAGE variable to executor.StoragePath after merging the child environment, so Get reads the active instance's store. Preserve the existing command identity and workspace. After WaitAsync returns, select only the output sent in the Result. Do not modify the Execution object or store.
+Mod: ExecuteAsync // Accept resolved SH parameters. Pass the effective timeout to ExecutorService.Execute. Keep the existing child environment handling. ExecutorRunner already sets MEZHS_EXECUTOR_STORAGE to its store path for each child shell. Preserve the existing command identity and workspace. After WaitAsync returns, select only the output sent in the Result. Do not modify the Execution object or store.
 
 File: src/Mezhs.Agent.Api/Commands/ShellOutputSelection.cs (new)
 
@@ -235,8 +236,9 @@ example with shell-appropriate quoting:
 <SH limit="0" regex="">dotnet "actual/path/Mezhs.Executor.dll" Get 123</SH>
 ```
 
-Use the current instance's MEZHS_EXECUTOR_STORAGE path in the child
-environment. The result guidance must supply the actual assembly path
+ExecutorRunner sets MEZHS_EXECUTOR_STORAGE to the active store path
+when it starts each child shell. Reuse this behavior without setting
+the variable in Agent code. The result guidance must supply the actual assembly path
 and ID, not rely on an unverified PATH alias or working-directory
 layout. Do not infer retrieval from arbitrary shell-body text or bypass
 SH policy. A Get call is an ordinary authorized SH action and reads
@@ -282,5 +284,6 @@ the retrieved record. Do not claim that Get bypasses the cap.
 - Modified elements: existing host candidate, command adapter,
   registration, interpreter, shell, policy compiler and result prompt.
 - Removed elements: unconditional rejection of all SH attributes and
-  the fixed per-batch SH timeout. No existing command or public Executor
+  the fixed per-batch SH timeout and the Timeout member of the shared
+command execution context. No existing command or public Executor
   interface is removed.
