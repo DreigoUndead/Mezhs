@@ -91,12 +91,16 @@ source, for example:
       Options:
         Root: "[workflowRoot]"
         Directories: environments
+        Append: [other]
 
 Directory options contain immediate subdirectory names in ordinal order.
 Root can be a physical directory or a GitHub tree or raw repository root including
 the branch, tag or commit. Remote listing uses the public GitHub contents API;
 arbitrary HTTP servers do not provide a standard directory-listing interface.
 New environment directories appear automatically without editing the bootstrap.
+Optional Append values follow the discovered names; duplicate options are removed.
+Select other when no named environment applies. The common workflow is used
+when there is no corresponding environment override.
 
 Local result blocks override inherited Global
 handlers. Global matches an action, Any, and an outcome. Variables and Global
