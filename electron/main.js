@@ -63,12 +63,12 @@ async function queueOperationEvent(state, value) {
   if (bytes > MAX_OPERATION_EVENT_BYTES_SINGLE)
     throw Object.assign(new Error("Browser HTTP serialized stream event exceeded the 16 MiB limit."),
       { code: "stream_delivery_failed", reason: "queue_event_oversized" });
-  while (!state.cancelled &&
+  while (!state.cancelled && !state.retired &&
          (state.events.length >= MAX_OPERATION_EVENTS ||
           state.eventBytes + bytes > MAX_OPERATION_EVENT_BYTES)) {
     await new Promise(resolve => state.eventWaiters.push(resolve));
   }
-  if (state.cancelled || state.abortController.signal.aborted)
+  if (state.cancelled || state.retired || state.abortController.signal.aborted)
     throw Object.assign(new Error("Browser HTTP stream operation was cancelled."),
       { code: "stream_delivery_failed", reason: "queue_cancelled" });
   state.eventSequence++;
@@ -416,7 +416,8 @@ function queueProviderOperation(request) {
   const ephemeral = request.ephemeral === true;
   const state = {
     status: "queued", result: undefined, error: null, code: null, progress: null,
-    cancelled: false, contextId, ephemeral, pending: null,
+    cancelled: false, retired: false, contextId, ephemeral, pending: null,
+    retirable: request.operation === "typedHttp" && !ephemeral, settled: null,
     messageId: typeof request.arguments?.messageId === "string"
       ? request.arguments.messageId
       : typeof request.arguments?.turnMessageId === "string"
@@ -426,13 +427,13 @@ function queueProviderOperation(request) {
     abortController: new AbortController()
   };
   providerOperations.set(operationId, state);
-  void (async () => {
+  state.settled = (async () => {
     let context;
     try {
       state.status = "running";
       state.pending = contextPromise(contextId, ephemeral);
       context = await state.pending;
-      if (state.cancelled || context.closed) return;
+      if (state.cancelled || state.retired || context.closed) return;
       context.busy++;
       state.dispatched = true;
       const releaseHistoryWindow = context.ephemeral && request.historyMessageId
@@ -440,7 +441,7 @@ function queueProviderOperation(request) {
         : null;
       try {
         state.result = await invokeProvider(context, request, progress => {
-          if (state.cancelled || !progress || typeof progress !== "object") return;
+          if (state.cancelled || state.retired || !progress || typeof progress !== "object") return;
           const progressState = String(progress.state || "").trim();
           if (!progressState) return;
           state.progress = {
@@ -449,7 +450,7 @@ function queueProviderOperation(request) {
             analysis: progress.analysis == null ? null : String(progress.analysis)
           };
         }, state.abortController.signal, value => queueOperationEvent(state, value));
-        if (!state.cancelled) state.status = "completed";
+        if (!state.cancelled && !state.retired) state.status = "completed";
       } finally {
         releaseHistoryWindow?.();
         context.busy--;
@@ -458,7 +459,7 @@ function queueProviderOperation(request) {
           discardContext(contextId, state.pending);
       }
     } catch (error) {
-      if (!state.cancelled) {
+      if (!state.cancelled && !state.retired) {
         const safeCode = typeof error?.code === "string" &&
           /^[a-z0-9_-]{1,80}$/i.test(error.code) ? error.code : null;
         state.error = String(error?.stack ?? error);
@@ -468,7 +469,7 @@ function queueProviderOperation(request) {
         state.status = "failed";
       }
     } finally {
-      if (state.cancelled) providerOperations.delete(operationId);
+      if (state.cancelled || state.retired) providerOperations.delete(operationId);
       else {
         // Retire unpolled terminal results without imposing a timeout on model work.
         setTimeout(() => providerOperations.delete(operationId), 10 * 60 * 1000).unref();
@@ -481,18 +482,18 @@ function queueProviderOperation(request) {
 function findActiveProviderTurn(contextId, messageId) {
   return [...providerOperations.values()].find(state =>
     state.contextId === contextId && state.messageId === messageId &&
-    state.status === "running" && !state.cancelled) || null;
+    state.status === "running" && !state.cancelled && !state.retired) || null;
 }
 
 // This is strictly one in-flight operation; never stop by account, session, or
 // conversation alone. A successful local request is not proof of remote stop.
 async function stopProviderOperation(state) {
-  if (!state || state.cancelled || state.status !== "running" || !state.dispatched)
+  if (!state || state.cancelled || state.retired || state.status !== "running" || !state.dispatched)
     return { outcome: "notActive" };
   if (!state.stopPromise) {
     state.stopPromise = (async () => {
       const context = await state.pending;
-      if (state.cancelled || context.closed) return { outcome: "notActive" };
+      if (state.cancelled || state.retired || context.closed) return { outcome: "notActive" };
       const stop = browserModule?.operations?.stopGeneration;
       if (typeof stop !== "function") return { outcome: "unsupported" };
       const result = await stop({
@@ -516,6 +517,30 @@ async function stopProviderOperation(state) {
     state.stopPromise,
     new Promise(resolve => setTimeout(() => resolve({ outcome: "unsupported" }), 1500))
   ]);
+}
+
+// Retirement is local to one typed HTTP operation. Never invoke provider stop
+// or discard its authorized context. A terminal operation or undelivered
+// ordered events take precedence over retirement.
+async function retireProviderOperation(operationId, after) {
+  const state = providerOperations.get(operationId);
+  if (!state || !state.retirable || state.cancelled)
+    return { outcome: "unsupported" };
+  if (state.status === "completed" || state.status === "failed")
+    return { outcome: "terminal" };
+  if (!Number.isSafeInteger(after) || after < 0 || after > state.eventSequence)
+    throw new Error("Invalid browser operation stream acknowledgement.");
+  if (after !== state.eventSequence) return { outcome: "eventsPending" };
+  state.retired = true;
+  state.abortController.abort();
+  for (const wake of state.eventWaiters.splice(0)) wake();
+  let timer;
+  try {
+    return await Promise.race([
+      state.settled.then(() => ({ outcome: "retired" })),
+      new Promise(resolve => { timer = setTimeout(() => resolve({ outcome: "cleanupTimeout" }), 3000); })
+    ]);
+  } finally { clearTimeout(timer); }
 }
 
 function cancelProviderOperation(operationId) {
@@ -570,6 +595,10 @@ async function start() {
           throw new Error("A contextId and messageId are required.");
         writeJson(response, 200,
           await stopProviderOperation(findActiveProviderTurn(contextId, messageId)));
+      } else if (request.method === "POST" && /^\/invoke\/[^/]+\/retire$/.test(requestUrl.pathname)) {
+        const operationId = decodeURIComponent(requestUrl.pathname.slice(8, -7));
+        const { after } = await readJson(request);
+        writeJson(response, 200, await retireProviderOperation(operationId, after));
       } else if (request.method === "POST" && /^\/invoke\/[^/]+\/cancel$/.test(requestUrl.pathname)) {
         const operationId = decodeURIComponent(requestUrl.pathname.slice(8, -7));
         writeJson(response, 200, { cancelled: cancelProviderOperation(operationId) });

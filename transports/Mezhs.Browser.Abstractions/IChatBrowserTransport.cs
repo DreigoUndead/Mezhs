@@ -9,6 +9,12 @@ public sealed class BrowserStreamProtocolException(string? message)
 public sealed class BrowserRequestNotSubmittedException(string? message)
     : InvalidOperationException(message);
 
+// A requested operation-local retirement is not user cancellation.
+public sealed class BrowserOperationRetiredException()
+    : OperationCanceledException("Browser HTTP operation was retired locally.");
+public sealed class BrowserOperationRetirementFailedException(string? message, Exception? inner = null)
+    : InvalidOperationException(message, inner);
+
 public interface IChatBrowserTransport : IAsyncDisposable
 {
     string Name { get; }
@@ -38,6 +44,16 @@ public interface IChatBrowserTransport : IAsyncDisposable
         Action<BrowserOperationProgress>? reportProgress = null,
         CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("This browser transport does not support ordered protocol events.");
+
+    bool SupportsOperationRetirement => false;
+
+    // The retirement token requests cleanup of this operation only; it is
+    // independent of user cancellation and must never invoke provider stop.
+    Task<TResult> InvokeRetirableAsync<TResult>(
+        string operation, object? arguments, Action<JsonElement>? reportEvent,
+        Action<BrowserOperationProgress>? reportProgress, CancellationToken retirementToken,
+        CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This browser transport does not support local operation retirement.");
 
     Task ShowAsync(CancellationToken cancellationToken = default);
 

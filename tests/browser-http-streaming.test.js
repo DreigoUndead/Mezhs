@@ -274,3 +274,47 @@ test("non-success HTTP response cannot emit protocol events and releases the bod
   assert.deepEqual(events, []);
   assert.equal(cancelled, true);
 });
+
+
+test("operation abort releases a pending stream read without waiting for upstream EOF", { timeout: 1000 }, async () => {
+  const abort = new AbortController();
+  let cancelled = 0;
+  let observed;
+  const first = new Promise(resolve => { observed = resolve; });
+  const body = new ReadableStream({
+    start(controller) { controller.enqueue(new TextEncoder().encode('data: {"n":1}\n\n')); },
+    cancel() { cancelled++; }
+  });
+  const pending = executeBrowserHttp({
+    args: { method: "POST", path: "/backend-api/conversation", body: "{}",
+      accept: "text/event-stream", stream: true },
+    signal: abort.signal,
+    reportEvent: observed
+  }, policy(async () => new Response(body, { status: 200 })));
+  await first;
+  abort.abort();
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.equal(cancelled, 1);
+  assert.equal(body.locked, false);
+});
+
+test("operation abort releases a pending JSON read", { timeout: 1000 }, async () => {
+  const abort = new AbortController();
+  let reading;
+  const started = new Promise(resolve => { reading = resolve; });
+  let cancelled = 0;
+  const body = new ReadableStream({
+    start(controller) { controller.enqueue(new TextEncoder().encode("{")); },
+    cancel() { cancelled++; }
+  });
+  const pending = executeBrowserHttp({
+    args: { method: "GET", path: "/backend-api/conversation/test" },
+    signal: abort.signal,
+    reportProgress: progress => { if (progress.detail?.startsWith("Received ")) reading(); }
+  }, policy(async () => new Response(body, { status: 200 })));
+  await started;
+  abort.abort();
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.equal(cancelled, 1);
+  assert.equal(body.locked, false);
+});
