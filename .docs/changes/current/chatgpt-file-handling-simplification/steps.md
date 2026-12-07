@@ -171,3 +171,13 @@ Confirmed defect in the proposed operation routing: main electron/main.js:392–
 Additional corrections: explicit network allowlist and page CSP, safe mapping of local exceptions before the host exposes error stacks, host-level cancellation/isolation tests, and process-tree resource measurements with an enforceable limit. A compressed byte cap and observed early dimensions alone do not establish a safe memory bound. No new pixel limit or waiver selected. Linux remains unverified; incomplete authenticated composer trace remains explicitly accepted for the Design gate only. No production changes or tests performed in PlanReview. Design correction commit: `42de4419fafa3b77950c1d12fcb34362c77e5be9`.
 
 Next: independent PlanReview #5, then owner approval if review succeeds.
+
+### #5 — PlanReview
+
+Execution: exec_58dce2e1c8974bfe81c205a3d555ccbb
+
+Reviewed the corrected design against main `15cf6e87ccd152b244c71cf56b6b87787539ce18`. The local checkout lacks the task directory (14430); connected GitHub contains the task records. The branch was 24 commits ahead and 48 behind main before this correction. Source review confirms the existing operation state and cancellation path support the previous correction. The Electron host globally appends no-sandbox in electron/main.js; existing provider windows and popup overrides specify sandbox: false individually. Electron documents that the global switch disables the sandbox for all processes (https://www.electronjs.org/docs/latest/tutorial/sandbox/). A helper window with sandbox: true cannot provide the proposed effective isolation while the global switch remains. This invalidates the previously assumed helper isolation; escalated to the owner.
+
+Owner decision execution: exec_5aba141bdb4d4022a2cf9bcff81cc53f. Owner accepted option A. Corrected design: remove global no-sandbox, preserve existing provider window preferences, enable and verify the helper sandbox. Verify the supported Windows and Linux deployment, including existing provider startup and operations. Do not use disabled sandbox as a workaround. Resource limits, Linux runtime, cancellation, and final isolated live acceptance remain mandatory and unverified. No production code changes or runtime tests in PlanReview. The change affects host-wide startup behavior and security isolation; repeat independent PlanReview before requesting implementation approval.
+
+Next: independent PlanReview #6.
