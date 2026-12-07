@@ -4,7 +4,7 @@
 
 **Agent API and store**
 
-- Add `POST /v1/executions/{executionId}/retry-model-turn`. Accept the failed message ID. Resolve eligibility and the retry target on the server.
+- Add `POST /v1/executions/{executionId}/messages/{messageId}/retry`. Use the execution and failed message IDs from the path. The endpoint needs no request body. Resolve ownership and eligibility on the server.
 - Persist a retry request on the original Agent execution. Accept it only for the latest eligible failed continuation in an unpaused chat without queued or active Agent work. Reject stale or duplicate requests. Reuse the Agent queue and expose the eligible message ID through the Agent chat projection.
 - Record the outgoing Agent message ID and provider conversation ID when the provider acknowledges the turn. For older ChatGPT account failures, require a unique failed continuation within the execution interval, matching execution and request errors, and command evidence tied to the preceding assistant reply. Verify the preceding completed assistant marker against the stored remote conversation. Reject Core replay rows and cases with a newer or ambiguous Core turn.
 - Recheck eligibility when the worker claims the request. A failed execution can still be releasing resources after its terminal status is written. Defer the retry claim until the prior worker task for that execution has finished.
