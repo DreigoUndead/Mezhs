@@ -24,6 +24,7 @@ internal static class WorkflowTests
         File.WriteAllText(Path.Combine(directory, "environments", "not-an-environment.txt"), "");
         try
         {
+            File.WriteAllText(Path.Combine(workflow, "init.md"), "# init");
             File.WriteAllText(Path.Combine(workflow, "init.yaml"), """
                 Global:
                   Do:
@@ -144,12 +145,65 @@ internal static class WorkflowTests
                 throw new Exception("Print instructions were not recorded.");
             TestIndependentAdvancement(directory, database);
             TestInteractive(directory, database);
-            return "PASS: persisted responses, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End, independent advancement, interactive session.";
+            TestRootValidation(directory, database);
+            return "PASS: persisted responses, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End, independent advancement, interactive session, bootstrap root validation.";
         }
         finally
         {
             SqliteConnection.ClearAllPools();
             Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static void TestRootValidation(string directory, string database)
+    {
+        var store = new WorkflowStore(database);
+        const string id = "root-validation";
+        var missingRoot = Path.Combine(directory, "missing");
+        var incompleteRoot = Path.Combine(directory, "incomplete");
+        var incompleteWorkflow = Path.Combine(incompleteRoot, "workflow");
+        Directory.CreateDirectory(incompleteWorkflow);
+        File.WriteAllText(Path.Combine(incompleteWorkflow, "init.yaml"), "- End");
+
+        var first = store.Start(id, directory);
+        Reject(() => store.Response(id, "", null), "required");
+        Reject(() => store.Response(id, missingRoot, null), "Cannot access workflow root");
+        Reject(() => store.Response(id, incompleteRoot, null), "init.md");
+        File.Delete(Path.Combine(incompleteWorkflow, "init.yaml"));
+        File.WriteAllText(Path.Combine(incompleteWorkflow, "init.md"), "# init");
+        Reject(() => store.Response(id, incompleteRoot, null), "init.yaml");
+        if (store.Start(id, directory) != first)
+            throw new Exception("Invalid main root advanced the workflow.");
+
+        var second = store.Response(id, directory, null);
+        Reject(() => store.Response(id, missingRoot, null), "Cannot access workflow root");
+        Reject(() => store.Response(id, Path.Combine(incompleteWorkflow, "init.md"), null),
+            "Cannot access workflow root");
+        if (store.Start(id, directory) != second)
+            throw new Exception("Invalid project override advanced the workflow.");
+
+        Contains(store.Response(id, "", null), "What is your environment?");
+        Contains(store.Response(id, "2", null), "What type of task is this?");
+
+        // An existing, completely empty directory is a valid override.
+        var empty = Path.Combine(directory, "empty-overrides");
+        Directory.CreateDirectory(empty);
+        store.Start("empty-override", directory);
+        store.Response("empty-override", directory, null);
+        Contains(store.Response("empty-override", empty, null), "What is your environment?");
+        Contains(store.Response("empty-override", "2", null), "What type of task is this?");
+    }
+
+    private static void Reject(Action action, string message)
+    {
+        try
+        {
+            action();
+            throw new Exception("Invalid workflow root was accepted.");
+        }
+        catch (ArgumentException ex)
+        {
+            Contains(ex.Message, message);
         }
     }
 
@@ -166,12 +220,14 @@ internal static class WorkflowTests
 
         var store = new WorkflowStore(database);
         using var input = new StringReader(string.Join(Environment.NewLine,
-            directory, overrides, "2", "invalid", "1", "1", "work completed") + Environment.NewLine);
+            "", directory, Path.Combine(directory, "missing"), overrides, "2", "invalid", "1", "1", "work completed") + Environment.NewLine);
         using var output = new StringWriter();
         InteractiveWorkflow.Run(store, "interactive", directory, input, output);
 
         var text = output.ToString();
         Contains(text, "Follow the instructions presented by Gotham in this window.");
+        Contains(text, "The Gotham repository root is required.");
+        Contains(text, "Cannot access workflow root");
         Contains(text, "Interactive workflow.");
         Contains(text, "Continue?");
         Contains(text, "Select one of the displayed option numbers.");
@@ -248,6 +304,11 @@ internal static class WorkflowTests
             new Uri("https://raw.githubusercontent.com/owner/repo/refs/heads/workflow/v2"),
             "environments");
         Contains(url.AbsoluteUri, "https://api.github.com/repos/owner/repo/contents/environments?ref=workflow%2Fv2");
+        var candidates = WorkflowFiles.GithubDirectoryCandidates(
+            new Uri("https://raw.githubusercontent.com/owner/repo/refs/heads/workflow/v2/.gotham/workflow"))
+            .Select(uri => uri.AbsoluteUri);
+        if (!candidates.Contains("https://api.github.com/repos/owner/repo/contents/.gotham/workflow?ref=workflow%2Fv2"))
+            throw new Exception("Remote override directory did not preserve the revision and path.");
         var names = WorkflowFiles.ParseDirectoryNames("""
             [{"type":"dir","name":"new-environment"},{"type":"file","name":"README.md"}]
             """);
