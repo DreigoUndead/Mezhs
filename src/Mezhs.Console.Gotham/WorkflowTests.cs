@@ -143,13 +143,53 @@ internal static class WorkflowTests
             if (Convert.ToInt32(query.ExecuteScalar()) != 3)
                 throw new Exception("Print instructions were not recorded.");
             TestIndependentAdvancement(directory, database);
-            return "PASS: persisted responses, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End, independent advancement.";
+            TestInteractive(directory, database);
+            return "PASS: persisted responses, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End, independent advancement, interactive session.";
         }
         finally
         {
             SqliteConnection.ClearAllPools();
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    private static void TestInteractive(string directory, string database)
+    {
+        var overrides = Path.Combine(directory, "interactive-overrides");
+        Directory.CreateDirectory(overrides);
+        File.WriteAllText(Path.Combine(overrides, "init.yaml"), """
+            - Print: Interactive workflow.
+            - Ask: Continue?
+            - Do: Perform work.
+            - End
+            """);
+
+        var store = new WorkflowStore(database);
+        using var input = new StringReader(string.Join(Environment.NewLine,
+            directory, overrides, "2", "invalid", "1", "1", "work completed") + Environment.NewLine);
+        using var output = new StringWriter();
+        InteractiveWorkflow.Run(store, "interactive", directory, input, output);
+
+        var text = output.ToString();
+        Contains(text, "Follow the instructions presented by Gotham in this window.");
+        Contains(text, "Interactive workflow.");
+        Contains(text, "Continue?");
+        Contains(text, "Select one of the displayed option numbers.");
+        Contains(text, "Perform work.");
+        Contains(text, "Result: ");
+        Contains(text, "Execution ended.");
+        if (text.Contains("Gotham.exe Response") || store.GetPending("interactive") is not null)
+            throw new Exception("Interactive workflow did not complete without CLI commands.");
+
+        using var connection = new SqliteConnection($"Data Source={database}");
+        connection.Open();
+        using var query = connection.CreateCommand();
+        query.CommandText = """
+            SELECT result FROM results
+            WHERE execution_id = 'interactive' AND action = 'Do';
+            """;
+        if (query.ExecuteScalar() as string != "work completed")
+            throw new Exception("Interactive result was not persisted.");
     }
 
     private static void TestIndependentAdvancement(string directory, string database)
