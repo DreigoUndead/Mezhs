@@ -117,7 +117,13 @@ button { color: inherit; }
 .message-file span { min-width: 0; overflow: hidden; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .message-file i { color: #7e786f; font-size: 8px; font-style: normal; }
 .message-error, .message-warning { margin: 10px 0 0; padding: 10px 12px; border-left: 2px solid; font-size: 11px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
-.message-error { border-color: #c95b52; color: #8b403a; background: #f7e8e5; }
+.message-error { display: flex; align-items: flex-start; gap: 12px; border-color: #c95b52; color: #8b403a; background: #f7e8e5; }
+.message-error details { flex: 1; min-width: 0; }
+.message-error summary { cursor: pointer; list-style-position: inside; }
+.message-error details:not([open]) summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.message-error-detail { margin-top: 6px; }
+.message-retry { padding: 2px 8px; border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.message-retry:disabled { opacity: .55; cursor: default; }
 .message-warning { border-color: #ba811f; color: #76510e; background: #fcf1d6; }
 .message-analysis { margin-top: 10px; border: 1px solid #ded9cf; border-radius: 9px; background: #f1eee7; }
 .message-analysis summary { padding: 7px 10px; color: #777169; font-size: 9px; font-weight: 700; cursor: pointer; }

@@ -30,9 +30,9 @@ var checks = new (string Name, string Source, bool Valid, string[] Commands)[]
     ("Unknown presentation attribute is inert", "<text futureTone=\"violet\" strong>Visible</text>", true, []),
     ("Unsafe HTML attribute rejected", "<badge style=\"color:red\">No</badge>", true, []),
     ("Unsafe event attribute blocks entire batch", "<box onClick=\"alert(1)\"><SH>echo NO</SH></box>", true, []),
-    ("Unknown SVG attribute rejected", "<svg futureTheme=\"violet\"><rect width=\"5\"/></svg>", true, []),
+    ("Unknown SVG attribute passed to renderer", "<svg futureTheme=\"violet\"><rect width=\"5\"/></svg>", true, []),
     ("Citation ID supported", "<Cite ref=\"turn0search0\"/>", true, []),
-    ("Citation arbitrary metadata rejected", "<Cite futureSource=\"javascript:evil\"/>", true, []),
+    ("Citation arbitrary metadata remains inert", "<Cite futureSource=\"javascript:evil\"/>", true, []),
     ("Inline nested tags", "<text>Before <badge>status</badge> and <Link url=\"https://example.com\">link</Link> after</text>", true, []),
     ("Inline text rejects block child", "<text>Before <box>block</box> after</text>", true, []),
     ("Inline caption rejects list", "<caption>Start\n\n- One\n- Two\n</caption>", true, []),
@@ -277,6 +277,42 @@ var commentPass = commentDoc.Document.Valid && commentDoc.Commands.Count == 1 &&
     commentDoc.Document.Nodes.SelectMany(Walk).Any(n => n.Kind == "element" && n.Name == "text");
 Console.WriteLine($"{(commentPass ? "PASS" : "FAIL")}: HTML literal lowering restores rich elements");
 if (!commentPass) failures++;
+var citationParser = new RichDocumentParser(Registry.RichTags);
+var citationArray = citationParser.Parse("""<Cite refs={["turn0search0",null,"turn0search0"]}/>""");
+var citationArrayNode = citationArray.Document.Nodes.SelectMany(Walk)
+    .SingleOrDefault(n => n.Kind == "element" && n.Name == "Cite");
+var citationArrayPass = citationArray.Document.Valid && citationArray.Commands.Count == 0 &&
+    citationArrayNode?.Attributes?.TryGetValue("refs", out var encodedRefs) == true &&
+    encodedRefs.StartsWith("json:") &&
+    Uri.UnescapeDataString(encodedRefs[5..]) == """["turn0search0",null,"turn0search0"]""";
+Console.WriteLine($"{(citationArrayPass ? "PASS" : "FAIL")}: Cite accepts bounded literal refs with exact order");
+if (!citationArrayPass) failures++;
+var citationInvalid = new[]
+{
+    "<Cite refs={unknown}/>",
+    "<Cite refs={[\"" + new string('x', 2048) + "\"]}/>"
+};
+var citationInvalidPass = citationInvalid.All(source =>
+{
+    var parsed = citationParser.Parse(source);
+    return parsed.Document.Valid && parsed.Commands.Count == 0 &&
+        !parsed.Document.Nodes.SelectMany(Walk).Any(n => n.Kind == "element" && n.Name is "Cite" or "box");
+});
+Console.WriteLine($"{(citationInvalidPass ? "PASS" : "FAIL")}: Cite rejects dynamic expressions and oversized literals");
+if (!citationInvalidPass) failures++;
+var citationNestedPass = new[]
+{
+    """<Link url="https://outer.test"><Cite ref="turn0search0"/></Link>""",
+    """[<Cite ref="turn0search0"/>](https://outer.test)"""
+}.All(source =>
+{
+    var parsed = citationParser.Parse(source);
+    return parsed.Document.Valid && parsed.Commands.Count == 0 &&
+        !parsed.Document.Nodes.SelectMany(Walk).Any(n => n.Kind == "element" && n.Name == "Cite");
+});
+Console.WriteLine($"{(citationNestedPass ? "PASS" : "FAIL")}: Cite cannot nest inside interactive links");
+if (!citationNestedPass) failures++;
+
 var citeFenceTag = "<Cite ref=\"turn0search0\"/>";
 var citeFenceInputs = new[] {
     "~~~jsx\n" + citeFenceTag,
@@ -398,8 +434,6 @@ var svgPolicies =
     RichTagRegistry.Ui.TryGet("svg", out var svgRoot) &&
     svgRoot.RequiredAncestors is null && svgRoot.Role == RichTagRole.RawEditor &&
     svgRoot.SupportedChildren is { Count: 0 } &&
-    svgRoot.AllowedAttributes is { } svgAttributes &&
-    svgAttributes.SetEquals(["viewBox", "width", "height", "preserveAspectRatio", "role", "aria-label"]) &&
     !RichTagRegistry.Ui.TryGet("g", out _) &&
     !RichTagRegistry.Ui.TryGet("path", out _) &&
     !RichTagRegistry.Ui.TryGet("rect", out _) &&
@@ -411,7 +445,7 @@ if (!svgPolicies) failures++;
 // A new UI control's nesting/inline behavior comes entirely from registered
 // metadata; the generic parser has no name allowlist to update.
 var customUiCatalog = RichTagRegistry.Ui.With([
-    new RichTagDefinition("custom-inline", RichTagRole.Container, null,
+    new RichTagDefinition("custom-inline", RichTagRole.Container,
         SupportedChildren: null, AllowAsChild: true) { Inline = true }
 ]);
 var customUi = new RichDocumentParser(customUiCatalog)
@@ -426,10 +460,10 @@ if (!customInlinePass) failures++;
 // An ancestor-constrained inline tag must retain its registered phrasing metadata
 // during normalization, even though it is not root-eligible.
 var contextualInlineCatalog = RichTagRegistry.Ui.With([
-    new RichTagDefinition("parent-inline", RichTagRole.Container, null,
+    new RichTagDefinition("parent-inline", RichTagRole.Container,
         new HashSet<string>(["nested-phrase"], StringComparer.Ordinal), AllowAsChild: true)
         { Inline = true },
-    new RichTagDefinition("nested-phrase", RichTagRole.Container, null,
+    new RichTagDefinition("nested-phrase", RichTagRole.Container,
         SupportedChildren: null, AllowAsChild: true)
         { RequiredAncestors = new HashSet<string>(["parent-inline"], StringComparer.Ordinal),
             Inline = true }
@@ -459,9 +493,9 @@ if (!opaqueSvgPass) failures++;
 // declarations and an optional callback, not generic parser name checks.
 var extensionCallbacks = new List<string>();
 var extensionCatalog = Registry.RichTags.With([
-    new RichTagDefinition("example-panel", RichTagRole.Container, null, null, true,
+    new RichTagDefinition("example-panel", RichTagRole.Container, null, true,
         ProcessContent: (_, content) => extensionCallbacks.Add(content.Definition.Name)),
-    new RichTagDefinition("example-raw", RichTagRole.RawEditor, null,
+    new RichTagDefinition("example-raw", RichTagRole.RawEditor,
         RichTagDefinition.NoChildren, true) { Body = RichTagBody.OpaqueMarkupAware }
 ]);
 var extensionDocument = new RichDocumentParser(extensionCatalog).Parse(
@@ -481,9 +515,9 @@ if (!extensionPass) failures++;
 // An arbitrary registered parent (not only SVG) owns the child allowlist.
 // Unknown/disallowed wrappers must never promote contained host commands.
 var constrainedCatalog = Registry.RichTags.With([
-    new RichTagDefinition("restricted", RichTagRole.Container, null,
+    new RichTagDefinition("restricted", RichTagRole.Container,
         new HashSet<string>(["allowed"], StringComparer.Ordinal), AllowAsChild: true),
-    new RichTagDefinition("allowed", RichTagRole.Container, null,
+    new RichTagDefinition("allowed", RichTagRole.Container,
         SupportedChildren: null, AllowAsChild: true)
         { RequiredAncestors = new HashSet<string>(["restricted"], StringComparer.Ordinal) }
 ]);
@@ -523,9 +557,9 @@ if (!nestedOnlyAtRootPass) failures++;
 // Context eligibility uses any matching structural ancestor, including
 // ancestors above a normal or unsupported intermediate wrapper.
 var ancestorsCatalog = Registry.RichTags.With([
-    new RichTagDefinition("ancestor-a", RichTagRole.Container, null, null, true),
-    new RichTagDefinition("ancestor-b", RichTagRole.Container, null, null, true),
-    new RichTagDefinition("ancestor-dependent", RichTagRole.Container, null, null, true)
+    new RichTagDefinition("ancestor-a", RichTagRole.Container, null, true),
+    new RichTagDefinition("ancestor-b", RichTagRole.Container, null, true),
+    new RichTagDefinition("ancestor-dependent", RichTagRole.Container, null, true)
     {
         RequiredAncestors = new HashSet<string>(["ancestor-a", "ancestor-b"], StringComparer.Ordinal)
     }
@@ -559,7 +593,7 @@ var duplicateNameRejected = false;
 try
 {
     _ = RichTagRegistry.Ui.With([
-        new RichTagDefinition("text", RichTagRole.RawEditor, null,
+        new RichTagDefinition("text", RichTagRole.RawEditor,
             RichTagDefinition.NoChildren, true)
     ]);
 }
@@ -571,7 +605,7 @@ var unknownRequiredAncestorRejected = false;
 try
 {
     _ = RichTagRegistry.Ui.With([
-        new RichTagDefinition("orphan-child", RichTagRole.Container, null, null, true)
+        new RichTagDefinition("orphan-child", RichTagRole.Container, null, true)
         {
             RequiredAncestors = new HashSet<string>(["missing-ancestor"], StringComparer.Ordinal)
         }
@@ -585,7 +619,7 @@ var emptyRequiredAncestorsRejected = false;
 try
 {
     _ = RichTagRegistry.Ui.With([
-        new RichTagDefinition("never-allowed", RichTagRole.Container, null, null, true)
+        new RichTagDefinition("never-allowed", RichTagRole.Container, null, true)
         {
             RequiredAncestors = new HashSet<string>(StringComparer.Ordinal)
         }
@@ -599,7 +633,7 @@ var invalidChildRegistrationRejected = false;
 try
 {
     _ = RichTagRegistry.Ui.With([
-        new RichTagDefinition("broken-children", RichTagRole.Container, null,
+        new RichTagDefinition("broken-children", RichTagRole.Container,
             new HashSet<string>(["missing-tag"], StringComparer.Ordinal), AllowAsChild: true)
     ]);
 }
@@ -914,8 +948,8 @@ var exceptionCases = new (string Name, string Source, bool Valid, string? Diagno
         true, null, "box", []),
     ("Trailing array comma", "<box border={{sizes:[1,2,]}}>x</box>",
         true, null, "box", []),
-    ("Object-only expression", "<box border={[1,2]}>x</box>",
-        true, null, "box", []),
+    ("Generic array expression", "<box border={[1,2]}>x</box>",
+        true, null, null, []),
     ("Unsafe DOM attribute", "<box onClick=\"run()\"><SH>INERT</SH></box><SH>ROOT</SH>",
         true, null, "box", ["SH"]),
     ("Duplicate attribute", "<box gap={1} gap={2}>x</box>",

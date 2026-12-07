@@ -34,12 +34,34 @@ public sealed class BrowserHttpExecutor(IChatBrowserTransport transport)
         transport.InvokeWithProgressAsync<BrowserBinaryTransferResult>(
             "binaryTransfer", request, reportProgress, cancellationToken);
 
+    public async Task<TResult> PollAsync<TRequest, TResponse, TResult>(
+        HttpEndpoint<TRequest, TResponse> endpoint, TRequest? request,
+        Func<TResponse, (TResult? Result, bool Active, string? ProgressKey)> observe,
+        int intervalMs, int inactivityTimeoutMs, string timeoutMessage,
+        CancellationToken cancellationToken) where TResult : class
+    {
+        var inactiveWait = 0;
+        string? lastProgressKey = null;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var observation = observe(await CallAsync(endpoint, request,
+                cancellationToken: cancellationToken));
+            if (observation.Result is not null) return observation.Result;
+            var progressed = observation.ProgressKey is not null && observation.ProgressKey != lastProgressKey;
+            if (progressed) lastProgressKey = observation.ProgressKey;
+            if (observation.Active || progressed) inactiveWait = 0;
+            else if (inactiveWait >= inactivityTimeoutMs)
+                throw new InvalidOperationException(timeoutMessage);
+            await Task.Delay(intervalMs, cancellationToken);
+            if (!observation.Active) inactiveWait += intervalMs;
+        }
+    }
+
     public async Task<HttpTransportResponse> CallStreamAsync<TRequest, TResponse>(
         HttpEndpoint<TRequest, TResponse> endpoint,
         TRequest? request,
         Action<string> onEvent,
-        string? nativeHook = null,
-        object? nativeArgs = null,
         string? turnMessageId = null,
         Action<BrowserOperationProgress>? reportProgress = null,
         CancellationToken cancellationToken = default)
@@ -47,7 +69,7 @@ public sealed class BrowserHttpExecutor(IChatBrowserTransport transport)
         try
         {
             return await _http.CallStreamAsync(endpoint, request, onEvent,
-                nativeHook, nativeArgs, turnMessageId,
+                turnMessageId,
                 progress => reportProgress?.Invoke(new BrowserOperationProgress(
                     progress.State, progress.Detail)), cancellationToken);
         }

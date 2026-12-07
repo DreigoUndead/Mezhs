@@ -10,6 +10,13 @@
 
 `Mezhs.Sqlite` owns the generic SQLite connection foundation: path handling, WAL, busy timeout, foreign-key setup and schema helpers. `Mezhs.Log.Sql` builds reusable SQL operations on that foundation. `ExecutorStore` goes through `LogSql` for SQLite access while retaining only execution-specific schema, queries and atomic state transitions; `AgentStore` uses the same `Mezhs.Sqlite` foundation directly for Agent-specific durable state. Core `ChatStore` uses a separate SQLite database for chats, messages, categories and remote state, importing retained legacy chat files once. `Mezhs.Log.Shared` keeps the separate Notes/log-root semantics used by the log CLI rather than imposing them on Executor storage.
 
+`StoredMessage.Data` holds optional opaque JSON from the completed `PromptResult`.
+`MessageService` clones the value and stores it in the existing SQLite message
+JSON row. Older rows without this field load with null. Core message detail and
+history, and Agent message views, forward the same data without interpretation.
+The Web hosts provide it to rich controls in the current message's React context,
+separately from model-authored attributes and action authority.
+
 ## Core design principles
 
 These sections preserve the original design record, including historical terminology, proposed interfaces and examples. Current specifications and source take precedence over unverified details. Read only when relevant.

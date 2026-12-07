@@ -338,3 +338,35 @@ test("native auth and prepare JSON reject oversized success bodies before submis
     assert.equal(submissions, 0, "must not send a turn after a failed prepare or auth read");
   }
 });
+
+test("invalid prepare responses report only safe diagnostic categories and never submit", async () => {
+  for (const [prepared, reason] of [
+    [null, "empty_response"],
+    [{ other: "private-response-detail" }, "missing_field"],
+    [{ conduit_token: " " }, "empty_value"],
+    [{ conduit_token: "x".repeat(8193) }, "excessive_length"],
+    [{ conduit_token: "private-token\nprivate-response-detail" }, "invalid_line_break"]
+  ]) {
+    const progress = [];
+    let submitted = 0;
+    const actor = session(async url => {
+      const endpoint = new URL(String(url)).pathname;
+      if (endpoint === "/api/auth/session") return json({ accessToken: "private-token" });
+      if (endpoint === "/backend-api/f/conversation/prepare") return json(prepared);
+      if (endpoint === "/backend-api/f/conversation") submitted++;
+      throw Error("Unexpected endpoint.");
+    });
+    await assert.rejects(executeBrowserHttp({
+      window: nativeWindow, session: actor, args: turnArgs, reportEvent: () => {},
+      reportProgress: value => progress.push(value)
+    }, chatgpt.http), {
+      code: "request_not_submitted",
+      message: "ChatGPT conversation prepare did not return a valid conduit token."
+    });
+    assert.equal(submitted, 0);
+    assert.equal(progress.at(-1)?.detail,
+      "ChatGPT conversation prepare returned an invalid token (" + reason + ").");
+    assert.ok(!JSON.stringify(progress).includes("private-response-detail"));
+    assert.ok(!JSON.stringify(progress).includes("private-token"));
+  }
+});

@@ -1,6 +1,11 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Mezhs.Agent.Configuration;
+using Mezhs.Agent.Commands;
+using Mezhs.Agent.Models;
+using Mezhs.Integrations;
+using System.Reflection;
+using System.Text.Json.Nodes;
 using Mezhs.Agent.Persistence;
 using Mezhs.Api.Contracts;
 using Mezhs.Configuration;
@@ -95,8 +100,10 @@ try
         Role = "assistant", Origin = "assistant", Content = "Legacy answer",
         Status = MessageStatus.Completed, CreatedAt = now.AddMinutes(2)
     };
+    var oldMessageJson = JsonNode.Parse(Serialize(legacyReply))!.AsObject();
+    oldMessageJson.Remove("data");
     Write(Path.Combine(Path.GetDirectoryName(legacyFile)!, "messages.jsonl"),
-        Serialize(legacyReply) + "\n");
+        oldMessageJson.ToJsonString() + "\n");
 
     foreach (var separator in new[] { "\r\n", "\n", "\r" })
         Check(ChatStore.GetTitleFromPrompt("First line" + separator + "ignored") == "First line", "Automatic title included a subsequent line.");
@@ -118,6 +125,8 @@ try
         restored.Analysis == "persisted analysis", "Last JSONL status version or attachments lost.");
     var legacy = store.GetChat("chat_legacy")!;
     Check(legacy.Title == "Legacy title", "Legacy title was not preserved.");
+    Check(store.GetMessage(legacyReply.MessageId)!.Data is null,
+        "An old message without data did not retain the null default.");
     Check(legacy.RemoteStates.Single().LastLocalMessageId == legacyReply.MessageId,
         "Legacy remote state did not attach to completed assistant reply.");
 
@@ -233,6 +242,52 @@ try
           historyReply.Origin == detail.Reply.Origin && historyReply.Document is not null &&
           historyReply.ParentMessageId == detail.MessageId,
         "Message views diverged on reply linkage, origin, or rich document.");
+
+    // Exercise the real message worker with a test-only integration result. The
+    // registry has no public injection seam; keep this fixture inside the test app.
+    var fixtureRoot = Path.Combine(root, "cite-fixture");
+    var fixtureStore = Open(fixtureRoot);
+    var fixtureFiles = new FileStore(fixtureRoot);
+    var fixtureHost = new CiteFixtureHost(fixtureRoot);
+    await using var fixtureRegistry = new IntegrationRegistry(Array.Empty<ConnectionOptions>(), fixtureHost);
+    var fixtureIntegrations = (Dictionary<string, IntegrationBase>)typeof(IntegrationRegistry)
+        .GetField("_integrations", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(fixtureRegistry)!;
+    const string fixtureJson = """{"search_result_groups":[{"entries":[{"ref_id":{"turn_index":0,"ref_type":"search","ref_index":1},"url":"https://example.test/source","title":"Fixture"}]}]}""";
+    var sourceDocument = JsonDocument.Parse(fixtureJson);
+    var fixtureConnection = new IntegrationConnection("cite-fixture", "Cite fixture", "fixture", new Dictionary<string, string?>());
+    fixtureIntegrations.Add(fixtureConnection.Id, new CiteFixture(fixtureConnection, fixtureHost, sourceDocument.RootElement));
+    using var fixtureService = new MessageService(fixtureStore, fixtureFiles, fixtureRegistry, tags);
+    using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+    await fixtureService.StartAsync(deadline.Token);
+    ApiMessage fixtureReply;
+    try
+    {
+        fixtureReply = await fixtureService.SendWithReplyAsync(
+            new PostMessageRequest("Cite fixture", ConnectionId: fixtureConnection.Id), deadline.Token);
+    }
+    finally
+    {
+        await fixtureService.StopAsync(CancellationToken.None);
+        sourceDocument.Dispose();
+    }
+    Check(fixtureReply.Data?.GetRawText() == fixtureJson &&
+        fixtureStore.GetMessage(fixtureReply.MessageId)?.Data?.GetRawText() == fixtureJson,
+        "PromptResult data was not detached and persisted by the message worker.");
+    var fixtureReloaded = Open(fixtureRoot);
+    using var fixtureReloadedMessages = new MessageService(fixtureReloaded, fixtureFiles, fixtureRegistry, tags);
+    var fixtureReloadedChats = new ChatService(fixtureReloaded, fixtureRegistry, tags);
+    var fixtureDetail = JsonSerializer.Deserialize<ApiMessage>(
+        Serialize(fixtureReloadedMessages.Get(fixtureReply.MessageId)), json)!;
+    var fixtureHistory = JsonSerializer.Deserialize<ApiChatHistoryMessage[]>(
+        Serialize(fixtureReloadedChats.GetMessages(fixtureReply.ChatId)), json)!;
+    var fixtureHistoryReply = fixtureHistory.Single(message => message.MessageId == fixtureReply.MessageId);
+    var fixtureAgentView = AgentApiMapper.ToView(fixtureHistoryReply, new CommandBatchAdapter());
+    Check(fixtureDetail.Data?.GetRawText() == fixtureJson &&
+        fixtureHistoryReply.Data?.GetRawText() == fixtureJson &&
+        fixtureAgentView.Data?.GetRawText() == fixtureJson &&
+        fixtureHistory.Single(message => message.Role == "user").Data is null,
+        "Reloaded Core detail, history or Agent mapping lost or leaked fixture data.");
+    Console.WriteLine("PASS: optional integration data, detached storage, reload and Core/Agent projection");
 
     // Local deletion is atomic even when the SQLite statement fails mid-batch.
     using (var connection = new SqliteDatabase(Path.Combine(mainRoot, "chats.sqlite")).Open())
@@ -371,4 +426,17 @@ finally
     SqliteConnection.ClearAllPools();
     if (Directory.Exists(root))
         Directory.Delete(root, recursive: true);
+}
+
+sealed class CiteFixtureHost(string root) : IIntegrationHost
+{
+    public string GetConnectionRoot(string connectionId) => root;
+}
+
+sealed class CiteFixture(IntegrationConnection connection, IIntegrationHost host, JsonElement data)
+    : IntegrationBase(connection, host)
+{
+    public override Task<PromptResult> PromptAsync(ChatContext chat, PromptRequest request,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(new PromptResult("<Cite ref=\"turn0search1\"/>", "fixture-reply", "fixture", Data: data));
 }

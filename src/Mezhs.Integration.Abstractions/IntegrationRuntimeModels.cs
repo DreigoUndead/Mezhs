@@ -84,7 +84,8 @@ public sealed record PromptResult(
     string? ProviderId = null,
     IReadOnlyList<IntegrationOutputFile>? Files = null,
     string? RemoteParentMessageId = null,
-    string? RemoteChatUrl = null);
+    string? RemoteChatUrl = null,
+    JsonElement? Data = null);
 
 // No generic persistent state, feature-flag matrix, or second browser/session owner.
 public abstract class IntegrationBase(

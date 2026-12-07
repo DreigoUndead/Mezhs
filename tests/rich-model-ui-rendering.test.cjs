@@ -571,11 +571,9 @@ test("unknown presentation attributes remain inert data for their owning control
   assert.doesNotMatch(output, /(?:futureTheme|futureTone|data-mezhs-future)/);
 });
 
-test("invalid SVG/editor/event attributes render diagnostics instead of host components", () => {
+test("invalid SVG and unsafe event attributes render diagnostics", () => {
   for (const source of [
     '<svg futureTheme="violet"><rect width="2" height="2" /></svg>',
-    '<CodeBlock unexpected="value">\nraw\n</CodeBlock>',
-    '<WritingBlock variant="document" unexpected="value">\nraw\n</WritingBlock>',
     '<box style="color:red">no</box>',
     '<box onClick="alert(1)">no</box>',
   ]) {
@@ -610,12 +608,89 @@ test("legacy SVG loops do not become executable React callbacks or elements", ()
   assert.doesNotMatch(out, /<script\b|onClick="|<foreignObject\b/);
 });
 
-test("citation references are inert display nodes with no arbitrary URL authority", () => {
+test("citation references without message data remain inert", () => {
   const input='<Cite ref="turn0search0"/>';
   const doc=canonicalDocument(input);
   assert.equal(doc.valid,true);
   assert.equal(kinds(doc.nodes,"element").filter(n=>n.name==="Cite").length,1);
   assert.doesNotMatch(html(input,{document:doc}),/href="javascript:/);
+});
+
+const sourceEntry = (index, url = "https://example.test/source", title = "Fixture", turn = 0, type = "search") => ({
+  ref_id: {turn_index: turn, ref_type: type, ref_index: index}, url, title,
+});
+const sourceData = (...entries) => ({search_result_groups: [{entries}]});
+const slots = output => Array.from(output.matchAll(/class="rich-citation-(link|unavailable)"/g), match => match[1]);
+const cite = '<Cite ref="turn0search0"/>';
+
+test("Cite resolves native IDs, preserves order and duplicates, and isolates unavailable slots", () => {
+  const data = sourceData(sourceEntry(0), sourceEntry(1, "https://second.test/path", "Second"), sourceEntry(0));
+  const input = '<Cite refs={["turn0search1","turn0search0",null,"turn0search0","turn0SEARCH0","turn0search9",4]}/>';
+  const output = html(input, {data});
+  assert.deepEqual(slots(output), ["link","link","unavailable","link","unavailable","unavailable","unavailable"]);
+  assert.deepEqual(Array.from(output.matchAll(/href="([^"]+)"/g), m => m[1]),
+    ["https://second.test/path","https://example.test/source","https://example.test/source"]);
+  assert.match(output, /target="_blank" rel="noopener noreferrer">Second/);
+});
+
+test("Cite rejects malformed matching records, conflicts and unsafe URL authorities independently", () => {
+  const urls = ["javascript:alert(1)", "//example.test", "https:///example.test", "https://",
+    "https://user:pass@example.test", "https://@example.test", "https://example.test\\bad",
+    "https://example.test/a b", "https://example.test/\u0001", "https://example.test/"+"x".repeat(2048)];
+  const invalid = urls.map(url => sourceEntry(0, url));
+  invalid.push(sourceEntry(0, "https://example.test", 7), sourceEntry(0, "https://example.test", "x".repeat(513)),
+    sourceEntry(0, "https://example.test", null), sourceEntry(-1), sourceEntry(0, undefined, undefined, 0, "SEARCH"),
+    sourceEntry(0, undefined, undefined, Number.MAX_SAFE_INTEGER+1));
+  const document = canonicalDocument(cite);
+  for (const entry of invalid) {
+    const output = html(cite, {document, data: sourceData(entry)});
+    assert.deepEqual(slots(output), ["unavailable"], JSON.stringify(entry));
+    assert.doesNotMatch(output, /href=/);
+  }
+  for (const duplicate of [sourceEntry(0, "https://other.test"), sourceEntry(0, "https://example.test/source", "Other title"),
+    sourceEntry(0, "javascript:alert(1)")]) {
+    const output = html(cite, {document, data: sourceData(sourceEntry(0), duplicate, sourceEntry(0))});
+    assert.deepEqual(slots(output), ["unavailable"]);
+  }
+  for (const data of [null, [], {}, {search_result_groups: {}}, {search_result_groups: [null, {entries: [null, {}]}]}]) {
+    assert.deepEqual(slots(html(cite, {document, data})), ["unavailable"]);
+  }
+  const longType = "a".repeat(129);
+  const longRef = '<Cite ref="turn0'+longType+'0"/>';
+  assert.deepEqual(slots(html(longRef, {data: sourceData(sourceEntry(0, undefined, undefined, 0, longType))})), ["unavailable"]);
+});
+
+test("Cite uses host fallback, escaped title and only message-scoped data", () => {
+  const noTitle = sourceEntry(0, "https://example.test/path", "");
+  const missingTitle = {...noTitle}; delete missingTitle.title;
+  const document = canonicalDocument(cite);
+  for (const entry of [noTitle, missingTitle]) {
+    assert.match(html(cite, {document, data: sourceData(entry)}), />example\.test<\/a>/);
+  }
+  const data = sourceData(sourceEntry(0, "https://example.test", "<img src=x onerror=bad>"));
+  const rendered = html(cite, {document, data});
+  assert.match(rendered, /&lt;img src=x onerror=bad&gt;/);
+  assert.doesNotMatch(rendered, /<img/);
+  const adjacent = renderToStaticMarkup(React.createElement(React.Fragment, null,
+    React.createElement(compiled.exports.MarkdownContent, {content: cite, document, data}),
+    React.createElement(compiled.exports.MarkdownContent, {content: cite, document}),
+    React.createElement(compiled.exports.MarkdownContent, {content: cite, document, data: sourceData(sourceEntry(0, undefined, undefined, 1))})));
+  assert.deepEqual(slots(adjacent), ["link","unavailable","unavailable"]);
+  assert.deepEqual(slots(html(cite, {document})), ["unavailable"]);
+  const spoofed = '<Cite ref="turn0search0" data="https://evil.test"/>';
+  assert.ok(html(spoofed, {data}).includes('href="https://example.test"'));
+  assert.doesNotMatch(html(spoofed, {data}), /evil\.test/);
+  assert.deepEqual(slots(html(spoofed)), ["unavailable"]);
+  for (const input of ['<Cite/>','<Cite refs={[]}/>','<Cite ref="" refs={["turn0search0"]}/>','<Cite ref="turn0search0" refs={[]}/>']) {
+    assert.deepEqual(slots(html(input, {data})), ["unavailable"], input);
+  }
+});
+
+test("both Web hosts forward message data independently of document attributes", () => {
+  for (const pathName of ["src/Mezhs.Web.Lib/src/ChatSurface.tsx", "src/Mezhs.Web.Lib/src/MezhsChatApp.tsx"]) {
+    assert.match(fs.readFileSync(path.join(root,pathName),"utf8"), /<MarkdownContent[^>]*data=\{message\.data\}/);
+  }
+  assert.match(fs.readFileSync(path.join(root,"src/Mezhs.Agent.Web/src/App.tsx"),"utf8"), /data: message\.data/);
 });
 
 test("editor bodies may contain HTML, shell delimiters and JSX without activation", () => {

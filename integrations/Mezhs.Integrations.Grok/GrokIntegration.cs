@@ -18,53 +18,38 @@ public sealed class GrokAccountIntegration : BrowserAccountIntegrationBase
     protected override Assembly BrowserModuleAssembly => typeof(GrokAccountIntegration).Assembly;
     protected override string BrowserModuleResourceName => "Mezhs.Integrations.Grok.BrowserModule";
 
-    public override Task<IReadOnlyList<IntegrationModel>> GetModelsAsync(
-        CancellationToken cancellationToken = default) =>
-        AccountSession.UseAuthorizedAsync<IReadOnlyList<IntegrationModel>>(async (transport, accountMarker, token) =>
-        {
-            var catalog = await GetModelCatalogAsync(transport, accountMarker, token);
-            return [new IntegrationModel("default", "Default"), ..catalog.Models
-                .Where(model => !string.IsNullOrWhiteSpace(model.Id) &&
-                                !string.IsNullOrWhiteSpace(model.Name) &&
-                                !string.Equals(model.Id, "default", StringComparison.OrdinalIgnoreCase))
-                .DistinctBy(model => model.Id, StringComparer.OrdinalIgnoreCase)];
-        }, cancellationToken);
+    protected override bool SupportsModelSelection => true;
+    protected override bool CanContinue(ChatContext chat) => false;
+    protected override bool RestoreHistoryForNewConversation(ChatContext chat) => true;
 
-    private Task<GrokModelCatalog> GetModelCatalogAsync(
+    protected override async Task<IReadOnlyList<IntegrationModel>> DiscoverModelsAsync(
         IChatBrowserTransport transport, string? accountMarker, CancellationToken cancellationToken) =>
-        GetCachedModelCatalogAsync(accountMarker, token => LoadModelCatalogAsync(transport, token),
-            cancellationToken);
+        (await GetCachedModelCatalogAsync(accountMarker, token => LoadModelCatalogAsync(transport, token),
+            cancellationToken)).Models;
 
     private static Task<GrokModelCatalog> LoadModelCatalogAsync(
         IChatBrowserTransport transport, CancellationToken cancellationToken) =>
         transport.InvokeAsync<GrokModelCatalog>("getModels", cancellationToken: cancellationToken);
 
-    // Native browser module selects the model within the isolated chat operation.
-    protected override Task SetModelAsync(ChatContext chat, string model,
-        CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-    protected override Task<PromptResult> SendCoreAsync(
-        ChatContext chat, PromptRequest request,
-        CancellationToken cancellationToken = default) =>
-        AccountSession.UseAsync(async (transport, accountMarker, token) =>
-        {
-            var prompt = await BuildRestorePromptAsync(chat, request.Text, token);
-            var model = request.Model?.Trim();
-            GrokModelCatalog? catalog = null;
-            if (!string.IsNullOrEmpty(model) && !string.Equals(model, "default", StringComparison.OrdinalIgnoreCase))
-                catalog = await GetCachedModelCatalogAsync(accountMarker, fetchToken =>
-                    AccountSession.UseAuthorizedAsync((catalogTransport, marker, catalogToken) =>
-                    {
-                        if (marker != accountMarker)
-                            throw new IntegrationAuthorizationRequiredException("Grok account changed while loading models.");
-                        return LoadModelCatalogAsync(catalogTransport, catalogToken);
-                    }, fetchToken), token);
-            var response = await transport.InvokeAsync<GrokSendResponse>(
-                "newChat", new GrokSendRequest(prompt, model, request.MessageId, catalog), token);
-            return new PromptResult(
-                response.Text, CreateMessageId(), request.Model ?? "default",
-                RemoteChatUrl: response.ChatUrl);
-        }, cancellationToken, chatId: chat.Id);
+    protected override async Task<PromptResult> SendAccountTurnAsync(
+        IChatBrowserTransport transport, ChatContext chat, PromptRequest request,
+        bool newChat, string? accountMarker, CancellationToken cancellationToken)
+    {
+        var model = request.Model?.Trim();
+        GrokModelCatalog? catalog = null;
+        if (!string.IsNullOrEmpty(model) && !string.Equals(model, "default", StringComparison.OrdinalIgnoreCase))
+            catalog = await GetCachedModelCatalogAsync(accountMarker, fetchToken =>
+                AccountSession.UseAuthorizedAsync((catalogTransport, marker, catalogToken) =>
+                {
+                    if (marker != accountMarker)
+                        throw new IntegrationAuthorizationRequiredException("Grok account changed while loading models.");
+                    return LoadModelCatalogAsync(catalogTransport, catalogToken);
+                }, fetchToken), cancellationToken);
+        var response = await transport.InvokeAsync<GrokSendResponse>(
+            "newChat", new GrokSendRequest(request.Text, model, request.MessageId, catalog), cancellationToken);
+        return new PromptResult(response.Text, CreateMessageId(), request.Model ?? "default",
+            RemoteChatUrl: response.ChatUrl);
+    }
 
     private static IntegrationConnection Validate(IntegrationConnection connection)
     {

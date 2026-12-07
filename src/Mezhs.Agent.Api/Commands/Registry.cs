@@ -38,7 +38,6 @@ public static class Registry
         All.Select(command => new RichTagDefinition(
             command.Name,
             command.Form == CommandForm.Block ? RichTagRole.OpaqueLiteral : RichTagRole.Leaf,
-            new HashSet<string>(StringComparer.Ordinal),
             SupportedChildren: RichTagDefinition.NoChildren,
             AllowAsChild: false,
             ProcessContent: (parser, content) => Collect(parser, content, command))
@@ -49,6 +48,11 @@ public static class Registry
 
     private static void Collect(RichDocumentParser parser, RichTagContent content, CommandDefinition command)
     {
+        if (content.Parameters.Count != 0)
+        {
+            parser.RejectTag($"Unsupported or duplicate {command.Name} attribute: {content.Parameters.Keys.First()}.");
+            return;
+        }
         if (content.SelfClosing)
         {
             parser.RejectTag($"{command.Name} cannot be self-closing.");

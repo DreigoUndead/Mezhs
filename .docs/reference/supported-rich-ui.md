@@ -5,9 +5,9 @@ Write ordinary Markdown by default. Use supported declarative elements when layo
 ## Presentation
 
 - Layout: `box`, `row`, `col`, `grid`, `grid-item`; text: `text`, `title`, `caption`, `badge`, `divider`, `icon`.
-- Content: `Link` (literal safe HTTP(S) or mailto URL), `Cite` (unverified source indicator), `Chart` (literal `json:` data), `CodeBlock`, `WritingBlock`.
-- Attributes accept quoted strings, standalone booleans, bounded numeric/boolean literals (`gap={3}`), and **data-only** nested object literals (`border={{size:2,color:"danger"}}`). Objects allow unquoted keys but quoted string values, finite numbers, booleans, null, arrays and nested objects within limits; they are never evaluated as JavaScript.
-- The built-in `box` styling supports `border={{size:2,color:"danger"}}` using a 1–4 px bounded size and named tones (`danger`, `warning`, `success`, `strong`, `secondary`). Unknown presentation attributes stay inert; event handlers, DOM injection, CSS strings, spreads and dynamic functions are displayed as Unknown controls instead of running.
+- Content: `Link` (literal safe HTTP(S) or mailto URL), `Cite` (message-scoped source links or unavailable indicators), `Chart` (literal `json:` data), `CodeBlock`, `WritingBlock`.
+- Attributes accept quoted strings, standalone booleans, bounded numeric/boolean literals (`gap={3}`), and **data-only** object and array literals (`border={{size:2,color:"danger"}}`). Objects allow unquoted keys but quoted string values, finite numbers, booleans, null, arrays and nested objects within limits; they are never evaluated as JavaScript.
+- The built-in `box` styling supports `border={{size:2,color:"danger"}}` using a 1–4 px bounded size and named tones (`danger`, `warning`, `success`, `strong`, `secondary`). No per-tag attribute registration is required. Unknown presentation attributes stay inert; event handlers, DOM injection, CSS strings, spreads and dynamic functions are displayed as Unknown controls instead of running.
 
 ```mdx
 <box border radius="xl" padding={3} gap={2}>
@@ -18,6 +18,18 @@ Write ordinary Markdown by default. Use supported declarative elements when layo
   Markdown **inside** layout remains Markdown.
 </box>
 ```
+
+## Cite
+
+Use `Cite` with a literal reference ID (`<Cite ref="turn0search0"/>`) or a
+literal array (`<Cite refs={["turn0search0","turn0search1"]}/>`). Use only one
+of these attributes. Order and duplicate IDs are preserved. When the current
+message carries matching native `search_result_groups` data, each valid source
+opens its validated HTTP(S) URL. The label is the source title or URL host.
+Missing, malformed, conflicting or unsafe sources display `[source unavailable]`.
+Model-authored destination and title attributes are ignored. The control
+cannot resolve references from other messages. Providers that do not supply
+source data continue to display unavailable indicators.
 
 ## Markdown inside declarative layout
 
