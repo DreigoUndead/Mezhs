@@ -1,7 +1,7 @@
 # Changes
 
 - Owner selected AI-driven execution, executable YAML, generic handlers and
-  scoped variables. Start questions are hardcoded. Read executes every time.
+  scoped variables. Read executes every time.
 - Added the isolated console project and solution entry.
 - Added an executable regression suite. The available environment has no .NET
   SDK; compilation and execution remain unverified.
@@ -20,3 +20,14 @@
 - No separate error recovery, workflow versioning, model API, or caching was
   introduced. The proposed interpreter eliminates control-flow decisions from
   AI, not semantic judgment or the possibility of inaccurate AI results.
+
+## Owner-requested refactoring
+
+- Replaced keyword list and action dispatch ladders with registered action
+  objects. Each action owns its name and behavior. Generic interpreter logic
+  delegates execution, responses and procedure returns to the same object.
+- Moved bootstrap instructions to init.yaml and startup prompt to gotham.yaml.
+  Both files copy to build and publish output. No recompilation is required
+  to edit them.
+- Retained existing instruction semantics and regression suite. Build and
+  runtime verification remain outstanding.

@@ -1,8 +1,13 @@
 # Design
 
 - ConsoleApplication exposes Start, Response and inherited Help/Test.
-- The bootstrap asks task type, repository root, project override root and
-  environment. Subsequent behavior is defined in external YAML.
+- The bootstrap loads init.yaml next to the executable. The startup prompt is
+  read from gotham.yaml next to the executable. All startup questions and path
+  definitions remain editable without recompilation.
+- WorkflowAction objects own the action name and behavior for execution,
+  response, and procedure return. The interpreter resolves an action object
+  and delegates to it. Execute declares its Set property, so the parser has
+  no special-case knowledge of Execute.
 - WorkflowEngine uses a stack of procedure frames and instruction blocks.
   Scope and handler lookup walk ancestor frames. Branch blocks share the
   procedure scope. The application advances until it needs AI participation.

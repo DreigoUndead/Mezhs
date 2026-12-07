@@ -26,7 +26,6 @@ internal sealed class InstructionBlock
 
 internal sealed class PendingInstruction
 {
-    public string Action { get; set; } = "";
     public string Prompt { get; set; } = "";
     public string[] Options { get; set; } = [];
 }

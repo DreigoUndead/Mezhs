@@ -11,4 +11,7 @@
     <ProjectReference Include="../Mezhs.Console/Mezhs.Console.csproj" />
     <ProjectReference Include="../Mezhs.Sqlite/Mezhs.Sqlite.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Update="init.yaml;gotham.yaml" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

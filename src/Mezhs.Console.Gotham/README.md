@@ -3,8 +3,12 @@
 Gotham executes YAML procedures and asks an AI agent for decisions and work.
 It does not communicate with a model provider.
 
-Run Gotham.exe Start within a MEŽS agent execution. Start asks the task type,
-Gotham repository root, project override directory and environment.
+Run Gotham.exe Start within a MEŽS agent execution. The files init.yaml and
+gotham.yaml are deployed next to the executable. init.yaml defines the startup
+instructions; gotham.yaml defines StartPrompt. Edit these files to change the
+startup sequence or instructions without recompiling. The supplied init.yaml
+asks the task type, Gotham repository root, project override directory and
+environment.
 Use a physical directory or raw HTTP(S) content root (include the intended
 workflow branch in a raw Git URL). Gotham then loads [workflow]/init.yaml.
 The external workflow must be converted to YAML before it can be used.

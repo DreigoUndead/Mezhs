@@ -69,7 +69,9 @@ internal static class WorkflowTests
             string Respond(string value, string? result = null) =>
                 new WorkflowStore(database).Response("agent", value, result);
 
-            Contains(Start(), "What type of task is this?");
+            var startup = Start();
+            Contains(startup, "Execute the instruction presented by Gotham.");
+            Contains(startup, "What type of task is this?");
             Contains(Start("independent"), "What type of task is this?");
             Contains(Respond("1"), "Gotham repository root");
             Contains(Respond(directory), "project workflow root");
