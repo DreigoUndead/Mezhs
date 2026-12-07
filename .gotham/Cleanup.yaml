@@ -1,0 +1,4 @@
+- Ask: "Did the calling procedure create a temporary instance? Instance: [arguments]"
+  Options: ["Yes","No","Unknown"]
+  Yes:
+    - Do: "Run [project]/.gotham/scripts/instance-cleanup.ps1 with the instance identifier returned by the startup script."

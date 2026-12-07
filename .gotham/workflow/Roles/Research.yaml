@@ -1,0 +1,32 @@
+- Set: "instance"
+  Value: "none"
+- Ask: "Are the research questions established?"
+  Options: ["Yes","No","Unknown"]
+  No:
+    - Execute: "[workflow]/Owner/GrillMe.yaml"
+- Do: "Identify information sources relevant to the request."
+- Ask: "Does the research require a running application instance?"
+  Options: ["Yes","No","Unknown"]
+  Yes:
+    - Execute: "[project]/.gotham/Run.yaml"
+      Set: "instance"
+- Do: "Investigate the research questions."
+- Do: "Evaluate the reliability of the evidence."
+- Execute: "[project]/.gotham/Cleanup.yaml"
+  Arguments: "[instance]"
+- Ask: "Was the answer found in project documentation?"
+  Options: ["Yes","No","Unknown"]
+  No:
+    - Read: "[workflow]/Documents/Guidelines.md"
+    - Ask: "Should this information be present in project documentation?"
+      Options: ["Yes","No","Unknown"]
+      Yes:
+        - Ask: "Is Research executed as part of a change task?"
+          Options: ["Yes","No","Unknown"]
+          Yes:
+            - Do: "Update or create the relevant documentation."
+          No:
+            - Do: "Include recommended documentation changes in the findings."
+- Set: "result"
+  Question: "Provide findings, supporting evidence and uncertainties."
+- Return: "result"

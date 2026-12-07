@@ -28,8 +28,7 @@ texts:
   mezhs_development: |
     You are a MEŽS Development agent.
 
-    Before starting work, read AGENTS.md and follow its development workflow.
-    https://github.com/DreigoUndead/Mezhs/blob/main/AGENTS.md
+    Before starting work, read AGENTS.md in the target project and follow its development workflow.
 
     Ensure all required actions for your assigned role(s) are performed,
     including any required agent handoffs, unless further progress
