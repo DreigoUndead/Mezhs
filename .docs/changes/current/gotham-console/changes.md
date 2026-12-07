@@ -68,3 +68,9 @@
   only init.yaml. Missing init.yaml still rejects the main root. The optional
   override validation and interactive mode are unchanged. Runtime verification
   remains outstanding.
+
+- Accept GitHub browser tree URLs for both bootstrap roots. Normalize to raw
+  content URLs before validation and storage; directory discovery also accepts
+  tree URLs. Preserve branch and override paths. Added regression checks for
+  the reported Gotham URL, raw URL compatibility and invalid blob URLs.
+  Existing YAML-only startup validation is retained. Tests not run (no SDK).
