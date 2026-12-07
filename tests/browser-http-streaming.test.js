@@ -292,6 +292,8 @@ test("operation abort releases a pending stream read without waiting for upstrea
     reportEvent: observed
   }, policy(async () => new Response(body, { status: 200 })));
   await first;
+  // Allow the event callback and framer to finish before aborting the pending read.
+  await new Promise(setImmediate);
   abort.abort();
   await assert.rejects(pending, { name: "AbortError" });
   assert.equal(cancelled, 1);
