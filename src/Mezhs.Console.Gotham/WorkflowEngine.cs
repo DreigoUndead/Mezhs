@@ -139,7 +139,18 @@ internal sealed class WorkflowEngine(WorkflowState state, Action<InstructionResu
 
     internal string Expand(string text) => WorkflowFiles.Substitute(text, Lookup);
 
-    internal void Set(string name, string[] value) => Frame.Variables[name] = value;
+    internal void Set(string name, string[] value)
+    {
+        if (name is "workflowRoot" or "projectWorkflowRoot")
+        {
+            if (value.Length != 1)
+                throw new ArgumentException($"{name} requires one path or URL.");
+            value = [name == "workflowRoot"
+                ? WorkflowFiles.ValidateWorkflowRoot(value[0])
+                : WorkflowFiles.ValidateProjectWorkflowRoot(value[0])];
+        }
+        Frame.Variables[name] = value;
+    }
 
     internal string[] Lookup(string name)
     {
