@@ -9,8 +9,10 @@ instructions; gotham.yaml defines StartPrompt. Edit these files to change the
 startup sequence or instructions without recompiling. The supplied init.yaml
 asks the Gotham repository root, project override directory and environment.
 Task classification belongs to the external workflow.
-Use a physical directory or raw HTTP(S) content root (include the intended
-workflow branch in a raw Git URL). Gotham then loads [workflow]/init.yaml.
+Use a physical directory, GitHub tree URL, or raw GitHub content URL with the
+intended branch, tag or commit. GitHub tree URLs are normalized to raw content
+URLs before validation, directory discovery and file resolution. Gotham then
+loads [workflow]/init.yaml.
 The external workflow must be converted to YAML before it can be used.
 The Gotham root is required and must contain readable workflow/init.yaml.
 The project override directory is optional: enter an
@@ -91,7 +93,7 @@ source, for example:
         Directories: environments
 
 Directory options contain immediate subdirectory names in ordinal order.
-Root can be a physical directory or a raw GitHub repository root including
+Root can be a physical directory or a GitHub tree or raw repository root including
 the branch, tag or commit. Remote listing uses the public GitHub contents API;
 arbitrary HTTP servers do not provide a standard directory-listing interface.
 New environment directories appear automatically without editing the bootstrap.
