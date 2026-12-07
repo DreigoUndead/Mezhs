@@ -145,6 +145,8 @@ internal static class WorkflowTests
                 throw new Exception("Print instructions were not recorded.");
             TestIndependentAdvancement(directory, database);
             TestInteractive(directory, database);
+            TestInteractiveProject(directory);
+            TestInteractiveReadRetry(directory, database);
             TestRootValidation(directory, database);
             TestWorkflowExport(directory, database);
             return "PASS: persisted responses, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End, independent advancement, interactive session, bootstrap root validation, workflow export.";
@@ -253,6 +255,63 @@ internal static class WorkflowTests
         {
             Contains(ex.Message, message);
         }
+    }
+
+    private static void TestInteractiveProject(string directory)
+    {
+        var project = Path.Combine(directory, "selected-project");
+        var nested = Path.Combine(project, "src", "bin", "Debug", "net10.0");
+        Directory.CreateDirectory(nested);
+        Directory.CreateDirectory(Path.Combine(project, ".git"));
+        using var input = new StringReader("missing-project" + Environment.NewLine + Environment.NewLine);
+        using var output = new StringWriter();
+        if (InteractiveWorkflow.SelectProject(nested, input, output) != project)
+            throw new Exception("Interactive mode did not select the repository root.");
+        Contains(output.ToString(), "ERROR:");
+        Contains(output.ToString(), $"Target project directory [{project}]");
+
+        var untracked = Path.Combine(directory, "new-project");
+        Directory.CreateDirectory(untracked);
+        using var explicitInput = new StringReader(untracked + Environment.NewLine);
+        if (InteractiveWorkflow.SelectProject(nested, explicitInput, output) != untracked)
+            throw new Exception("Interactive mode rejected a project without Git or Gotham metadata.");
+    }
+
+    private static void TestInteractiveReadRetry(string directory, string database)
+    {
+        var overrides = Path.Combine(directory, "retry-overrides");
+        Directory.CreateDirectory(overrides);
+        File.WriteAllText(Path.Combine(overrides, "init.yaml"), """
+            - Ask: Read optional file?
+              Yes:
+                - Read: "[project]/missing-file-for-retry.md"
+            - Do: Continue work.
+            - End
+            """);
+
+        var store = new WorkflowStore(database);
+        using var input = new StringReader(string.Join(Environment.NewLine,
+            directory, overrides, "2", "1", "2", "1", "work completed") + Environment.NewLine);
+        using var output = new StringWriter();
+        InteractiveWorkflow.Run(store, "interactive-read-retry", directory, input, output);
+
+        var text = output.ToString();
+        Contains(text, "ERROR: No matching file");
+        if (text.Split("Read optional file?").Length != 3)
+            throw new Exception("The failed question was not redisplayed exactly once.");
+        Contains(text, "Continue work.");
+        Contains(text, "Execution ended.");
+
+        using var connection = new SqliteConnection($"Data Source={database}");
+        connection.Open();
+        using var query = connection.CreateCommand();
+        query.CommandText = """
+            SELECT COUNT(*) FROM results
+            WHERE execution_id = 'interactive-read-retry'
+              AND instruction = 'Read optional file?' AND outcome = 'Yes';
+            """;
+        if (Convert.ToInt32(query.ExecuteScalar()) != 0)
+            throw new Exception("The failed advancement was persisted.");
     }
 
     private static void TestInteractive(string directory, string database)

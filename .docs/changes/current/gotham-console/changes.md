@@ -79,3 +79,9 @@
   unrecorded SQLite results and current advancement results to local Markdown,
   retaining previous entries and retrying the same checkpoint without duplication.
   Added regression coverage; build and tests remain unverified.
+
+- Interactive mode requests the target project directory and suggests the
+  nearest enclosing Git root. Workflow advancement errors redisplay the same
+  pending question and allow retry. Startup/store errors offer retry without
+  changing the execution ID. Regression scenarios added for project selection
+  and a missing Read target after a response. Runtime verification pending.

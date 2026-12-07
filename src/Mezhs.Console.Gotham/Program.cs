@@ -19,24 +19,33 @@ namespace Mezhs.Console.Gotham
 
         internal static int RunInteractive()
         {
-            var exitCode = 0;
-            try
+            var input = global::System.Console.In;
+            var output = global::System.Console.Out;
+            var id = Guid.NewGuid().ToString("N");
+            var project = InteractiveWorkflow.SelectProject(Environment.CurrentDirectory, input, output);
+            if (project is null)
+                return 0;
+
+            while (true)
             {
-                InteractiveWorkflow.Run(Store, Guid.NewGuid().ToString("N"),
-                    Environment.CurrentDirectory, global::System.Console.In, global::System.Console.Out);
-            }
-            catch (Exception ex)
-            {
-                global::System.Console.Error.WriteLine($"ERROR: {ex.Message}");
-                exitCode = 4;
+                try
+                {
+                    InteractiveWorkflow.Run(Store, id, project, input, output);
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    if (!InteractiveWorkflow.Retry(ex, input, output))
+                        return 4;
+                }
             }
 
             if (!global::System.Console.IsInputRedirected)
             {
-                global::System.Console.WriteLine("Press Enter to close.");
-                global::System.Console.ReadLine();
+                output.WriteLine("Press Enter to close.");
+                input.ReadLine();
             }
-            return exitCode;
+            return 0;
         }
 
         [Command(Description = "Start the workflow or show its current pending instruction.")]
@@ -53,6 +62,53 @@ namespace Mezhs.Console.Gotham
 
     internal static class InteractiveWorkflow
     {
+        internal static string? SelectProject(string workingDirectory, TextReader input, TextWriter output)
+        {
+            string? suggested = null;
+            for (var directory = new DirectoryInfo(workingDirectory); directory is not null; directory = directory.Parent)
+            {
+                var git = Path.Combine(directory.FullName, ".git");
+                if (Directory.Exists(git) || File.Exists(git))
+                {
+                    suggested = directory.FullName;
+                    break;
+                }
+            }
+
+            while (true)
+            {
+                output.Write(suggested is null
+                    ? "Target project directory: "
+                    : $"Target project directory [{suggested}]: ");
+                output.Flush();
+                var value = input.ReadLine();
+                if (value is null)
+                    return null;
+                try
+                {
+                    var path = string.IsNullOrWhiteSpace(value) ? suggested : value.Trim();
+                    if (path is null)
+                        throw new ArgumentException("Enter the target project directory.");
+                    var fullPath = Path.GetFullPath(path, workingDirectory);
+                    using var entries = Directory.EnumerateFileSystemEntries(fullPath).GetEnumerator();
+                    entries.MoveNext();
+                    return fullPath;
+                }
+                catch (Exception ex)
+                {
+                    output.WriteLine($"ERROR: {ex.Message}");
+                }
+            }
+        }
+
+        internal static bool Retry(Exception error, TextReader input, TextWriter output)
+        {
+            output.WriteLine($"ERROR: {error.Message}");
+            output.Write("Press Enter to retry, or end input to exit: ");
+            output.Flush();
+            return input.ReadLine() is not null;
+        }
+
         internal static void Run(WorkflowStore store, string id, string project,
             TextReader input, TextWriter output)
         {
@@ -79,9 +135,12 @@ namespace Mezhs.Console.Gotham
                 {
                     output.WriteLine(store.Response(id, response, result));
                 }
-                catch (ArgumentException ex)
+                catch (Exception ex)
                 {
                     output.WriteLine($"ERROR: {ex.Message}");
+                    output.WriteLine(pending.Prompt);
+                    for (var i = 0; i < pending.Options.Length; i++)
+                        output.WriteLine($"{i + 1} - {pending.Options[i]}");
                 }
             }
         }

@@ -35,12 +35,17 @@ Help and Test are provided through ConsoleApplication.
 ## Interactive mode
 
 Launch Gotham.exe without arguments outside a MEŽS execution to start a new
-interactive session. The current directory is the project root. The same YAML
+interactive session. Enter the target project directory before starting the
+workflow. The nearest Git repository root above the working directory is
+suggested when available; the selected directory does not require existing
+Gotham metadata. The same YAML
 workflow is executed and the same SQLite store persists the session under a
 new execution ID. Enter option numbers or free-text values directly in the
 window. For Do, enter the outcome followed by a result description. No Start
-or Response commands are required. Invalid responses can be retried. The
-window waits for Enter before closing at completion or on error. The startup
+or Response commands are required. When advancement fails, the error is displayed
+and the pending question and options are shown again. Failed advancements do not
+commit state or results. Startup and store errors offer a retry. The window
+waits for Enter before closing at completion. The startup
 text for this mode is InteractiveStartPrompt in gotham.yaml.
 
 
