@@ -62,9 +62,9 @@ File: instructions.yaml
 
 Mod: texts.mezhs_default // Keep the plain command example. Refer to the authoritative policy protocol for optional parameters without duplicating their rules.
 
-Files: .docs/architecture/AgentToolsAndCommandProtocol.md, AgentRuntime.md, ExecutorRuntime.md, ExecutorCli.md, AgentRecovery.md
+Files: .docs/architecture/AgentToolsAndCommandProtocol.md, AgentRuntime.md, ExecutorRuntime.md, ExecutorCli.md
 
-Mod: Relevant contract sections // Describe parameters, authorization, selection and retrieval. Update other architecture documents only if their existing contracts need correction.
+Mod: Relevant contract sections // Describe parameters, authorization, selection and retrieval. In AgentRuntime.md, distinguish whole-batch structural and policy validation before execution from SH-specific parameter validation at each sequential execution slot. Update other architecture documents only if their existing contracts need correction. AgentRecovery.md is a preserved historical design record, not a current contract; do not modify it.
 
 Files: tests/agent-protocol-result.ps1, tests/policy-decoder.ps1
 
@@ -131,10 +131,14 @@ apply existing completion rules
 ```
 
 An invalid SH parameter returns a failed command Result with no
-execution ID. It does not launch a process. Do not undo or replay earlier
-commands. Continue the existing sequential failure behavior. A failed
-result prevents same-turn DONE success. Preserve exception and
-cancellation handling.
+execution ID. It does not launch a process. SH-specific parameter
+validation occurs when each command reaches its sequential execution
+slot; it is not part of whole-batch structural and policy prevalidation.
+Therefore, an earlier command may already have completed when a later
+SH parameter is rejected. Do not undo or replay earlier commands.
+Continue the existing sequential failure behavior. A failed result
+prevents same-turn DONE success. Preserve exception and cancellation
+handling.
 
 ### SH function
 
