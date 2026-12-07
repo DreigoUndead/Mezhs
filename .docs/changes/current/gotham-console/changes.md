@@ -49,3 +49,10 @@
   concurrent advance from overwriting the same execution. Added a regression
   scenario requiring a second agent to advance during a stalled HTTP read.
   Build and regression execution remain unverified (no .NET SDK available).
+
+- Added standalone interactive mode on launch without arguments. It uses the
+  existing YAML interpreter, store and response validation, with a separate
+  configurable startup message and action-provided result requirement. A new
+  execution uses the current directory as its project root. Added a regression
+  scenario for interactive input, invalid response retry, persisted Do result
+  and workflow completion. Build and execution remain unverified.
