@@ -29,12 +29,16 @@ internal sealed class WorkflowStore
             """);
     }
 
-    public string Start(string executionId, string project) => Run(executionId, project, null, null);
+    public string Start(string executionId, string project, bool interactive = false) =>
+        Run(executionId, project, null, null, interactive);
 
     public string Response(string executionId, string response, string? result) =>
         Run(executionId, null, response, result);
 
-    private string Run(string id, string? project, string? response, string? result)
+    internal PendingInstruction? GetPending(string id) =>
+        JsonSerializer.Deserialize<WorkflowState>(Load(id)!)!.Pending;
+
+    private string Run(string id, string? project, string? response, string? result, bool interactive = false)
     {
         var existing = Load(id);
         if (existing is not null && response is null)
@@ -49,7 +53,7 @@ internal sealed class WorkflowStore
         // Advance outside the write transaction: instructions may perform network I/O.
         var results = new List<InstructionResult>();
         var engine = new WorkflowEngine(state, results.Add);
-        var output = response is null ? engine.Start() : engine.Respond(response, result);
+        var output = response is null ? engine.Start(interactive) : engine.Respond(response, result);
         state.Revision++;
 
         using var connection = _database.Open();
