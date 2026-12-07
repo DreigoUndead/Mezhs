@@ -8,6 +8,7 @@ internal sealed class WorkflowState
     public PendingInstruction? Pending { get; set; }
     public string LastOutput { get; set; } = "";
     public bool Ended { get; set; }
+    public long Revision { get; set; }
 }
 
 internal sealed class ProcedureFrame
