@@ -20,3 +20,9 @@ Execution: exec_45dac9ca58dd43b1900d00de3681f443
 Execution: exec_5aba141bdb4d4022a2cf9bcff81cc53f
 
 - Owner accepted option A: remove the global no-sandbox switch; retain sandbox: false for existing provider windows and popups; enable and verify the metadata renderer sandbox. Verify deployment compatibility on Windows and Linux. Do not weaken the sandbox or waive other gates.
+
+### 2026-12-07 — #6 — PlanReview
+
+Execution: exec_b0eaa943f11e4938af1978d85d326aa2
+
+- Owner approved the reviewed design and progression to Development #7. All resource, Linux, sandbox, cancellation, reconciliation and independent validation gates remain mandatory.
