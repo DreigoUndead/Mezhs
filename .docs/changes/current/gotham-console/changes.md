@@ -43,3 +43,9 @@
   directories; raw GitHub roots query the public contents API using the selected
   revision. Environment names are not hardcoded. Tests cover new directories,
   exclusion of files, startup order, and remote URL/response parsing.
+
+- Moved workflow advancement outside SQLite write transactions. State and
+  buffered instruction results commit together; a revision check prevents a
+  concurrent advance from overwriting the same execution. Added a regression
+  scenario requiring a second agent to advance during a stalled HTTP read.
+  Build and regression execution remain unverified (no .NET SDK available).
