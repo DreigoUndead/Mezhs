@@ -45,6 +45,7 @@ public sealed class AgentStore(string databasePath)
                 EnvironmentJson TEXT NOT NULL DEFAULT '{}',
                 Result TEXT NULL,
                 Error TEXT NULL,
+                RetryMessageId TEXT NULL,
                 ExitCode INTEGER NULL,
                 PolicySnapshot TEXT NOT NULL,
                 CreatedAt TEXT NOT NULL,
@@ -79,6 +80,7 @@ public sealed class AgentStore(string databasePath)
         SqliteDatabase.EnsureColumn(connection, "Executions", "TriggerMessageId", "TEXT NULL");
         SqliteDatabase.EnsureColumn(connection, "Executions", "CommandIndex", "INTEGER NULL");
         SqliteDatabase.EnsureColumn(connection, "Executions", "Model", "TEXT NULL");
+        SqliteDatabase.EnsureColumn(connection, "Executions", "RetryMessageId", "TEXT NULL");
         SqliteDatabase.DropColumnIfExists(connection, "Executions", "Requester");
 
         // Interrupted was a terminal Agent status before restart recovery became resumable.
@@ -190,7 +192,7 @@ public sealed class AgentStore(string databasePath)
         using var connection = _database.Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT ExecutionId, Status, CompletedAt
+            SELECT ExecutionId, Status, CompletedAt, RetryMessageId
             FROM Executions
             WHERE Kind = $agentKind
               AND ChatId = $chatId
@@ -205,7 +207,8 @@ public sealed class AgentStore(string databasePath)
             records.Add(new AgentExecutionState(
                 reader.GetString(0),
                 Enum.Parse<AgentExecutionStatus>(reader.GetString(1)),
-                reader.IsDBNull(2) ? null : Parse(reader.GetString(2))));
+                reader.IsDBNull(2) ? null : Parse(reader.GetString(2)),
+                reader.IsDBNull(3) ? null : reader.GetString(3)));
         }
         return records;
     }
@@ -368,19 +371,55 @@ public sealed class AgentStore(string databasePath)
         transaction.Commit();
     }
 
-    public ExecutionRecord? TryClaimNextQueuedExecution()
+    public ExecutionRecord? TryQueueModelRetry(string executionId, string messageId)
+    {
+        using var connection = _database.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE Executions AS execution
+            SET Status = 'Queued', CompletedAt = NULL, Error = NULL, RetryMessageId = $messageId
+            WHERE ExecutionId = $executionId AND Kind = 'Agent' AND ParentExecutionId IS NULL
+              AND Status = 'Failed'
+              AND EXISTS (SELECT 1 FROM AgentChats chat WHERE chat.ChatId = execution.ChatId AND chat.Paused = 0)
+              AND NOT EXISTS (
+                  SELECT 1 FROM Executions active
+                  WHERE active.ChatId = execution.ChatId COLLATE NOCASE
+                    AND active.Kind = 'Agent' AND active.Status IN ('Queued', 'Running', 'CancelRequested'))
+            RETURNING *;
+            """;
+        command.Parameters.AddWithValue("$executionId", executionId);
+        command.Parameters.AddWithValue("$messageId", messageId);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? ReadExecution(reader) : null;
+    }
+
+    public void ClearModelRetry(string executionId, string messageId)
+    {
+        using var connection = _database.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE Executions SET RetryMessageId = NULL
+            WHERE ExecutionId = $executionId AND RetryMessageId = $messageId;
+            """;
+        command.Parameters.AddWithValue("$executionId", executionId);
+        command.Parameters.AddWithValue("$messageId", messageId);
+        command.ExecuteNonQuery();
+    }
+
+    public ExecutionRecord? TryClaimNextQueuedExecution(IReadOnlyCollection<string>? inFlight = null)
     {
         using var connection = _database.Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
             UPDATE Executions
             SET Status = $running,
-                StartedAt = $startedAt
+                StartedAt = CASE WHEN RetryMessageId IS NULL THEN $startedAt ELSE COALESCE(StartedAt, $startedAt) END
             WHERE ExecutionId = (
                 SELECT queued.ExecutionId
                 FROM Executions queued
                 WHERE queued.Kind = $agentKind
                   AND queued.Status = $queued
+                  AND queued.ExecutionId NOT IN (SELECT value FROM json_each($inFlight))
                   AND NOT EXISTS (
                       SELECT 1
                       FROM AgentChats chat
@@ -401,19 +440,22 @@ public sealed class AgentStore(string databasePath)
         command.Parameters.AddWithValue("$running", AgentExecutionStatus.Running.ToString());
         command.Parameters.AddWithValue("$cancelRequested", AgentExecutionStatus.CancelRequested.ToString());
         command.Parameters.AddWithValue("$startedAt", Format(DateTimeOffset.UtcNow));
+        command.Parameters.AddWithValue("$inFlight", JsonSerializer.Serialize(inFlight ?? []));
         using var reader = command.ExecuteReader();
         return reader.Read() ? ReadExecution(reader) : null;
     }
 
     public bool Complete(string executionId, string? result) =>
-        Finish(executionId, AgentExecutionStatus.Completed, result, error: null, AgentExecutionStatus.Running);
+        Finish(executionId, AgentExecutionStatus.Completed, result, error: null, retryMessageId: null,
+            AgentExecutionStatus.Running);
 
-    public bool Fail(string executionId, string error) =>
+    public bool Fail(string executionId, string error, string? retryMessageId = null) =>
         Finish(
             executionId,
             AgentExecutionStatus.Failed,
             result: null,
             error,
+            retryMessageId,
             AgentExecutionStatus.Queued,
             AgentExecutionStatus.Running,
             AgentExecutionStatus.CancelRequested);
@@ -461,6 +503,7 @@ public sealed class AgentStore(string databasePath)
             AgentExecutionStatus.Cancelled,
             result: null,
             "Cancelled by user.",
+            retryMessageId: null,
             AgentExecutionStatus.Running,
             AgentExecutionStatus.CancelRequested);
 
@@ -693,6 +736,7 @@ public sealed class AgentStore(string databasePath)
         AgentExecutionStatus status,
         string? result,
         string? error,
+        string? retryMessageId,
         params AgentExecutionStatus[] allowedStatuses)
     {
         using var connection = _database.Open();
@@ -705,6 +749,7 @@ public sealed class AgentStore(string databasePath)
             SET Status = $status,
                 Result = $result,
                 Error = $error,
+                RetryMessageId = $retryMessageId,
                 CompletedAt = $completedAt
             WHERE ExecutionId = $executionId
               AND Kind = $agentKind
@@ -713,6 +758,7 @@ public sealed class AgentStore(string databasePath)
         command.Parameters.AddWithValue("$status", status.ToString());
         command.Parameters.AddWithValue("$result", Db(result));
         command.Parameters.AddWithValue("$error", Db(error));
+        command.Parameters.AddWithValue("$retryMessageId", Db(retryMessageId));
         command.Parameters.AddWithValue("$completedAt", Format(DateTimeOffset.UtcNow));
         command.Parameters.AddWithValue("$executionId", executionId);
         command.Parameters.AddWithValue("$agentKind", AgentExecutionKind.Agent.ToString());
@@ -767,6 +813,7 @@ public sealed class AgentStore(string databasePath)
         Environment = DeserializeEnvironment(reader.GetString(reader.GetOrdinal("EnvironmentJson"))),
         Result = GetNullableString(reader, "Result"),
         Error = GetNullableString(reader, "Error"),
+        RetryMessageId = GetNullableString(reader, "RetryMessageId"),
         ExitCode = GetNullableInt(reader, "ExitCode"),
         PolicySnapshot = reader.GetString(reader.GetOrdinal("PolicySnapshot")),
         CreatedAt = Parse(reader.GetString(reader.GetOrdinal("CreatedAt"))),

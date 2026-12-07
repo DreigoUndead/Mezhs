@@ -24,6 +24,7 @@ export type ChatTranscriptProps = {
   getAuthorLabel?: (message: ChatSurfaceMessage) => string;
   getAvatarLabel?: (message: ChatSurfaceMessage) => string;
   renderMessageFooter?: (message: ChatSurfaceMessage) => ReactNode;
+  getErrorRetry?: (message: ChatSurfaceMessage) => (() => void) | undefined;
   onReplay?: (messageId: string) => void;
   replayDisabled?: boolean;
   autoScroll?: boolean;
@@ -94,6 +95,7 @@ export function ChatTranscript({
   getAuthorLabel = defaultAuthorLabel,
   getAvatarLabel = defaultAvatarLabel,
   renderMessageFooter,
+  getErrorRetry,
   onReplay,
   replayDisabled = false,
   autoScroll = false,
@@ -148,8 +150,9 @@ export function ChatTranscript({
                 ? <WarningBox key={activity.at} warning={activity.detail} />
                 : null)}
             {message.error && <ErrorBox error={message.error}
-              onRetry={onReplay && message.role === "user" && terminalStatuses.has(message.status)
-                ? () => onReplay(message.messageId) : undefined}
+              onRetry={getErrorRetry?.(message) ??
+                (onReplay && message.role === "user" && terminalStatuses.has(message.status)
+                  ? () => onReplay(message.messageId) : undefined)}
               retryDisabled={replayDisabled} />}
             {message.analysis && (
               <details className="message-analysis">

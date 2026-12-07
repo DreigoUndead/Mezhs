@@ -2,7 +2,7 @@
 
 The ordinary Web UI can target either Core or Agent API. Agent Web requires Agent API. Shared rendering and chat functionality belong in `Mezhs.Web.Lib`; see [supported rich UI](../reference/supported-rich-ui.md).
 
-The shared web library provides separate error and warning boxes. Chat message errors show their first line by default and expand to show the full error. Activity warnings display their full text as status messages. The ordinary Web UI offers **Retry** next to errors on replayable requests. Retry uses the existing replay endpoint and creates a new request with the original prompt, connection, model, and attachments.
+The shared web library provides separate error and warning boxes. Chat message errors show their first line by default and expand to show the full error. Activity warnings display their full text as status messages. The ordinary Web UI offers **Retry** next to errors on replayable requests. It uses the Core replay endpoint to create a new request with the original prompt, connection, model, and attachments. Agent Web uses the Agent runtime projection to offer **Retry** on an eligible failed continuation. Its action targets the existing Agent execution and message.
 
 ## Web design record
 

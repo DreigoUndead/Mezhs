@@ -130,7 +130,10 @@ type AgentChatRuntime = {
   latestMessageStatus?: ChatSurfaceMessage["status"];
   activeMessage?: AgentMessageRuntime;
   executions: AgentExecutionRuntime[];
+  retry?: AgentModelRetry | null;
 };
+
+type AgentModelRetry = { executionId: string; messageId: string; pending: boolean; error?: string | null };
 
 type ProtocolCommand = {
   name: string;
@@ -516,6 +519,7 @@ export default function App() {
   const [togglingPause, setTogglingPause] = useState(false);
   const [stoppingExecutionId, setStoppingExecutionId] = useState<string | null>(null);
   const [shellActionExecutionId, setShellActionExecutionId] = useState<string | null>(null);
+  const [modelRetryState, setModelRetryState] = useState<{ chatId: string; retry: AgentModelRetry } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const providerRegistry = useRef(new ChatProviderRegistry());
   const messagesRef = useRef<AgentChatMessage[]>([]);
@@ -528,6 +532,7 @@ export default function App() {
   const openChatMenuRef = useRef<HTMLDivElement | null>(null);
 
   const selectedChat = chats.find((chat) => chat.chatId === selectedChatId) ?? null;
+  const modelRetry = modelRetryState?.chatId === selectedChatId ? modelRetryState.retry : null;
   const draftKey = selectedChatId && !creating ? `chat:${selectedChatId}` : `new:${newChatSequence}`;
   const draftStore = useConversationDraftStore();
   const { pending: sending, start: startSend, transfer: transferSend, finish: finishSend } = useConversationPending(draftKey);
@@ -584,6 +589,7 @@ export default function App() {
     ? activeShellExecution.status === "KillRequested"
       ? "Stopping shell command…"
       : `Executing SH command${elapsedLabel(activeShellExecution) ? ` · ${elapsedLabel(activeShellExecution)}` : ""}`
+    : modelRetry?.pending ? "Looking up the submitted model reply…"
     : admissionWaitLabel ?? (activeMessage?.activity
       ? modelActivityLabel(activeMessage.activity, activeMessage.activityDetail)
       : activeMessage?.origin === "command-result"
@@ -873,6 +879,16 @@ useEffect(() => {
         selectedChatIdRef.current !== chatId)
       return;
 
+    setModelRetryState((current) => {
+      const retry = runtime.retry;
+      if (!retry) return null;
+      if (current?.chatId === chatId && current.retry.executionId === retry.executionId &&
+          current.retry.messageId === retry.messageId && current.retry.pending === retry.pending &&
+          current.retry.error === retry.error)
+        return current;
+      return { chatId, retry };
+    });
+
     const currentMessages = messagesRef.current;
     const latestMessage = currentMessages[currentMessages.length - 1];
     const currentActive = findActiveUserMessage(currentMessages);
@@ -921,8 +937,12 @@ useEffect(() => {
           (current.restartedAsId ?? null) !== (state.restartedAsId ?? null);
       });
 
-    if (executionStateChanged)
+    if (executionStateChanged) {
       await loadExecutions(chatId, signal);
+      if (!messageStructureChanged && !runtime.retry &&
+          currentMessages.some((message) => message.status === "Failed" && message.origin === "command-result"))
+        await loadMessages(chatId, false, signal);
+    }
   }
 
   function defaultModelFor(targetConnectionId: string) {
@@ -1074,6 +1094,30 @@ useEffect(() => {
       setNotice(error instanceof Error ? error.message : "Agent execution could not be stopped.");
     } finally {
       setStoppingExecutionId(null);
+    }
+  }
+
+  async function retryModelTurn(chatId: string, retry: AgentModelRetry) {
+    if (retry.pending || selectedChatIdRef.current !== chatId || !startSend(draftKey))
+      return;
+    const epoch = selectionEpoch.current;
+    setNotice(null);
+    try {
+      const execution = await apiJson<Execution>(
+        "", `/v1/executions/${encodeURIComponent(retry.executionId)}/messages/${encodeURIComponent(retry.messageId)}/retry`,
+        { method: "POST" },
+      );
+      if (selectionEpoch.current !== epoch || selectedChatIdRef.current !== chatId)
+        return;
+      setModelRetryState({ chatId, retry: { ...retry, pending: true, error: null } });
+      const next = executionsRef.current.map((item) => item.executionId === execution.executionId ? execution : item);
+      executionsRef.current = next;
+      setExecutions(next);
+    } catch (error) {
+      if (selectionEpoch.current === epoch)
+        setNotice(error instanceof Error ? error.message : "The model reply could not be retried.");
+    } finally {
+      finishSend(draftKey);
     }
   }
 
@@ -1629,6 +1673,9 @@ useEffect(() => {
               emptyState={<div className="agent-empty-chat">No conversation messages yet.</div>}
               getAuthorLabel={(message) => message.role === "assistant" ? "Agent" : originLabel(message.origin)}
               getAvatarLabel={(message) => message.role === "assistant" ? "M" : originAvatar(message.origin)}
+              getErrorRetry={(message) => modelRetry?.messageId === message.messageId
+                ? () => void retryModelTurn(selectedChat.chatId, modelRetry) : undefined}
+              replayDisabled={sending || !!activeExecution || !!modelRetry?.pending || selectedChat.paused}
               renderMessageFooter={(message) => {
                 const rawMessage = messageById.get(message.messageId);
                 const protocol = protocolByMessageId.get(message.messageId);
@@ -1799,7 +1846,7 @@ useEffect(() => {
               placeholder={composerPlaceholder}
               disabled={composerDisabled}
               busy={sending}
-              notice={notice}
+              notice={notice ?? modelRetry?.error}
               onDismissNotice={() => setNotice(null)}
               sideControls={(
                 <div className="agent-composer-settings">

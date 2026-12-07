@@ -91,11 +91,13 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
                 var conversation = turn.Conversation ?? throw new InvalidOperationException(
                     "Provider did not return a conversation id. The submission outcome is uncertain and must not be replayed.");
                 Report(new("retrieving", "Retrieving final response."));
-                result = turn.PollConversation
+                var recovered = turn.PollConversation
                     ? await http.PollAsync(conversation, null, turn.ObserveConversation,
                         turn.PollIntervalMs, turn.InactivityTimeoutMs, turn.TimeoutMessage, cancellationToken)
-                    : turn.ObserveConversation(await http.CallAsync(conversation, null, cancellationToken: cancellationToken)).Result
-                        ?? throw new InvalidOperationException("Provider did not return a completed reply for the submitted turn.");
+                    : turn.ObserveConversation(await http.CallAsync(conversation, null, cancellationToken: cancellationToken)).Result;
+                if (recovered is null && this is ISubmittedReplyRecovery && !newChat && chat.ProviderId is { } conversationId)
+                    throw new SubmittedReplyUnavailableException(conversationId);
+                result = recovered ?? throw new InvalidOperationException(SubmittedReplyUnavailableException.Description);
             }
         }
         else

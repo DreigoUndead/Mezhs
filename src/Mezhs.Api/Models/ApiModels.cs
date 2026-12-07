@@ -44,6 +44,7 @@ public sealed class StoredMessage
     public string? ParentMessageId { get; init; }
     public string? ReplayOfMessageId { get; init; }
     public string? ReplyMessageId { get; set; }
+    public string? RecoveryConversationId { get; set; }
     public MessageStatus Status { get; set; }
     public string? Error { get; set; }
     public string? Activity { get; set; }

@@ -75,6 +75,9 @@ public sealed class ExecutorService
         return _store.ListStates(normalizedChatId, limit);
     }
 
+    public bool HasTerminalAgentCommand(string chatId, string executionId, string triggerMessageId) =>
+        _store.HasTerminalAgentCommand(chatId, executionId, triggerMessageId);
+
     public Execution Wait(int id, int timeoutSeconds = 60)
     {
         if (timeoutSeconds < 0)

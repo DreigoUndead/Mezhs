@@ -26,6 +26,7 @@ await TestOverlappingModelSelections();
 await TestStreamReply(false);
 await TestStreamReply(true);
 await TestContinuationIdentityOnMismatchedStream();
+await TestReadSubmittedReply();
 await TestStreamAnalysisReconciles();
 await TestPatchedStreamVisibilityRevalidated();
 await TestSingleRecoveryRead(false);
@@ -122,6 +123,35 @@ static async Task TestContinuationIdentityOnMismatchedStream()
     Verify(result.RemoteChatUrl == "https://chatgpt.com/c/conv-1",
         "continuation result changed the original conversation identity");
     Verify(host.Posts == 1, "conversation identity reconciliation replayed the prompt");
+}
+
+static async Task TestReadSubmittedReply()
+{
+    var host = new FakeHost { IncompleteRecovery = true };
+    await using var integration = NewIntegration(host);
+    var requestId = integration.CreateMessageId();
+    try
+    {
+        await integration.PromptAsync(Chat(continuation: true), new PromptRequest(requestId, "submitted", "auto", []));
+        throw new Exception("Original continuation should fail with an unavailable reply.");
+    }
+    catch (SubmittedReplyUnavailableException error)
+    {
+        Verify(error.ConversationId == "conv-1", "Failure did not preserve the provider conversation.");
+    }
+
+    host.IncompleteRecovery = false;
+    host.LaterTurnOnly = true;
+    var offset = host.Calls.Count;
+    var mismatched = await integration.ReadSubmittedReplyAsync("chat", "conv-1", requestId, "auto", default);
+    Verify(mismatched is null, "Retry selected the reply to a later user turn.");
+
+    host.LaterTurnOnly = false;
+    var reply = await integration.ReadSubmittedReplyAsync("chat", "conv-1", requestId, "auto", default);
+    Verify(reply?.MessageId == "assistant-final", "Retry did not recover the original model reply.");
+    Verify(host.Posts == 1 && host.Calls.Skip(offset).All(call =>
+        call.Method == "GET" && call.Path == "/backend-api/conversation/conv-1"),
+        "Retry performed a provider action other than reading the original conversation.");
 }
 
 static async Task TestStreamAnalysisReconciles()
@@ -518,7 +548,7 @@ sealed class FakeHost : IBrowserIntegrationHost
     public string? HistoryMessageId;
     public string AccountMarker = "test-account";
     public string StreamConversationId = "conv-1";
-    public bool StreamReply, StreamAnalysis, HideStreamReplyViaPatch, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery;
+    public bool StreamReply, StreamAnalysis, HideStreamReplyViaPatch, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery, LaterTurnOnly;
     public Func<HttpTransportRequest, CancellationToken, Task>? BeforeStream;
     public int Posts;
     public List<HttpTransportRequest> Calls { get; } = [];
@@ -720,6 +750,17 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
             content = new { content_type = "text", parts = new [] { "hello" } },
             metadata = new { resolved_model_slug = "served-model" }
         };
+        if (host.LaterTurnOnly)
+            return JsonSerializer.Serialize(new
+            {
+                conversation_id = "conv-1", current_node = "assistant-final",
+                mapping = new Dictionary<string, object>
+                {
+                    ["user"] = new { parent = (string?)null, message = m3 },
+                    ["later-user"] = new { parent = "user", message = new { id = "later-user", author = new { role = "user" } } },
+                    ["assistant-final"] = new { parent = "later-user", message = m1 }
+                }
+            }, Json);
         return JsonSerializer.Serialize(new {
             conversation_id = "conv-1", current_node = host.ConflictingAssistantModels ? "assistant-zero-weight" : "assistant-final",
             mapping = new Dictionary<string,object> {

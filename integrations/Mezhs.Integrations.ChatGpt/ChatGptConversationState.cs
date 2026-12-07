@@ -393,11 +393,15 @@ internal static class ChatGptConversationState
             var message = ChatGptJson.Get(node, "message");
             if (message.ValueKind == JsonValueKind.Object)
             {
-                if (ChatGptJson.String(message, "id") == requestMessageId)
+                if (ChatGptJson.String(ChatGptJson.Get(message, "author"), "role") == "user")
                 {
-                    foundRequest = true;
-                    messages.Add(message);
-                    break;
+                    if (ChatGptJson.String(message, "id") == requestMessageId)
+                    {
+                        foundRequest = true;
+                        messages.Add(message);
+                        break;
+                    }
+                    messages.Clear();
                 }
                 messages.Add(message);
             }

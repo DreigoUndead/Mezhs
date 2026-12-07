@@ -129,7 +129,9 @@ public sealed class AgentWorker : BackgroundService
 
                 while (!stoppingToken.IsCancellationRequested)
                 {
-                    var execution = _store.TryClaimNextQueuedExecution();
+                    ExecutionRecord? execution;
+                    lock (_inFlightSync)
+                        execution = _store.TryClaimNextQueuedExecution(_inFlight.Keys);
                     if (execution is null)
                         break;
 
@@ -189,6 +191,8 @@ public sealed class AgentWorker : BackgroundService
     private async Task ProcessAsync(ExecutionRecord execution, CancellationToken stoppingToken)
     {
         var executionId = execution.ExecutionId;
+        var retryMessageId = execution.RetryMessageId;
+        var submittedMessageId = retryMessageId;
         var cancellation = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         var retainedConversation = false;
         lock (_cancellationSync)
@@ -233,13 +237,26 @@ public sealed class AgentWorker : BackgroundService
             _store.ValidateAgentChatRunnable(chatId);
 
             var existingMessages = _chats.GetMessages(chatId);
-            _attachments.Reconcile(executionId, existingMessages);
+            _attachments.Reconcile(executionId, retryMessageId is null
+                ? existingMessages
+                : existingMessages.Where(message => message.MessageId == retryMessageId).ToArray());
             var hasCompletedAgentHistory = existingMessages.Any(message =>
                 message.Role == "user" && message.Status == MessageStatus.Completed);
             var includePolicyInstructions = previouslyOwnedAgentChat is null || !hasCompletedAgentHistory;
             AgentPrompt nextPrompt;
 
-            if (recovering && await RecoverReplyAsync(existingMessages, cancellation.Token) is { } recoveredReply)
+            RecoveredReply? recoveredReply = null;
+            if (retryMessageId is not null)
+            {
+                var reply = await _messages.RecoverSubmittedReplyAsync(chatId, retryMessageId, cancellation.Token);
+                recoveredReply = new RecoveredReply(reply.MessageId, reply.Content);
+            }
+            else if (recovering)
+            {
+                recoveredReply = await RecoverReplyAsync(existingMessages, cancellation.Token);
+            }
+
+            if (recoveredReply is not null)
             {
                 var recovered = await ProcessReplyAsync(
                     execution,
@@ -275,6 +292,12 @@ public sealed class AgentWorker : BackgroundService
                         cancellation.Token,
                         posted =>
                         {
+                            submittedMessageId = posted.MessageId;
+                            if (retryMessageId is not null)
+                            {
+                                _store.ClearModelRetry(executionId, retryMessageId);
+                                retryMessageId = null;
+                            }
                             _attachments.MarkSubmitted(executionId, posted);
                             _activeModelMessages[executionId] = posted.MessageId;
                         });
@@ -308,7 +331,12 @@ public sealed class AgentWorker : BackgroundService
             if (_store.GetExecution(executionId)?.Status == AgentExecutionStatus.CancelRequested)
                 _store.CompleteCancellation(executionId);
             else
-                _store.Fail(executionId, ex.Message);
+            {
+                var failedTurn = submittedMessageId is null ? null : _chatStore.GetMessage(submittedMessageId);
+                _store.Fail(executionId, ex.Message, failedTurn is
+                    { Status: MessageStatus.Failed, Origin: "command-result", RecoveryConversationId: not null }
+                    ? failedTurn.MessageId : null);
+            }
         }
         finally
         {

@@ -30,6 +30,8 @@ window.fixtureChats = [
 window.fixtureMessages = {};
 window.fixtureExecutions = {};
 const historyQueries = [];
+let modelRetry = null;
+let retryPosts = 0;
 // A nontrivial history makes transcript re-rendering during typing observable.
 window.fixtureMessages["chat-b"] = Array.from({ length: 45 }, (_, index) => ({
   messageId: "history-" + index, chatId: "chat-b", connectionId: "mock",
@@ -92,6 +94,15 @@ window.fetch = async (input, init = {}) => {
     return response({ requests: [entry], nextBefore: 2, gaps: [] });
   }
   if (pathname === "/v1/agent-chats") return response(window.fixtureChats);
+  if (pathname === "/v1/executions/execution-b4/messages/message-b4/retry" && init.method === "POST") {
+    if (init.body != null) throw new Error("Retry should carry both IDs in its path");
+    retryPosts++;
+    modelRetry = { ...modelRetry, pending: true };
+    const execution = window.fixtureExecutions["chat-b"][0] = {
+      ...window.fixtureExecutions["chat-b"][0], status: "Running", isTerminal: false,
+    };
+    return response(execution);
+  }
   if (pathname === "/v1/chats/chat-b" && init.method === "PATCH") {
     const target = window.fixtureChats.find(item => item.chatId === "chat-b");
     target.title = JSON.parse(init.body).title;
@@ -114,6 +125,7 @@ window.fetch = async (input, init = {}) => {
       latestMessageId: messages.at(-1)?.messageId,
       latestMessageStatus: messages.at(-1)?.status,
       activeMessage,
+      retry: id === "chat-b" ? modelRetry : null,
       executions: executions.map(({ executionId, kind, status, isTerminal, completedAt }) =>
         ({ executionId, kind, status, isTerminal, completedAt })),
     });
@@ -285,6 +297,32 @@ async function run() {
     await until(() => window.fixtureChats[1].title === expected, "rename saved");
     checked.push("rename-tail-truncation");
 
+    const failedTurn = {
+      ...window.fixtureMessages["chat-b"][0], status: "Failed",
+      error: "Provider reply unavailable.\nProvider details.",
+    };
+    window.fixtureMessages["chat-b"] = [{ ...failedTurn, messageId: "older-failure" }, failedTurn];
+    window.fixtureExecutions["chat-b"][0] = {
+      ...window.fixtureExecutions["chat-b"][0], status: "Failed", isTerminal: true,
+    };
+    modelRetry = { executionId: "execution-b4", messageId: "message-b4", pending: false };
+    await until(() => document.querySelectorAll(".message-error").length === 2 &&
+      document.querySelector(".message-retry")?.disabled === false, "retry on the eligible Agent error");
+    const retryButton = document.querySelector(".message-retry");
+    requireCondition(document.querySelectorAll(".message-retry").length === 1 &&
+      document.querySelectorAll(".message-error")[1].contains(retryButton), "Retry was exposed for an unrelated error");
+    retryButton.click();
+    retryButton.click();
+    await until(() => retryButton.disabled, "pending retry disables the button");
+    requireCondition(retryPosts === 1, "Rapid Retry clicks sent duplicate requests");
+    modelRetry = { ...modelRetry, pending: false, error: "ChatGPT still has no completed reply for this turn." };
+    window.fixtureExecutions["chat-b"][0] = {
+      ...window.fixtureExecutions["chat-b"][0], status: "Failed", isTerminal: true,
+    };
+    await until(() => !retryButton.disabled &&
+      document.body.textContent.includes(modelRetry.error), "unavailable reply and enabled retry");
+    checked.push("agent-model-retry");
+
     document.querySelector('button[aria-label="New agent"]').click();
     await until(() => document.querySelector("#agent-policy"), "new agent composer");
     const draftEditor = document.querySelector('textarea[aria-label="Message"]');
@@ -390,6 +428,7 @@ test("Agent status: compact label, unread completion and read-on-open in real Ch
     assert.equal(report[1], "pass", report[2]);
     for (const expected of ["compact-hover-focus", "blue-to-green-on-open", "request-history-on-demand", "selected-auto-read", "new-unselected-execution", "waiting-orange-running-recovery", "capacity-spacing-provider-separation", "draft-skips-long-transcript", "draft-does-not-render-app", "unchanged-chat-poll-skips-transcript", "message-update-refreshes-transcript", "rename-tail-truncation", "draft-survives-target-change", "delete-without-confirmation"])
       assert.ok(report[2].includes(expected), "Missing scenario " + expected);
+    assert.ok(report[2].includes("agent-model-retry"), "Missing Agent model retry scenario");
   } finally {
     // A Chrome child process can briefly retain a file handle after the headless
     // parent exits. Cleanup must never hide an assertion/timeout from above.

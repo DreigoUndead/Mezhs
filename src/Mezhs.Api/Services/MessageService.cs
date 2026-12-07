@@ -9,7 +9,7 @@ using Microsoft.Extensions.Hosting;
 
 namespace Mezhs.Services;
 
-public sealed class MessageService(
+public sealed partial class MessageService(
     ChatStore store,
     FileStore files,
     IntegrationRegistry integrations,
@@ -279,67 +279,10 @@ public sealed class MessageService(
                 cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
 
-            var replyFileIds = new List<string>();
-            foreach (var output in result.Files ?? [])
-            {
-                try
-                {
-                    var imported = await files.ImportAsync(
-                        message.ConnectionId,
-                        output.Path,
-                        output.Name,
-                        output.ContentType,
-                        FileSource.Assistant);
-                    replyFileIds.Add(imported.FileId);
-                }
-                finally
-                {
-                    if (output.DeleteAfterImport)
-                    {
-                        try { File.Delete(output.Path); }
-                        catch (Exception ex)
-                        {
-                            Console.Error.WriteLine($"Could not remove integration output '{output.Path}': {ex.Message}");
-                        }
-                    }
-                }
-            }
-
+            var reply = await CreateReplyAsync(message, result);
             cancellationToken.ThrowIfCancellationRequested();
-            var reply = new StoredMessage
-            {
-                MessageId = result.MessageId,
-                ChatId = chat.ChatId,
-                ConnectionId = message.ConnectionId,
-                Role = "assistant",
-                Origin = "assistant",
-                Content = result.Text,
-                Data = result.Data?.Clone(),
-                Model = result.Model,
-                FileIds = replyFileIds,
-                ParentMessageId = message.MessageId,
-                Status = MessageStatus.Completed,
-                StartedAt = message.StartedAt,
-                CompletedAt = DateTimeOffset.UtcNow
-            };
-            if (string.IsNullOrWhiteSpace(reply.MessageId) ||
-                store.GetMessage(reply.MessageId) is not null)
-                throw new InvalidOperationException(
-                    "Integration returned a missing or duplicate assistant message id.");
-            store.SaveMessage(reply);
-
-            // Category mutations persist the same shared ChatRecord. Keep remote-state
-            // changes and serialization under their common deletion/write guard.
             lock (store.DeletionSync)
-            {
-                UpdateRemoteState(chat, message.ConnectionId, remoteState, continueRemote, result, reply.MessageId);
-                store.SaveChat(chat);
-            }
-
-            message.ReplyMessageId = reply.MessageId;
-            message.Status = MessageStatus.Completed;
-            message.CompletedAt = reply.CompletedAt;
-            store.SaveMessage(message);
+                SaveCompletedTurn(message, reply, result, continueRemote);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -357,6 +300,7 @@ public sealed class MessageService(
                 return;
             message.Status = MessageStatus.Failed;
             message.Error = ex.ToString();
+            message.RecoveryConversationId = (ex as SubmittedReplyUnavailableException)?.ConversationId;
             message.CompletedAt = DateTimeOffset.UtcNow;
             try { store.SaveMessage(message); }
             catch (ResourceNotFoundException) { }

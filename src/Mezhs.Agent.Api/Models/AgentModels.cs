@@ -63,7 +63,8 @@ public sealed record AgentChatExecutionStatus(string ExecutionId, string Status)
 public sealed record AgentExecutionState(
     string ExecutionId,
     AgentExecutionStatus Status,
-    DateTimeOffset? CompletedAt);
+    DateTimeOffset? CompletedAt,
+    string? RetryMessageId = null);
 
 public sealed record AgentMessageRuntimeView(
     string MessageId,
@@ -85,7 +86,11 @@ public sealed record AgentChatRuntimeView(
     string? LatestMessageId,
     string? LatestMessageStatus,
     AgentMessageRuntimeView? ActiveMessage,
-    IReadOnlyList<AgentExecutionRuntimeView> Executions);
+    IReadOnlyList<AgentExecutionRuntimeView> Executions,
+    AgentModelRetryView? Retry = null);
+
+public sealed record AgentModelRetryView(
+    string ExecutionId, string MessageId, bool Pending = false, string? Error = null);
 
 public sealed record AgentProtocolCommandView(
     string Name,
@@ -141,6 +146,7 @@ public sealed class ExecutionRecord
     public IReadOnlyDictionary<string, string> Environment { get; init; } = new Dictionary<string, string>();
     public string? Result { get; set; }
     public string? Error { get; set; }
+    public string? RetryMessageId { get; init; }
     public int? ExitCode { get; set; }
     public required string PolicySnapshot { get; init; }
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;

@@ -207,6 +207,22 @@ internal sealed class ExecutorStore
         return reader.Read() ? Read(reader) : null;
     }
 
+    public bool HasTerminalAgentCommand(string chatId, string executionId, string triggerMessageId)
+    {
+        using var connection = _log.Open(_file);
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT EXISTS (
+                SELECT 1 FROM ExecutorExecutions
+                WHERE ChatId = $chatId AND ParentExecutionId = $executionId
+                  AND TriggerMessageId = $triggerMessageId AND CompletedAt IS NOT NULL);
+            """;
+        command.Parameters.AddWithValue("$chatId", chatId);
+        command.Parameters.AddWithValue("$executionId", executionId);
+        command.Parameters.AddWithValue("$triggerMessageId", triggerMessageId);
+        return Convert.ToInt32(command.ExecuteScalar()) == 1;
+    }
+
     public void SetProcessId(int id, int processId)
     {
         using var connection = _log.Open(_file);

@@ -51,6 +51,7 @@ builder.Services.AddSingleton<AgentWorker>();
 builder.Services.AddHostedService<AgentWorker>(
     services => services.GetRequiredService<AgentWorker>());
 builder.Services.AddSingleton<AgentService>();
+builder.Services.AddSingleton<AgentModelRetry>();
 
 var app = builder.Build();
 app.UseMezhsApi();
@@ -141,7 +142,8 @@ app.MapGet("/v1/agent-chats/{chatId}/runtime", (
     string chatId,
     AgentStore agentStore,
     ChatStore chatStore,
-    ExecutorService executorService) =>
+    ExecutorService executorService,
+    AgentModelRetry modelRetry) =>
 {
     if (agentStore.GetAgentChat(chatId) is null)
         return Results.NotFound(new { error = $"Agent chat '{chatId}' was not found." });
@@ -155,8 +157,8 @@ app.MapGet("/v1/agent-chats/{chatId}/runtime", (
             messages.ActiveMessage.Activity,
             messages.ActiveMessage.ActivityDetail,
             messages.ActiveMessage.ActivityAt);
-    var agentExecutions = agentStore.GetExecutionStates(chatId)
-        .Select(state => new AgentExecutionRuntimeView(
+    var executionStates = agentStore.GetExecutionStates(chatId);
+    var agentExecutions = executionStates.Select(state => new AgentExecutionRuntimeView(
             state.ExecutionId,
             AgentExecutionKind.Agent.ToString(),
             state.Status.ToString(),
@@ -177,7 +179,8 @@ app.MapGet("/v1/agent-chats/{chatId}/runtime", (
         messages.LatestMessageId,
         messages.LatestMessageStatus?.ToString(),
         active,
-        agentExecutions.Concat(shellExecutions).ToArray()));
+        agentExecutions.Concat(shellExecutions).ToArray(),
+        modelRetry.GetModelRetry(chatId, executionStates)));
 });
 
 app.MapGet("/v1/agent-chats/{chatId}/executions", (
@@ -239,6 +242,13 @@ app.MapPost("/v1/executions/{executionId}/cancel", (
     if (int.TryParse(executionId, NumberStyles.None, CultureInfo.InvariantCulture, out _))
         return Results.BadRequest(new { error = "Shell Executor executions use /kill; only root Agent executions use /cancel." });
     return Results.Ok(AgentApiMapper.ToView(worker.Cancel(executionId)));
+});
+
+app.MapPost("/v1/executions/{executionId}/messages/{messageId}/retry", (
+    string executionId, string messageId, AgentModelRetry modelRetry) =>
+{
+    var execution = modelRetry.RetryModelTurn(executionId, messageId);
+    return Results.Accepted($"/v1/executions/{execution.ExecutionId}", AgentApiMapper.ToView(execution));
 });
 
 app.MapPost("/v1/executions/{executionId}/kill", (
