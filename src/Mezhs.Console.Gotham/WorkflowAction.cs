@@ -44,7 +44,9 @@ internal sealed record Instruction(WorkflowAction Action, JsonObject Data)
             null => defaults,
             JsonObject source => WorkflowFiles.DirectoryNames(
                 engine.Expand(Text(source["Root"])),
-                engine.Expand(Text(source["Directories"]))),
+                engine.Expand(Text(source["Directories"])))
+                .Concat(source["Append"] is JsonNode append ? Values(append) : [])
+                .Distinct(StringComparer.Ordinal).ToArray(),
             var options => Values(options)
         };
 }
