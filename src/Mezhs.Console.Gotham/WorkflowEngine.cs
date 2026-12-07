@@ -13,12 +13,18 @@ internal sealed class WorkflowEngine(WorkflowState state, Action<InstructionResu
     private ProcedureFrame Frame => state.Frames[^1];
     private InstructionBlock Block => Frame.Blocks[^1];
 
-    public static WorkflowState Bootstrap(string project)
+    public static WorkflowState Bootstrap(string project, bool interactive = false)
     {
         var path = Path.Combine(AppContext.BaseDirectory, "init.yaml");
         var frame = WorkflowFiles.Parse(path, File.ReadAllText(path));
         frame.Variables["project"] = [project];
         frame.Variables["gothamConsole"] = ["true"];
+        if (interactive)
+        {
+            var overrides = Path.Combine(project, ".gotham", "workflow");
+            frame.Variables["projectWorkflowRoot"] =
+                [Directory.Exists(overrides) ? WorkflowFiles.ValidateProjectWorkflowRoot(overrides) : ""];
+        }
         return new WorkflowState { Frames = [frame] };
     }
 

@@ -47,7 +47,7 @@ internal sealed class WorkflowStore
             throw new InvalidOperationException("Execute Start before Response.");
 
         var state = existing is null
-            ? WorkflowEngine.Bootstrap(project!)
+            ? WorkflowEngine.Bootstrap(project!, interactive)
             : JsonSerializer.Deserialize<WorkflowState>(existing)!;
 
         // Persist the console capability for sessions started before it was added.

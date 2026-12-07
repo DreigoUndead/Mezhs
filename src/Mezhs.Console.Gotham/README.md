@@ -7,7 +7,8 @@ Run Gotham.exe Start within a MEŽS agent execution. The files init.yaml and
 gotham.yaml are deployed next to the executable. init.yaml defines the startup
 instructions; gotham.yaml defines StartPrompt. Edit these files to change the
 startup sequence or instructions without recompiling. The supplied init.yaml
-asks the Gotham repository root, project override directory and environment.
+asks the Gotham repository root and environment. If the project override root
+is not supplied by the launcher, it asks for that directory separately.
 Task classification belongs to the external workflow.
 Use a physical directory, GitHub tree URL, or raw GitHub content URL with the
 intended branch, tag or commit. GitHub tree URLs are normalized to raw content
@@ -38,7 +39,11 @@ Launch Gotham.exe without arguments outside a MEŽS execution to start a new
 interactive session. Enter the target project directory before starting the
 workflow. The nearest Git repository root above the working directory is
 suggested when available; the selected directory does not require existing
-Gotham metadata. The same YAML
+Gotham metadata. Interactive mode automatically uses the selected project's
+.gotham/workflow directory when present; otherwise it omits project overrides.
+It does not ask for a second project directory. Agent command mode retains the
+explicit optional override root question for remote and custom override paths.
+The same YAML
 workflow is executed and the same SQLite store persists the session under a
 new execution ID. Enter option numbers or free-text values directly in the
 window. For Do, enter the outcome followed by a result description. No Start

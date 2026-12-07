@@ -30,6 +30,8 @@ internal static class WorkflowFiles
             try
             {
                 var fullPath = Path.GetFullPath(path);
+                if (!File.Exists(fullPath))
+                    continue;
                 return (fullPath, File.ReadAllText(fullPath));
             }
             catch (FileNotFoundException) { }

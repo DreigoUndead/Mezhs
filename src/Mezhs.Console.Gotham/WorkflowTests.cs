@@ -89,7 +89,7 @@ internal static class WorkflowTests
             if (startup.Contains("What type of task is this?"))
                 throw new Exception("Task classification belongs to the external workflow.");
             Contains(Start("independent"), "Gotham repository root");
-            Contains(Respond(directory), "project workflow root");
+            Contains(Respond(directory), "workflow override directory");
             var environment = Respond(overrides);
             Contains(environment, "What is your environment?");
             Contains(environment, "1 - codex");
@@ -146,6 +146,7 @@ internal static class WorkflowTests
             TestIndependentAdvancement(directory, database);
             TestInteractive(directory, database);
             TestInteractiveProject(directory);
+            TestInteractiveWithoutOverrides(directory, database);
             TestInteractiveReadRetry(directory, database);
             TestRootValidation(directory, database);
             TestWorkflowExport(directory, database);
@@ -257,6 +258,17 @@ internal static class WorkflowTests
         }
     }
 
+    private static void TestInteractiveWithoutOverrides(string directory, string database)
+    {
+        var project = Path.Combine(directory, "project-without-overrides");
+        Directory.CreateDirectory(project);
+        var store = new WorkflowStore(database);
+        store.Start("no-interactive-overrides", project, interactive: true);
+        var next = store.Response("no-interactive-overrides", directory, null);
+        Contains(next, "What is your environment?");
+        Contains(store.Response("no-interactive-overrides", "2", null), "What type of task is this?");
+    }
+
     private static void TestInteractiveProject(string directory)
     {
         var project = Path.Combine(directory, "selected-project");
@@ -279,7 +291,8 @@ internal static class WorkflowTests
 
     private static void TestInteractiveReadRetry(string directory, string database)
     {
-        var overrides = Path.Combine(directory, "retry-overrides");
+        var project = Path.Combine(directory, "retry-project");
+        var overrides = Path.Combine(project, ".gotham", "workflow");
         Directory.CreateDirectory(overrides);
         File.WriteAllText(Path.Combine(overrides, "init.yaml"), """
             - Ask: Read optional file?
@@ -291,9 +304,9 @@ internal static class WorkflowTests
 
         var store = new WorkflowStore(database);
         using var input = new StringReader(string.Join(Environment.NewLine,
-            directory, overrides, "2", "1", "2", "1", "work completed") + Environment.NewLine);
+            directory, "2", "1", "2", "1", "work completed") + Environment.NewLine);
         using var output = new StringWriter();
-        InteractiveWorkflow.Run(store, "interactive-read-retry", directory, input, output);
+        InteractiveWorkflow.Run(store, "interactive-read-retry", project, input, output);
 
         var text = output.ToString();
         Contains(text, "ERROR: No matching file");
@@ -316,25 +329,32 @@ internal static class WorkflowTests
 
     private static void TestInteractive(string directory, string database)
     {
-        var overrides = Path.Combine(directory, "interactive-overrides");
+        var project = Path.Combine(directory, "interactive-project");
+        var overrides = Path.Combine(project, ".gotham", "workflow");
         Directory.CreateDirectory(overrides);
-        File.WriteAllText(Path.Combine(overrides, "init.yaml"), """
+        var roles = Path.Combine(directory, "workflow", "Roles");
+        Directory.CreateDirectory(roles);
+        File.WriteAllText(Path.Combine(roles, "Plan.yaml"), """
             - Print: Interactive workflow.
             - Ask: Continue?
             - Do: Perform work.
             - End
             """);
+        File.WriteAllText(Path.Combine(overrides, "init.yaml"), """
+            - Execute: "[workflow]/Roles/Plan.yaml"
+            """);
 
         var store = new WorkflowStore(database);
         using var input = new StringReader(string.Join(Environment.NewLine,
-            "", directory, Path.Combine(directory, "missing"), overrides, "2", "invalid", "1", "1", "work completed") + Environment.NewLine);
+            "", directory, "2", "invalid", "1", "1", "work completed") + Environment.NewLine);
         using var output = new StringWriter();
-        InteractiveWorkflow.Run(store, "interactive", directory, input, output);
+        InteractiveWorkflow.Run(store, "interactive", project, input, output);
 
         var text = output.ToString();
         Contains(text, "Follow the instructions presented by Gotham in this window.");
         Contains(text, "The Gotham repository root is required.");
-        Contains(text, "Cannot access workflow root");
+        if (text.Contains("workflow override directory") || text.Contains("ERROR: No matching file"))
+            throw new Exception("Interactive mode prompted for overrides or failed to resolve the shared role.");
         Contains(text, "Interactive workflow.");
         Contains(text, "Continue?");
         Contains(text, "Select one of the displayed option numbers.");
@@ -394,7 +414,7 @@ internal static class WorkflowTests
             requestReceived.Task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
             fast = Task.Run(() => new WorkflowStore(database).Response("fast", directory, null));
             // The second agent must commit while the first agent is still waiting for HTTP.
-            Contains(fast.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult(), "project workflow root");
+            Contains(fast.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult(), "workflow override directory");
         }
         finally
         {
@@ -402,7 +422,7 @@ internal static class WorkflowTests
             Task.WhenAll(server, slow, fast).WaitAsync(timeout.Token).GetAwaiter().GetResult();
         }
         Contains(slow.GetAwaiter().GetResult(), "Continue after slow read.");
-        Contains(new WorkflowStore(database).Start("fast", directory), "project workflow root");
+        Contains(new WorkflowStore(database).Start("fast", directory), "workflow override directory");
     }
 
     private static void TestRemoteDirectoryListing()

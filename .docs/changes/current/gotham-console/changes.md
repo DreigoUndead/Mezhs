@@ -85,3 +85,12 @@
   pending question and allow retry. Startup/store errors offer retry without
   changing the execution ID. Regression scenarios added for project selection
   and a missing Read target after a response. Runtime verification pending.
+
+- Robin: interactive bootstrap exposed the override root as a second project
+  question; a normal missing override candidate threw before fallback. Batman:
+  initialize the existing override variable from the selected project in the
+  interactive launcher context, reuse the existing YAML conditional and shared
+  resolver; no new action or mode-specific resolver. Skip missing local files
+  before reading. Keep explicit override selection for agent command mode.
+  Added regression coverage for automatic overrides, absent overrides and
+  shared Plan fallback. Runtime verification remains outstanding.
