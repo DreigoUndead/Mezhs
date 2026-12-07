@@ -56,3 +56,9 @@
   execution uses the current directory as its project root. Added a regression
   scenario for interactive input, invalid response retry, persisted Do result
   and workflow completion. Build and execution remain unverified.
+
+- Hardcoded validation for workflowRoot and projectWorkflowRoot. The main
+  root must supply init.md and init.yaml. The project override is optional
+  and is checked for access only. Empty override candidates are skipped.
+  Added regression scenarios for rejection, retry, empty overrides, fallback
+  and remote directory URL construction. Runtime verification is outstanding.
