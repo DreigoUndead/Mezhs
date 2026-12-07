@@ -24,6 +24,18 @@ Gotham.exe Response "value" for a free-text value. Do requires an additional
 result description: Gotham.exe Response "1" "Build passed."
 Help and Test are provided through ConsoleApplication.
 
+## Interactive mode
+
+Launch Gotham.exe without arguments outside a MEŽS execution to start a new
+interactive session. The current directory is the project root. The same YAML
+workflow is executed and the same SQLite store persists the session under a
+new execution ID. Enter option numbers or free-text values directly in the
+window. For Do, enter the outcome followed by a result description. No Start
+or Response commands are required. Invalid responses can be retried. The
+window waits for Enter before closing at completion or on error. The startup
+text for this mode is InteractiveStartPrompt in gotham.yaml.
+
+
 ## Procedure format
 
 A file contains an instruction sequence or a mapping with Global and Instructions.
