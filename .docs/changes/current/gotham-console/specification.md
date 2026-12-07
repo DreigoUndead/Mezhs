@@ -22,3 +22,8 @@ The main workflow root is mandatory and must contain a readable workflow/init.ya
 The project override root is optional;
 when supplied it must be accessible, without requiring specific files.
 Invalid input must not advance the workflow.
+
+The shared workflow must remain usable without the console. The application
+sets gothamConsole to true. Export writes the unexported execution results to
+the specified local Markdown file without requiring an agent response.
+Manual execution records the same results using the workflow template.

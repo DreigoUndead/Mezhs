@@ -9,7 +9,7 @@
       Options: ["Yes","No","Unknown"]
       Yes:
         - Execute: "[workflow]/Owner/Escalate.yaml"
-    - Do: "Commit and push pending task changes to the operating branch."
+    - Execute: "[workflow]/Repository/Commit.yaml"
     - Do: "Determine the next release version from current remote main."
     - Do: "Prepare the release commit separately from the operating branch, including updated VERSION and CHANGELOG.md."
     - Do: "Verify the release revision and metadata."

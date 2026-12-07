@@ -33,3 +33,8 @@ interpreter can verify the truth of AI responses.
   The shared WorkflowFiles resolver lists immediate local directories or
   queries the GitHub contents API for a raw GitHub repository root.
   Task classification is not part of local bootstrap.
+
+Export reads persisted and buffered results for the current execution and
+appends a Markdown checkpoint. The execution state tracks the exported
+result count. A retry replaces the same checkpoint. Export operates outside
+the SQLite write transaction; the workflow commits the resulting local file.
