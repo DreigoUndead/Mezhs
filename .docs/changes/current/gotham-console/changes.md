@@ -31,3 +31,9 @@
   to edit them.
 - Retained existing instruction semantics and regression suite. Build and
   runtime verification remain outstanding.
+
+- Added Print as a registered deterministic action, available in ordinary
+  procedures and Global result handlers. It expands variables, appends text
+  to the existing output buffer, and records completion without asking AI
+  for a response. Added regression checks for ordering, scoped handlers,
+  one-time output, and persisted results.

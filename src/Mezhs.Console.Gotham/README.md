@@ -33,6 +33,7 @@ Example:
       Do:
         Any:
           Fail:
+            - Print: The preceding action failed.
             - Execute: "[workflow]/Owner/Escalate.yaml"
     Instructions:
       - Ask: Are there findings?
@@ -57,6 +58,7 @@ Supported actions:
 | If | Compare variable with a literal using = or !=; select Yes or No. |
 | Loop | Repeat the nearest enclosing instruction within the procedure. |
 | Read | Read file each time; append contents to output. |
+| Print | Append text to the next output without requesting a response. |
 | Execute | Call procedure; optional Arguments and Set return target. |
 | Return | Leave procedure, optionally returning a named variable. |
 | End | End execution. |
@@ -64,6 +66,9 @@ Supported actions:
 Options override the defaults. Local result blocks override inherited Global
 handlers. Global matches an action, Any, and an outcome. Variables and Global
 handlers are local to the procedure and visible to descendant procedures.
+Print supports variable substitution and works in ordinary instruction blocks
+and Global result handlers. Multiple Print instructions accumulate in order
+until the next AI prompt or execution end. They require no response.
 Set writes locally. Arguments initializes the local arguments variable.
 Return transfers a value to the named Set target in the caller.
 

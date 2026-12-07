@@ -10,3 +10,6 @@ Acceptance: persisted independent executions; numbered options; required Do
 results; local and inherited handlers; scoped variables and return values;
 ordered local/URL file resolution; loops; deterministic advancement; repeated
 Read; existing console exception handling.
+
+Print appends text to the next output without requiring an AI response.
+It supports variable substitution and use in Global handler blocks.

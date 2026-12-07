@@ -21,10 +21,12 @@ internal static class WorkflowTests
                   Do:
                     Any:
                       Fail:
+                        - Print: Global failure information.
                         - Do: Handle global failure.
                 Instructions:
                   - Set: parent
                     Value: original
+                  - Print: "Parent information: [parent]."
                   - Execute: "[workflow]/child.yaml"
                     Arguments: "[taskType]"
                     Set: answer
@@ -54,6 +56,7 @@ internal static class WorkflowTests
                       Fail:
                         - Do: Handle child failure.
                 Instructions:
+                  - Print: Child information.
                   - Do: "Child argument: [arguments], parent: [parent]."
                   - Set: parent
                     Value: changed
@@ -76,7 +79,10 @@ internal static class WorkflowTests
             Contains(Respond("1"), "Gotham repository root");
             Contains(Respond(directory), "project workflow root");
             Contains(Respond(overrides), "What is your environment?");
-            Contains(Respond("1"), "Child argument: New change, parent: original.");
+            var child = Respond("1");
+            Contains(child, "Parent information: original." + Environment.NewLine
+                + "Child information." + Environment.NewLine
+                + "Child argument: New change, parent: original.");
             // Every call constructs a new store, as separate CLI processes would.
             Contains(Start(), "Child argument:");
             try
@@ -85,7 +91,10 @@ internal static class WorkflowTests
                 throw new Exception("Do without a result was accepted.");
             }
             catch (ArgumentException) { }
-            Contains(Respond("2", "child problem"), "Handle child failure.");
+            var childFailure = Respond("2", "child problem");
+            Contains(childFailure, "Handle child failure.");
+            if (childFailure.Contains("Global failure information.") || childFailure.Contains("Child information."))
+                throw new Exception("Print output leaked into another response or an overridden handler ran.");
             Contains(Respond("1", "child corrected"), "Child procedure returned.");
             Contains(Respond("1", "child returned"), "Parent: original; missing: #undefined.");
             Contains(Respond("1", "scope verified"), "Repeat?");
@@ -93,8 +102,12 @@ internal static class WorkflowTests
             Contains(Respond("2", "local problem"), "Handle local failure.");
             Contains(Respond("1", "corrected"), "Repeat?");
             Contains(Respond("2"), "Trigger global.");
-            Contains(Respond("2", "global problem"), "Handle global failure.");
-            Contains(Respond("1", "handled"), "first version");
+            Contains(Respond("2", "global problem"), "Global failure information."
+                + Environment.NewLine + "Handle global failure.");
+            var next = Respond("1", "handled");
+            Contains(next, "first version");
+            if (next.Contains("Global failure information."))
+                throw new Exception("Print output was repeated.");
             File.WriteAllText(document, "second version");
             var ended = Respond("1", "read");
             Contains(ended, "second version");
@@ -107,7 +120,10 @@ internal static class WorkflowTests
             query.CommandText = "SELECT COUNT(*) FROM results WHERE execution_id = 'agent' AND action = 'Do' AND outcome = 'Fail';";
             if (Convert.ToInt32(query.ExecuteScalar()) != 3)
                 throw new Exception("Failed action results were not persisted.");
-            return "PASS: persisted responses, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, End.";
+            query.CommandText = "SELECT COUNT(*) FROM results WHERE execution_id = 'agent' AND action = 'Print' AND outcome = 'Complete';";
+            if (Convert.ToInt32(query.ExecuteScalar()) != 3)
+                throw new Exception("Print instructions were not recorded.");
+            return "PASS: persisted responses, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End.";
         }
         finally
         {

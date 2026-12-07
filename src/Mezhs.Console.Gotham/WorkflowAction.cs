@@ -10,7 +10,7 @@ internal sealed record Instruction(WorkflowAction Action, JsonObject Data)
         new PromptAction("Do", ["Complete", "Fail"], requireResult: true),
         new PromptAction("Ask", ["Yes", "No", "Other"]),
         new SetAction(), new IfAction(), new LoopAction(), new ReadAction(),
-        new ExecuteAction(), new ReturnAction(), new EndAction()
+        new ExecuteAction(), new ReturnAction(), new EndAction(), new PrintAction()
     ];
 
     public string Value => Text(Data[Action.Name]);
@@ -113,6 +113,16 @@ internal sealed class IfAction() : WorkflowAction("If")
         var equal = string.Equals(actual, expected, StringComparison.Ordinal);
         var passed = match.Groups[2].Value == "=" ? equal : !equal;
         engine.Complete(instruction, engine.Expand(value), passed ? "Yes" : "No", actual);
+    }
+}
+
+internal sealed class PrintAction() : WorkflowAction("Print")
+{
+    public override void Execute(WorkflowEngine engine, Instruction instruction)
+    {
+        var text = engine.Expand(instruction.Value);
+        engine.Print(text);
+        engine.Complete(instruction, text, "Complete", null);
     }
 }
 
