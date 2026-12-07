@@ -30,3 +30,14 @@ Wired the message-scoped Agent endpoint, durable execution retry target, exact C
 - Real Chromium verified that only the eligible error shows Retry, two rapid clicks send one POST, and an unavailable reply restores the action and reports the error.
 - The ChatGPT protocol fixture verified the original conversation and reply lookup. It rejected a later user turn's reply and observed one provider submission.
 - The isolated Agent API fixture verified both new and legacy failures, worker cleanup, duplicate and stale requests, pause, cancellation, restart, and recovery of a previously stored assistant row. It preserved the shell run, input files, and recovered output files.
+- The Core API smoke test and Core chat browser regression passed. The Agent migration and restart-cancellation regressions also passed.
+
+### #5 — Testing
+
+Execution: `agent_retry_live_testing`
+
+Independent verification passed at `08873b1f`. Real Chromium used the actual Agent Web proxy and Agent API built from a detached worktree, with dedicated loopback ports, fresh storage and a deterministic provider. The official isolated supervisor failed to write its startup state. Official cleanup removed that attempt, and the tester used manually isolated hosts for the live scenarios.
+
+- Retry sent one empty-body POST for the exact failed message and received `202 Accepted`. It stayed disabled during prior worker cleanup and lookup. An unavailable reply restored Retry. A completed reply resumed the same execution and cleared the error.
+- The fixture recorded one shell run and one submission of the original continuation. Both lookups used its original request ID. The input file ID and bytes remained attached to that request. The recovered reply exposed the expected output file bytes.
+- The independent Agent API, ChatGPT protocol and Chromium regression suites passed. Tests used a deterministic provider or transport fixture. The tester removed the fixture hosts, data, browser profile and detached worktree.
