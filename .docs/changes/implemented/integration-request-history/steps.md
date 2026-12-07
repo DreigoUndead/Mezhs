@@ -63,3 +63,9 @@ Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
 The owner approved a minor release with signed-in ChatGPT first-turn and continuation verification outstanding. Archive the approved task and integrate the release with version 0.16.0. Record the verification exception in the release notes.
 
 The integrated release passed the Agent API and both Web builds, 154 Node tests, Grok typechecking, three Chromium checks, the typed integration probe, and the isolated Electron-to-Core probe.
+
+### #11 — Reflection
+
+Execution: `01a2370d-d948-7a30-9acd-139142f805bf`
+
+Published `v0.16.0` at `57322993`. Recorded improvements for review coverage, signed-in test preparation, and distinguishing publication from deployment.
