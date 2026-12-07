@@ -85,7 +85,7 @@ internal static class WorkflowFiles
             {
                 if (uri.Query.Length != 0 || uri.Fragment.Length != 0)
                     throw new ArgumentException("Use a root URL without a query or fragment.");
-                root = uri.AbsoluteUri.TrimEnd('/');
+                root = NormalizeGithubRoot(uri).AbsoluteUri.TrimEnd('/');
             }
             else
                 root = Path.GetFullPath(root);
@@ -98,6 +98,19 @@ internal static class WorkflowFiles
         {
             throw new ArgumentException($"Cannot access workflow root '{root}': {ex.Message}", ex);
         }
+    }
+
+    internal static Uri NormalizeGithubRoot(Uri root)
+    {
+        if (root.Host != "github.com")
+            return root;
+
+        var parts = root.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length < 4 || parts[2] != "tree")
+            throw new ArgumentException("Use a GitHub tree URL including the branch, tag or commit.");
+
+        return new Uri("https://raw.githubusercontent.com/"
+            + string.Join("/", parts.Take(2).Concat(parts.Skip(3))));
     }
 
     private static bool IsHttp(string path, out Uri uri)
@@ -174,8 +187,9 @@ internal static class WorkflowFiles
 
     internal static Uri GithubDirectoryUri(Uri root, string directory)
     {
+        root = NormalizeGithubRoot(root);
         if (root.Host != "raw.githubusercontent.com")
-            throw new NotSupportedException("HTTP directory listing requires a raw GitHub repository root.");
+            throw new NotSupportedException("HTTP directory listing requires a GitHub repository root.");
 
         var parts = root.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)
             .Select(Uri.UnescapeDataString).ToArray();
