@@ -5,10 +5,8 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('mezhs-agent-admission-e2e-' + [Guid]::NewGuid().ToString('N'))
 $agentOutput = Join-Path $root 'src\Mezhs.Agent.Api\bin\Release\net10.0'
-$pluginInstalled = Join-Path $agentOutput 'Mezhs.Integrations.AdmissionProbe.dll'
 $hostDll = Join-Path $agentOutput 'Mezhs.Agent.Api.dll'
 $agent = $null
-$pluginInstalledByTest = $false
 $baseUrl = 'http://127.0.0.1:5397'
 
 function Assert([bool]$condition, [string]$description) {
@@ -96,30 +94,11 @@ try {
         throw 'Port 5397 is in use; do not disturb an existing listener.'
     }
     Assert (Test-Path -LiteralPath $hostDll) 'Agent API Release build is required before this test.'
-    Assert (-not (Test-Path -LiteralPath $pluginInstalled)) 'Test plugin already exists; refusing to overwrite.'
-    $browserProject = Join-Path $root 'src\Mezhs.Integration.Browser\Mezhs.Integration.Browser.csproj'
-    $pluginSource = Join-Path $PSScriptRoot 'AgentAdmissionProbe.cs'
-    @"
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <AssemblyName>Mezhs.Integrations.AdmissionProbe</AssemblyName>
-  </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="$pluginSource" />
-    <ProjectReference Include="$browserProject" />
-  </ItemGroup>
-</Project>
-"@ | Set-Content -LiteralPath (Join-Path $temp 'AdmissionProbe.csproj') -Encoding UTF8
-
-    dotnet build (Join-Path $temp 'AdmissionProbe.csproj') -c Release --nologo -v quiet
-    if ($LASTEXITCODE -ne 0) { throw 'Test-only admission plugin build failed.' }
-    $built = Join-Path $temp 'bin\Release\net10.0\Mezhs.Integrations.AdmissionProbe.dll'
-    Copy-Item -LiteralPath $built -Destination $pluginInstalled -ErrorAction Stop
-    $pluginInstalledByTest = $true
+    $verifiedOutput = Join-Path $temp 'verified-agent'
+    dotnet build (Join-Path $root 'src\Mezhs.Agent.Api\Mezhs.Agent.Api.csproj') -c Release --nologo -v quiet `
+        -o $verifiedOutput -p:MezhsAdmissionProbe=true
+    if ($LASTEXITCODE -ne 0) { throw 'Verified Agent API build failed.' }
+    $hostDll = Join-Path $verifiedOutput 'Mezhs.Agent.Api.dll'
 
     # Core and Agent YAML are in distinct roots to check independent resolution.
     $coreFolder = Join-Path $temp 'core-config'
@@ -298,9 +277,6 @@ policies:
     if ($null -ne $agent -and -not $agent.HasExited) {
         Stop-Process -Id $agent.Id -Force -ErrorAction SilentlyContinue
         $agent.WaitForExit(5000) | Out-Null
-    }
-    if ($pluginInstalledByTest) {
-        Remove-Item -LiteralPath $pluginInstalled -Force -ErrorAction SilentlyContinue
     }
     Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue
 }

@@ -15,8 +15,35 @@
     <ProjectReference Include="..\..\integrations\Mezhs.Integrations.Gemini\Mezhs.Integrations.Gemini.csproj" />
     <ProjectReference Include="..\..\integrations\Mezhs.Integrations.Grok\Mezhs.Integrations.Grok.csproj" />
     <ProjectReference Include="..\..\integrations\Mezhs.Integrations.Mock\Mezhs.Integrations.Mock.csproj" />
+    <ProjectReference Include="..\..\tests\Mezhs.Integrations.AdmissionProbe\Mezhs.Integrations.AdmissionProbe.csproj"
+      Condition="'$(MezhsAdmissionProbe)' == 'true'" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\mezhs.yaml" Link="mezhs.yaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="EmbedVerifiedProviderArtifacts" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveReferences">
+    <PropertyGroup>
+      <_ProviderSources>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'provider-source-projects.txt'))</_ProviderSources>
+    </PropertyGroup>
+    <ItemGroup>
+      <_ProviderArtifact Include="@(ReferenceCopyLocalPaths)"
+        Condition="$([System.String]::Copy('%(ReferenceCopyLocalPaths.Filename)').StartsWith('Mezhs.Integrations.')) And '%(ReferenceCopyLocalPaths.Extension)' == '.dll'" />
+    </ItemGroup>
+    <Error Condition="'%(_ProviderArtifact.MSBuildSourceProjectFile)' == ''"
+      Text="Provider '%(_ProviderArtifact.Filename)' must come from a verified source project." />
+    <WriteLinesToFile File="$(_ProviderSources)"
+      Lines="@(_ProviderArtifact->'%(MSBuildSourceProjectFile)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <Exec Command="node --test tests/provider-egress.test.js" WorkingDirectory="$(MSBuildProjectDirectory)/../.."
+      EnvironmentVariables="MEZHS_VERIFY_PROVIDER_INPUTS=$(_ProviderSources)" />
+    <GetFileHash Files="@(_ProviderArtifact)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_VerifiedProviderArtifact" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(IntermediateOutputPath)verified-provider-artifacts.txt"
+      Lines="@(_VerifiedProviderArtifact->'%(Filename)%(Extension)|%(FileHash)')"
+      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)verified-provider-artifacts.txt"
+        LogicalName="Mezhs.VerifiedProviderArtifacts" />
+    </ItemGroup>
+  </Target>
 </Project>

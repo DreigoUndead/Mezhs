@@ -376,7 +376,7 @@ static async Task TestWarmContextsAsync(string root)
     var clock = new ManualLifetimeClock();
     var constructor = typeof(BrowserAccountSession).GetConstructors(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Single();
     Func<bool, bool, BrowserTransportOptions> options = (show, auth) => new(root, "unused", show, auth);
-    await using var session = (BrowserAccountSession)constructor.Invoke([host, options, clock]);
+    await using var session = (BrowserAccountSession)constructor.Invoke([host, options, clock, null]);
     Task<int> SendChat(string id) => session.UseAsync(static (_, _) => Task.FromResult(1), chatId: id);
     bool Released(string id) => host.ReleasedContexts.Contains(id);
     static TaskCompletionSource<bool> Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);

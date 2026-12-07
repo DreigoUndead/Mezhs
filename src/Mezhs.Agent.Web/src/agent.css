@@ -1319,3 +1319,13 @@
   .agent-status-label { transition: none; }
 }
 @keyframes agent-status-pulse { 50% { opacity: .45; transform: scale(.8); } }
+.request-history-controls {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.request-history-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}

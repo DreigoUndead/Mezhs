@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Mezhs.Integrations;
 
@@ -15,12 +16,20 @@ public sealed record HttpEndpoint<TRequest, TResponse>(
     Func<string, TResponse>? Interpret = null,
     string? Accept = null,
     string? NativeHook = null,
-    object? NativeArgs = null);
+    object? NativeArgs = null)
+{
+    // Fixed route label for direct HTTP history, with identifiers replaced by placeholders.
+    public string? HistoryRoute { get; init; }
+}
 
 public sealed record HttpTransportRequest(
     string Method, string Path, string? Body, string? Accept,
     bool Stream = false, string? NativeHook = null, object? NativeArgs = null,
-    string? TurnMessageId = null, bool HeadersOnly = false);
+    string? TurnMessageId = null, bool HeadersOnly = false)
+{
+    [JsonIgnore]
+    public string? HistoryRoute { get; init; }
+}
 
 public sealed record HttpTransportResponse(
     int StatusCode, string Body, string? ContentType = null,
@@ -46,9 +55,11 @@ public sealed class IntegrationHttpClient(
     Func<HttpTransportRequest, Action<HttpTransferProgress>?, CancellationToken,
         Task<HttpTransportResponse>> execute,
     Func<HttpTransportRequest, Action<string>, Action<HttpTransferProgress>?, CancellationToken,
-        Task<HttpTransportResponse>>? executeStream = null)
+        Task<HttpTransportResponse>>? executeStream = null,
+    IDisposable? lifetime = null) : IDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    public static readonly HttpRequestOptionsKey<string> HistoryRouteOption = new("Mezhs.ProviderHttpHistory.Route");
     public const int MaxResponseBytes = 16 * 1024 * 1024;
 
     public Task<TResponse> GetAsync<TResponse>(
@@ -143,7 +154,10 @@ public sealed class IntegrationHttpClient(
         var body = request is null ? null : JsonSerializer.Serialize(request, JsonOptions);
         return new HttpTransportRequest(method, endpoint.Path, body, accept, stream,
             endpoint.NativeHook, endpoint.NativeArgs, turnMessageId,
-            endpoint.Format == HttpResultFormat.HeadersOnly);
+            endpoint.Format == HttpResultFormat.HeadersOnly)
+        {
+            HistoryRoute = endpoint.HistoryRoute
+        };
     }
 
     private static void EnsureSuccess(HttpTransportRequest request, HttpTransportResponse response)
@@ -153,39 +167,57 @@ public sealed class IntegrationHttpClient(
                 response.ProviderCode, response.RetryAfterMs);
     }
 
-    public static IntegrationHttpClient ForHttpClient(HttpClient client)
+    public void Dispose() => lifetime?.Dispose();
+
+    public static IntegrationHttpClient ForHttpClient(HttpClient client, Action<HttpRequestMessage, string> bodyOutcome)
     {
         ArgumentNullException.ThrowIfNull(client);
         return new IntegrationHttpClient(async (request, progress, cancellationToken) =>
         {
             using var message = new HttpRequestMessage(new HttpMethod(request.Method), request.Path);
+            if (request.HistoryRoute is { } historyRoute)
+                message.Options.Set(HistoryRouteOption, historyRoute);
             if (request.Body is not null)
                 message.Content = new StringContent(request.Body, Encoding.UTF8, "application/json");
             if (request.Accept is not null)
                 message.Headers.TryAddWithoutValidation("Accept", request.Accept);
             using var response = await client.SendAsync(
                 message, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            // A headers-only probe must not consume a potentially enormous body,
-            // including for the plain HttpClient adapter.
-            if (request.HeadersOnly)
-                return new HttpTransportResponse((int)response.StatusCode, "",
-                    response.Content.Headers.ContentType?.MediaType);
-            await using var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            using var buffer = new MemoryStream();
-            var chunk = new byte[16 * 1024];
-            int count;
-            while ((count = await contentStream.ReadAsync(chunk, cancellationToken)) != 0)
+            try
             {
-                if (buffer.Length + count > MaxResponseBytes)
-                    throw new InvalidOperationException("HTTP response exceeded the 16 MiB limit.");
-                buffer.Write(chunk, 0, count);
-                progress?.Invoke(new HttpTransferProgress("retrieving",
-                    $"Received {buffer.Length} bytes."));
+                var body = request.HeadersOnly ? "" : await ReadBodyAsync(response, progress, cancellationToken);
+                bodyOutcome(message, "completed");
+                return new HttpTransportResponse((int)response.StatusCode, body,
+                    response.Content.Headers.ContentType?.MediaType);
             }
-            return new HttpTransportResponse((int)response.StatusCode,
-                Encoding.UTF8.GetString(buffer.ToArray()),
-                response.Content.Headers.ContentType?.MediaType);
-        });
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                bodyOutcome(message, "cancelled");
+                throw;
+            }
+            catch
+            {
+                bodyOutcome(message, "body_failure");
+                throw;
+            }
+        }, lifetime: client);
+    }
+
+    private static async Task<string> ReadBodyAsync(HttpResponseMessage response,
+        Action<HttpTransferProgress>? progress, CancellationToken cancellationToken)
+    {
+        await using var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[16 * 1024];
+        int count;
+        while ((count = await contentStream.ReadAsync(chunk, cancellationToken)) != 0)
+        {
+            if (buffer.Length + count > MaxResponseBytes)
+                throw new InvalidOperationException("HTTP response exceeded the 16 MiB limit.");
+            buffer.Write(chunk, 0, count);
+            progress?.Invoke(new HttpTransferProgress("retrieving", $"Received {buffer.Length} bytes."));
+        }
+        return Encoding.UTF8.GetString(buffer.ToArray());
     }
 
     public static void ValidatePath(string path)

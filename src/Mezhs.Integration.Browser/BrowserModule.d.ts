@@ -43,6 +43,11 @@ interface BrowserModule {
   readonly homeUrl: string;
   readonly operations: Record<string, BrowserOperation>;
   readonly pageOperations?: Record<string, BrowserPageOperation>;
+  readonly requestHistory?: {
+    readonly routes?: readonly string[];
+    readonly rendererSubmissions?: readonly string[];
+    readonly templates?: readonly (readonly [RegExp, string])[];
+  };
 
   isAuthorized?(window: BrowserWindow): Promise<boolean>;
   authorizedAccountMarker?(window: BrowserWindow): string | undefined;

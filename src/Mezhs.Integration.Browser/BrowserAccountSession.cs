@@ -12,6 +12,7 @@ public sealed class BrowserAccountSession : IAsyncDisposable
     private readonly IBrowserIntegrationHost _host;
     private readonly TimeProvider _timeProvider;
     private readonly Func<bool, bool, BrowserTransportOptions> _options;
+    private readonly string? _connectionId;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly SemaphoreSlim _loginGate = new(1, 1);
     private IChatBrowserTransport? _transport;
@@ -31,11 +32,13 @@ public sealed class BrowserAccountSession : IAsyncDisposable
     internal BrowserAccountSession(
         IBrowserIntegrationHost host,
         Func<bool, bool, BrowserTransportOptions> options,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        string? connectionId = null)
     {
         _host = host;
         _options = options;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _connectionId = connectionId;
     }
 
     public Task<TResult> UseAsync<TResult>(
@@ -49,16 +52,16 @@ public sealed class BrowserAccountSession : IAsyncDisposable
         Func<IChatBrowserTransport, string?, CancellationToken, Task<TResult>> action,
         CancellationToken cancellationToken = default,
         Action<string>? reportStage = null,
-        string? chatId = null) =>
+        string? chatId = null, string? historyMessageId = null) =>
         UseCoreAsync(action, authorize: true, interactive: true, ephemeral: false,
-            chatId, cancellationToken, reportStage);
+            chatId, cancellationToken, reportStage, historyMessageId);
 
     public Task<TResult> UseGuestAsync<TResult>(
         Func<IChatBrowserTransport, CancellationToken, Task<TResult>> action,
         string chatId,
-        CancellationToken cancellationToken = default) =>
+        CancellationToken cancellationToken = default, string? historyMessageId = null) =>
         UseCoreAsync((transport, _, token) => action(transport, token), authorize: false, interactive: false, ephemeral: true,
-            chatId, cancellationToken);
+            chatId, cancellationToken, historyMessageId: historyMessageId);
 
     public Task<TResult> UseAuthorizedAsync<TResult>(
         Func<IChatBrowserTransport, CancellationToken, Task<TResult>> action,
@@ -157,7 +160,8 @@ public sealed class BrowserAccountSession : IAsyncDisposable
         bool ephemeral,
         string? chatId,
         CancellationToken cancellationToken,
-        Action<string>? reportStage = null)
+        Action<string>? reportStage = null,
+        string? historyMessageId = null)
     {
         IChatBrowserTransport transport;
         reportStage?.Invoke("Waiting for browser transport.");
@@ -190,7 +194,9 @@ public sealed class BrowserAccountSession : IAsyncDisposable
                 ? await EnsureAuthorizedForUseAsync(transport, interactive, cancellationToken, reportStage)
                 : null;
             cancellationToken.ThrowIfCancellationRequested();
-            var contextTransport = chatId is null ? transport : transport.ForContext(chatId, ephemeral);
+            var contextTransport = chatId is null ? transport : historyMessageId is null
+                ? transport.ForContext(chatId, ephemeral)
+                : transport.ForContext(chatId, ephemeral, historyMessageId);
             reportStage?.Invoke("Browser session ready; preparing request.");
             var result = await action(contextTransport, accountMarker, cancellationToken);
             succeeded = true;
@@ -272,7 +278,7 @@ public sealed class BrowserAccountSession : IAsyncDisposable
     private async Task EnsureTransportAsync(CancellationToken cancellationToken)
     {
         if (_transport is not null) return;
-        var candidate = _host.CreateBrowserTransport();
+        var candidate = _connectionId is null ? _host.CreateBrowserTransport() : _host.CreateBrowserTransport(_connectionId);
         try
         {
             await candidate.InitializeAsync(_options(false, false), cancellationToken);

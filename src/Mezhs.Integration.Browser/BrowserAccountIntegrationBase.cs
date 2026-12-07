@@ -35,7 +35,7 @@ public abstract class BrowserAccountIntegrationBase(
             return await SendAccountTurnAsync(transport, chat, restored, newChat, accountMarker, token);
         }, cancellationToken,
         stage => chat.ReportActivity?.Invoke(new IntegrationActivity("preparing", stage)),
-        chatId: chat.Id);
+        chatId: chat.Id, historyMessageId: request.MessageId);
 
     protected abstract Task<PromptResult> SendAccountTurnAsync(
         IChatBrowserTransport transport, ChatContext chat, PromptRequest request,

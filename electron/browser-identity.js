@@ -91,7 +91,7 @@ function createClientHints(chromeVersion, platform, systemVersion, arch) {
   };
 }
 
-function configureSessionBrowserIdentity(browserSession, runtime = process) {
+function configureSessionBrowserIdentity(browserSession, runtime = process, setClientHints) {
   const userAgent = cleanChromeUserAgent(browserSession.getUserAgent());
   const clientHints = createClientHints(
     runtime.versions.chrome,
@@ -100,12 +100,7 @@ function configureSessionBrowserIdentity(browserSession, runtime = process) {
     runtime.arch);
 
   browserSession.setUserAgent(userAgent);
-  browserSession.webRequest.onBeforeSendHeaders(
-    { urls: ["https://*/*"] },
-    (details, callback) => {
-      Object.assign(details.requestHeaders, clientHints);
-      callback({ requestHeaders: details.requestHeaders });
-    });
+  setClientHints(browserSession, clientHints);
 
   return { userAgent, clientHints };
 }

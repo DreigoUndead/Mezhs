@@ -6,6 +6,7 @@ const {
   cleanChromeUserAgent,
   configureSessionBrowserIdentity
 } = require("../electron/browser-identity");
+const { createNetworkHistory } = require("../electron/session-network-history");
 
 test("Chrome user agent removes Electron and Mezhs product tokens", () => {
   const userAgent = cleanChromeUserAgent(
@@ -18,8 +19,7 @@ test("Chrome user agent removes Electron and Mezhs product tokens", () => {
 
 test("session browser identity keeps UA and client hints consistent", () => {
   let sessionUserAgent = null;
-  let filter = null;
-  let listener = null;
+  const listeners = new Map();
   const browserSession = {
     getUserAgent() {
       return "Mozilla/5.0 Chrome/132.0.6834.210 Safari/537.36 Electron/34.5.8 mezhs/0.1";
@@ -27,12 +27,9 @@ test("session browser identity keeps UA and client hints consistent", () => {
     setUserAgent(value) {
       sessionUserAgent = value;
     },
-    webRequest: {
-      onBeforeSendHeaders(value, callback) {
-        filter = value;
-        listener = callback;
-      }
-    }
+    webRequest: Object.fromEntries(["onBeforeRequest", "onBeforeSendHeaders", "onHeadersReceived",
+      "onBeforeRedirect", "onCompleted", "onErrorOccurred"].map(name =>
+      [name, listener => { assert.ok(!listeners.has(name)); listeners.set(name, listener); }]))
   };
   const runtime = {
     versions: { chrome: "132.0.6834.210" },
@@ -41,16 +38,16 @@ test("session browser identity keeps UA and client hints consistent", () => {
     getSystemVersion() { return "10.0.26100"; }
   };
 
-  const identity = configureSessionBrowserIdentity(browserSession, runtime);
+  const history = createNetworkHistory({ writable: false });
+  history.attach(browserSession);
+  const identity = configureSessionBrowserIdentity(browserSession, runtime, history.setClientHints);
 
   assert.equal(identity.userAgent, sessionUserAgent);
   assert.match(sessionUserAgent, /Chrome\/132\.0\.6834\.210/);
   assert.doesNotMatch(sessionUserAgent, /Electron|mezhs/i);
-  assert.deepEqual(filter, { urls: ["https://*/*"] });
-
-  const details = { requestHeaders: { Existing: "value" } };
+  const details = { url: "https://example.test/", requestHeaders: { Existing: "value" } };
   let sentHeaders = null;
-  listener(details, result => sentHeaders = result.requestHeaders);
+  listeners.get("onBeforeSendHeaders")(details, result => sentHeaders = result.requestHeaders);
 
   assert.equal(sentHeaders.Existing, "value");
   assert.match(sentHeaders["Sec-CH-UA"], /"Chromium";v="132"/);

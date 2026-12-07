@@ -59,7 +59,8 @@ if ($grokBrowserSource -notmatch '/rest/modes' -or
     $grokBrowserSource -notmatch 'selectModel') {
     throw 'Grok model discovery/selection is not integration-owned.'
 }
-if ($grokBrowserSource -match '/rest/app-chat/conversations/new') {
+$grokOperationalSource = $grokBrowserSource -creplace '(?m)^ +rendererSubmissions: \["/rest/app-chat/conversations/new"\],\r?$', ''
+if ($grokOperationalSource -match '/rest/app-chat/conversations/new') {
     throw 'Grok chat regressed to a hand-written app-chat request that can be rejected by anti-bot rules.'
 }
 if ($grokBrowserSource -notmatch 'model-select-trigger' -or

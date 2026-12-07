@@ -95,8 +95,9 @@ static async Task TestStreamReply(bool followUp)
     var host = new FakeHost { StreamReply = true };
     await using var integration = NewIntegration(host);
     var chat = Chat(continuation: followUp);
+    var messageId = integration.CreateMessageId();
     var result = await integration.PromptAsync(chat,
-        new PromptRequest(integration.CreateMessageId(), "hello typed protocol", "auto", []));
+        new PromptRequest(messageId, "hello typed protocol", "auto", []));
     Verify(result.Text == "Hello world! [Example](https://example.org)",
         "stream deltas or citations were lost");
     Verify(result.MessageId == "assistant-final", "stream reply did not preserve the parent for the next turn");
@@ -104,6 +105,7 @@ static async Task TestStreamReply(bool followUp)
     var reads = host.Calls.Where(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1").ToArray();
     Verify(reads.Length == 0, "complete stream triggered a conversation read");
     Verify(host.Posts == 1, "complete stream replayed the prompt");
+    Verify(host.HistoryMessageId == messageId, "account transport did not receive the history message id");
 }
 
 static async Task TestContinuationIdentityOnMismatchedStream()
@@ -513,6 +515,7 @@ sealed class FakeHost : IBrowserIntegrationHost
         AuthorizationPostFailure, NativePrepareFailure, WithFiles, MalformedEvent, MisleadingProcessing,
         SandboxOutput, SandboxFailure, ConflictingAssistantModels, MissingFinalMetadata, HiddenStreamMetadata, HiddenStreamIsHidden, HiddenStreamIsZeroWeight, UserStreamMetadata;
     public string? DownloadPath, SubmittedBody, SubmittedMessageId, SubmittedNativeHook;
+    public string? HistoryMessageId;
     public string AccountMarker = "test-account";
     public string StreamConversationId = "conv-1";
     public bool StreamReply, StreamAnalysis, HideStreamReplyViaPatch, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery;
@@ -535,6 +538,11 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
     public string Name => "ProtocolFake";
     public Task InitializeAsync(BrowserTransportOptions _, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task ShowAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public IChatBrowserTransport ForContext(string chatId, bool ephemeral, string historyMessageId)
+    {
+        host.HistoryMessageId = historyMessageId;
+        return this;
+    }
     public Task<string?> EnsureAuthorizedAsync(bool interactive, CancellationToken cancellationToken = default) =>
         Task.FromResult<string?>(host.AccountMarker);
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
