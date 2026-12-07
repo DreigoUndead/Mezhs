@@ -45,8 +45,8 @@ internal static class WorkflowFiles
                 _ = GithubDirectoryUri(uri, "environments");
 
             // The Markdown entry identifies Gotham; the interpreter executes YAML.
-            Read(root + "/workflow/init.md", _ => []);
-            Read(root + "/workflow/init.yaml", _ => []);
+            Read("[root]/workflow/init.md", _ => [root]);
+            Read("[root]/workflow/init.yaml", _ => [root]);
         });
 
     internal static string ValidateProjectWorkflowRoot(string value) =>
