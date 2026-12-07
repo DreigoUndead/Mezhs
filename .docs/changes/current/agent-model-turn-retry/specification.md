@@ -2,7 +2,7 @@
 
 ## What
 
-Put **Retry** beside a failed command-result message in Agent Web when MEŽS can identify the failed model turn and its owning Agent execution. Retry resumes the same execution from that turn.
+Put **Retry** beside a failed command-result message in Agent Web when MEŽS can identify its owning Agent execution and submitted ChatGPT account turn. Retry looks up that turn's reply and resumes the same execution when a final reply is available.
 
 ## Why
 
@@ -15,8 +15,7 @@ Agent Web renders the existing error box. Agent API validates and schedules the 
 ## Requirements
 
 - Use the exact failed request and existing Agent execution. Keep the original command and attachment records.
-- Retrieve the response to an already submitted turn by its original provider request ID. Use a fresh submission only if MEŽS has positive evidence that the earlier send did not happen.
-- When a fresh submission is permitted, reuse the stored request content, connection, requested model, and file IDs.
+- Retrieve the response to the submitted turn with a read-only lookup by its original provider request ID. Use the existing conversation and request, including their stored file references.
 - For older failures, offer the action when the failed continuation, Agent execution, and provider context can be matched from stored records.
 - Prevent duplicate retries, tell the operator when the provider reply is still unavailable, and keep the original error visible if recovery fails.
 
@@ -29,4 +28,4 @@ The provider can accept a request without returning a completed reply. An incomp
 - After a successful shell command and failed provider response, an eligible error box in Agent Web shows Retry.
 - Retry obtains the exact submitted reply and resumes the original execution. The recorded shell and attachment commands execute only once.
 - A provider response that is still incomplete keeps the execution failed and allows another lookup. It causes no additional provider submission.
-- An explicitly unsent turn is retried once with the original input and attachment IDs. Duplicate clicks and stale targets do not schedule extra work.
+- Duplicate clicks and stale targets do not schedule extra work. Cancel stops the local lookup while leaving the submitted provider turn alone.
