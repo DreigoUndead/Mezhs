@@ -44,8 +44,6 @@ internal static class WorkflowFiles
             if (IsHttp(root, out var uri))
                 _ = GithubDirectoryUri(uri, "environments");
 
-            // The Markdown entry identifies Gotham; the interpreter executes YAML.
-            Read("[root]/workflow/init.md", _ => [root]);
             Read("[root]/workflow/init.yaml", _ => [root]);
         });
 
