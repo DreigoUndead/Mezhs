@@ -94,3 +94,9 @@
   before reading. Keep explicit override selection for agent command mode.
   Added regression coverage for automatic overrides, absent overrides and
   shared Plan fallback. Runtime verification remains outstanding.
+
+- Added persisted restart confirmation, read-only Resume and direct relative
+  YAML entry points for CLI and interactive execution. Previous SQLite results
+  survive restart; new exports omit results from the preceding run. Added
+  regression cases for confirmation persistence, decline, restart, direct
+  override resolution and interactive recovery. Build and tests not run.

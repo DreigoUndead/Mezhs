@@ -26,11 +26,15 @@ namespace Mezhs.Console.Gotham
             if (project is null)
                 return 0;
 
+            var entryPoint = InteractiveWorkflow.SelectEntryPoint(input, output);
+            if (entryPoint is null)
+                return 0;
+
             while (true)
             {
                 try
                 {
-                    InteractiveWorkflow.Run(Store, id, project, input, output);
+                    InteractiveWorkflow.Run(Store, id, project, input, output, entryPoint);
                     break;
                 }
                 catch (Exception ex)
@@ -48,9 +52,12 @@ namespace Mezhs.Console.Gotham
             return 0;
         }
 
-        [Command(Description = "Start the workflow or show its current pending instruction.")]
-        public string Start() => Store.Start(ExecutionId,
-            MezhsExecutionContext.Workspace ?? Environment.CurrentDirectory);
+        [Command(Description = "Start a workflow at the specified relative entry point, or request restart confirmation.")]
+        public string Start(string entryPoint = "init.yaml") => Store.Start(ExecutionId,
+            MezhsExecutionContext.Workspace ?? Environment.CurrentDirectory, entryPoint: entryPoint);
+
+        [Command(Description = "Show the current pending workflow instruction without requesting a restart.")]
+        public string Resume() => Store.Resume(ExecutionId);
 
         [Command(Description = "Answer the current instruction. Select an option by number or provide the requested value. For Do, include the result description.")]
         public string Response(string response, string? result = null) =>
@@ -101,6 +108,26 @@ namespace Mezhs.Console.Gotham
             }
         }
 
+        internal static string? SelectEntryPoint(TextReader input, TextWriter output)
+        {
+            while (true)
+            {
+                output.Write("Workflow entry point [init.yaml]: ");
+                output.Flush();
+                var value = input.ReadLine();
+                if (value is null)
+                    return null;
+                try
+                {
+                    return WorkflowFiles.NormalizeEntryPoint(value);
+                }
+                catch (ArgumentException ex)
+                {
+                    output.WriteLine($"ERROR: {ex.Message}");
+                }
+            }
+        }
+
         internal static bool Retry(Exception error, TextReader input, TextWriter output)
         {
             output.WriteLine($"ERROR: {error.Message}");
@@ -110,9 +137,9 @@ namespace Mezhs.Console.Gotham
         }
 
         internal static void Run(WorkflowStore store, string id, string project,
-            TextReader input, TextWriter output)
+            TextReader input, TextWriter output, string entryPoint = "init.yaml")
         {
-            output.WriteLine(store.Start(id, project, interactive: true));
+            output.WriteLine(store.ResumeOrStart(id, project, entryPoint));
             while (store.GetPending(id) is { } pending)
             {
                 output.Write("Response: ");

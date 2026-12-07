@@ -10,7 +10,10 @@ internal sealed class WorkflowState
     public bool Ended { get; set; }
     public long Revision { get; set; }
     public int ExportedResults { get; set; }
+    public WorkflowStart? Restart { get; set; }
 }
+
+internal sealed record WorkflowStart(string Project, string EntryPoint, bool Interactive);
 
 internal sealed class ProcedureFrame
 {

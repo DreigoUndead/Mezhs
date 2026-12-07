@@ -40,6 +40,20 @@ internal static class WorkflowFiles
         throw new FileNotFoundException($"No matching file for '{pattern}'.");
     }
 
+    internal static string NormalizeEntryPoint(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return "init.yaml";
+
+        var path = value.Trim().Replace('\\', '/');
+        if (path.Split('/').Any(part => part.Length == 0 || part == "." || part == "..")
+            || path.IndexOfAny([':', '?', '#', '[', ']', '%']) >= 0
+            || !path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("The entry point must be a relative workflow .yaml path.");
+
+        return path;
+    }
+
     internal static string ValidateWorkflowRoot(string value) =>
         ValidateRoot(value, required: true, root =>
         {

@@ -29,33 +29,96 @@ internal sealed class WorkflowStore
             """);
     }
 
-    public string Start(string executionId, string project, bool interactive = false) =>
-        Run(executionId, project, null, null, interactive);
+    public string Start(string executionId, string project, bool interactive = false,
+        string entryPoint = "init.yaml") =>
+        Run(executionId, new WorkflowStart(project, entryPoint, interactive), null, null, confirmRestart: true);
+
+    internal string ResumeOrStart(string executionId, string project, string entryPoint) =>
+        Run(executionId, new WorkflowStart(project, entryPoint, true), null, null);
+
+    public string Resume(string executionId) =>
+        Display(ReadState(executionId));
 
     public string Response(string executionId, string response, string? result) =>
         Run(executionId, null, response, result);
 
-    internal PendingInstruction? GetPending(string id) =>
-        JsonSerializer.Deserialize<WorkflowState>(Load(id)!)!.Pending;
+    private WorkflowState ReadState(string id) =>
+        JsonSerializer.Deserialize<WorkflowState>(Load(id)
+            ?? throw new InvalidOperationException("Execute Start before Response."))!;
 
-    private string Run(string id, string? project, string? response, string? result, bool interactive = false)
+    private static PendingInstruction RestartQuestion(WorkflowStart request) => new()
+    {
+        Prompt = $"An existing workflow execution was found. Do you really want to restart from the beginning ({request.EntryPoint})?",
+        Options = ["Yes, restart", "No, resume"]
+    };
+
+    internal PendingInstruction? GetPending(string id)
+    {
+        var state = ReadState(id);
+        return state.Restart is { } restart ? RestartQuestion(restart) : state.Pending;
+    }
+
+    private static string Display(WorkflowState state)
+    {
+        if (state.Restart is not { } restart)
+            return state.LastOutput;
+        var question = RestartQuestion(restart);
+        return question.Prompt + Environment.NewLine
+            + string.Join(Environment.NewLine, question.Options.Select((option, i) => $"{i + 1} - {option}"));
+    }
+
+    private string Run(string id, WorkflowStart? start, string? response, string? result,
+        bool confirmRestart = false)
     {
         var existing = Load(id);
-        if (existing is not null && response is null)
-            return JsonSerializer.Deserialize<WorkflowState>(existing)!.LastOutput;
-        if (existing is null && project is null)
+        var previous = existing is null ? null : JsonSerializer.Deserialize<WorkflowState>(existing)!;
+
+        if (previous is not null && start is not null)
+        {
+            if (!confirmRestart || previous.Restart is not null)
+                return Display(previous);
+
+            previous.Restart = start with { EntryPoint = WorkflowFiles.NormalizeEntryPoint(start.EntryPoint) };
+            previous.Revision++;
+            Persist(id, existing, previous, []);
+            return Display(previous);
+        }
+
+        if (previous is null && start is null)
             throw new InvalidOperationException("Execute Start before Response.");
 
-        var state = existing is null
-            ? WorkflowEngine.Bootstrap(project!, interactive)
-            : JsonSerializer.Deserialize<WorkflowState>(existing)!;
+        var results = new List<InstructionResult>();
+        if (previous?.Restart is { } restart)
+        {
+            if (response == "2")
+            {
+                previous.Restart = null;
+                previous.Revision++;
+                Persist(id, existing, previous, []);
+                return Display(previous);
+            }
+            if (response != "1")
+                throw new ArgumentException("Select one of the displayed option numbers.");
+            start = restart;
+            results.Add(new InstructionResult("Gotham", "Restart",
+                "Restart the workflow from the beginning.", "Complete", restart.EntryPoint));
+        }
+
+        var state = start is null
+            ? previous!
+            : WorkflowEngine.Bootstrap(start.Project, start.Interactive, start.EntryPoint);
+        if (start is not null && previous is not null)
+        {
+            // Previous results remain in SQLite. A new run exports only its own results.
+            state.Revision = previous.Revision;
+            state.ExportedResults = LoadResults(id).Count;
+        }
 
         // Persist the console capability for sessions started before it was added.
         if (state.Frames.Count != 0)
             state.Frames[0].Variables["gothamConsole"] = ["true"];
 
         // Advance outside the write transaction: instructions may perform network I/O.
-        var results = new List<InstructionResult>();
         var engine = new WorkflowEngine(state, results.Add, (path, heading, details) =>
         {
             var history = LoadResults(id);
@@ -66,16 +129,21 @@ internal sealed class WorkflowStore
             WorkflowExport.Write(path, id, state.ExportedResults, heading, details, unexported);
             state.ExportedResults = history.Count;
         });
-        var output = response is null ? engine.Start(interactive) : engine.Respond(response, result);
+        var output = start is not null ? engine.Start(start.Interactive) : engine.Respond(response!, result);
         state.Revision++;
 
+        Persist(id, existing, state, results);
+        return output;
+    }
+
+    private void Persist(string id, string? existing, WorkflowState state, IReadOnlyList<InstructionResult> results)
+    {
         using var connection = _database.Open();
         using var transaction = connection.BeginTransaction();
         Save(connection, transaction, id, existing, state);
         foreach (var entry in results)
             Record(connection, transaction, id, entry);
         transaction.Commit();
-        return output;
     }
 
     private List<InstructionResult> LoadResults(string id)
@@ -127,7 +195,7 @@ internal sealed class WorkflowStore
         command.Parameters.AddWithValue("$id", id);
         command.Parameters.AddWithValue("$state", JsonSerializer.Serialize(state));
         if (command.ExecuteNonQuery() != 1)
-            throw new InvalidOperationException("The workflow advanced concurrently. Execute Start to see the current instruction.");
+            throw new InvalidOperationException("The workflow advanced concurrently. Execute Resume to see the current instruction.");
     }
 
     private static void Record(SqliteConnection connection, SqliteTransaction transaction, string id, InstructionResult entry)

@@ -1,5 +1,6 @@
 StartPrompt: |
   Execute the instruction presented by Gotham. Do not select or invent workflow steps.
+  Use Gotham.exe Resume to redisplay the current instruction. Start requests restart confirmation if a workflow already exists.
   For questions with options, call Gotham.exe Response with the option number.
   For a requested value without options, call Response with the value.
   For Do, also provide a result description as the second argument.

@@ -15,4 +15,4 @@
     - "[projectWorkflowRoot]"
     - "[workflowRoot]/environments/[environment]/workflow"
     - "[workflowRoot]/workflow"
-- Execute: "[workflow]/init.yaml"
+- Execute: "[workflow]/[entryPoint]"

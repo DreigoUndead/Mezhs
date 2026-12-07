@@ -38,3 +38,10 @@ Export reads persisted and buffered results for the current execution and
 appends a Markdown checkpoint. The execution state tracks the exported
 result count. A retry replaces the same checkpoint. Export operates outside
 the SQLite write transaction; the workflow commits the resulting local file.
+
+WorkflowState retains a pending restart request separately from its pending
+instruction. Start and confirmation transitions use existing compare-and-save
+transactions. Decline preserves the stack and output; confirm resets the stack,
+retains existing results, records Restart and sets the export offset to the
+previous result count. Resume is read-only. Bootstrap sets entryPoint and the
+local YAML executes [workflow]/[entryPoint].

@@ -104,7 +104,9 @@ internal static class WorkflowTests
                 + "Child information." + Environment.NewLine
                 + "Child argument: New change, parent: original.");
             // Every call constructs a new store, as separate CLI processes would.
-            Contains(Start(), "Child argument:");
+            Contains(Start(), "Do you really want to restart");
+            Contains(new WorkflowStore(database).Start("agent", directory), "Do you really want to restart");
+            Contains(Respond("2"), "Child argument:");
             try
             {
                 Respond("1");
@@ -150,13 +152,87 @@ internal static class WorkflowTests
             TestInteractiveReadRetry(directory, database);
             TestRootValidation(directory, database);
             TestWorkflowExport(directory, database);
-            return "PASS: persisted responses, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End, independent advancement, interactive session, bootstrap root validation, workflow export.";
+            TestRestartAndEntryPoint(directory, database);
+            return "PASS: persisted responses, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End, independent advancement, interactive session, bootstrap root validation, workflow export, restart confirmation, entry points.";
         }
         finally
         {
             SqliteConnection.ClearAllPools();
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    private static void TestRestartAndEntryPoint(string directory, string database)
+    {
+        const string id = "restart-test";
+        var overrides = Path.Combine(directory, "restart-overrides");
+        Directory.CreateDirectory(overrides);
+        var roles = Path.Combine(directory, "workflow", "Roles");
+        var overrideRoles = Path.Combine(overrides, "Roles");
+        Directory.CreateDirectory(roles);
+        Directory.CreateDirectory(overrideRoles);
+        File.WriteAllText(Path.Combine(roles, "Standalone.yaml"), "- Do: Main standalone.");
+        File.WriteAllText(Path.Combine(overrideRoles, "Standalone.yaml"), """
+            - Do: Override standalone.
+            - Ask: Finish?
+            - End
+            """);
+
+        var store = new WorkflowStore(database);
+        Reject(() => store.Start("bad-entry", directory, entryPoint: "../outside.yaml"), "relative workflow");
+        store.Start(id, directory);
+        store.Response(id, directory, null);
+        store.Response(id, "", null);
+        var original = store.Response(id, "2", null);
+        Contains(original, "What type of task is this?");
+
+        // A second process can cancel restart without consuming the workflow answer.
+        var confirmation = store.Start(id, directory, entryPoint: "Roles/Standalone.yaml");
+        Contains(confirmation, "Roles/Standalone.yaml");
+        Contains(confirmation, "2 - No, resume");
+        if (new WorkflowStore(database).Start(id, directory) != confirmation
+            || store.Resume(id) != confirmation)
+            throw new Exception("Repeated Start changed the pending restart request.");
+        Reject(() => store.Response(id, "99", null), "option numbers");
+        if (new WorkflowStore(database).Response(id, "2", null) != original)
+            throw new Exception("Declining restart changed the current workflow output.");
+        if (store.Resume(id) != original)
+            throw new Exception("Resume changed the pending question.");
+
+        using var connection = new SqliteConnection($"Data Source={database}");
+        connection.Open();
+        using var query = connection.CreateCommand();
+        query.CommandText = "SELECT COUNT(*) FROM results WHERE execution_id = 'restart-test';";
+        var before = Convert.ToInt32(query.ExecuteScalar());
+
+        store.Start(id, directory, entryPoint: "Roles/Standalone.yaml");
+        Contains(new WorkflowStore(database).Response(id, "1", null), "Gotham repository root");
+        if (Convert.ToInt32(query.ExecuteScalar()) <= before)
+            throw new Exception("Restart removed execution history or did not record the restart.");
+        store.Response(id, directory, null);
+        store.Response(id, overrides, null);
+        var direct = store.Response(id, "2", null);
+        Contains(direct, "Override standalone.");
+        if (direct.Contains("What type of task is this?") || direct.Contains("Main standalone."))
+            throw new Exception("Custom entry point did not bypass init or respect override precedence.");
+        Contains(store.Response(id, "1", "standalone completed"), "Finish?");
+        Contains(store.Response(id, "1", null), "Execution ended.");
+        Contains(store.Start(id, directory), "Do you really want to restart");
+        Contains(store.Response(id, "2", null), "Execution ended.");
+
+        var project = Path.Combine(directory, "interactive-entry-project");
+        Directory.CreateDirectory(project);
+        using var entryInput = new StringReader("../invalid.yaml" + Environment.NewLine
+            + "Roles/Standalone.yaml" + Environment.NewLine);
+        using var output = new StringWriter();
+        if (InteractiveWorkflow.SelectEntryPoint(entryInput, output) != "Roles/Standalone.yaml")
+            throw new Exception("Interactive entry point selection failed.");
+        Contains(output.ToString(), "ERROR:");
+        Contains(store.ResumeOrStart("interactive-entry", project, "Roles/Standalone.yaml"), "Gotham repository root");
+        var resumed = store.Response("interactive-entry", directory, null);
+        if (store.ResumeOrStart("interactive-entry", project, "init.yaml") != resumed)
+            throw new Exception("Interactive recovery requested a restart.");
+        Contains(store.Response("interactive-entry", "2", null), "Main standalone.");
     }
 
     private static void TestWorkflowExport(string directory, string database)
@@ -223,14 +299,14 @@ internal static class WorkflowTests
         Reject(() => store.Response(id, "", null), "required");
         Reject(() => store.Response(id, missingRoot, null), "Cannot access workflow root");
         Reject(() => store.Response(id, incompleteRoot, null), "init.yaml");
-        if (store.Start(id, directory) != first)
+        if (store.Resume(id) != first)
             throw new Exception("Invalid main root advanced the workflow.");
 
         var second = store.Response(id, directory, null);
         Reject(() => store.Response(id, missingRoot, null), "Cannot access workflow root");
         Reject(() => store.Response(id, Path.Combine(incompleteWorkflow, "other.yaml"), null),
             "Cannot access workflow root");
-        if (store.Start(id, directory) != second)
+        if (store.Resume(id) != second)
             throw new Exception("Invalid project override advanced the workflow.");
 
         Contains(store.Response(id, "", null), "4 - other");
@@ -422,7 +498,7 @@ internal static class WorkflowTests
             Task.WhenAll(server, slow, fast).WaitAsync(timeout.Token).GetAwaiter().GetResult();
         }
         Contains(slow.GetAwaiter().GetResult(), "Continue after slow read.");
-        Contains(new WorkflowStore(database).Start("fast", directory), "workflow override directory");
+        Contains(new WorkflowStore(database).Resume("fast"), "workflow override directory");
     }
 
     private static void TestRemoteDirectoryListing()

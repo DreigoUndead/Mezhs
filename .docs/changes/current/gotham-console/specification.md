@@ -27,3 +27,10 @@ The shared workflow must remain usable without the console. The application
 sets gothamConsole to true. Export writes the unexported execution results to
 the specified local Markdown file without requiring an agent response.
 Manual execution records the same results using the workflow template.
+
+Repeated Start for an existing context requires explicit restart confirmation.
+Decline redisplays the existing instruction without advancing it. Confirm
+starts a new run while retaining previous execution results. Start accepts a
+relative YAML entry point, default init.yaml. The local bootstrap always runs;
+a custom entry point bypasses the external init procedure. Interactive retry
+resumes rather than requesting restart.

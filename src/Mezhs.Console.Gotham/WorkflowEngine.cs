@@ -13,11 +13,12 @@ internal sealed class WorkflowEngine(WorkflowState state, Action<InstructionResu
     private ProcedureFrame Frame => state.Frames[^1];
     private InstructionBlock Block => Frame.Blocks[^1];
 
-    public static WorkflowState Bootstrap(string project, bool interactive = false)
+    public static WorkflowState Bootstrap(string project, bool interactive = false, string entryPoint = "init.yaml")
     {
         var path = Path.Combine(AppContext.BaseDirectory, "init.yaml");
         var frame = WorkflowFiles.Parse(path, File.ReadAllText(path));
         frame.Variables["project"] = [project];
+        frame.Variables["entryPoint"] = [WorkflowFiles.NormalizeEntryPoint(entryPoint)];
         frame.Variables["gothamConsole"] = ["true"];
         if (interactive)
         {

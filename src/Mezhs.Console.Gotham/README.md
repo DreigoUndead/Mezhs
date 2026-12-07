@@ -13,7 +13,7 @@ Task classification belongs to the external workflow.
 Use a physical directory, GitHub tree URL, or raw GitHub content URL with the
 intended branch, tag or commit. GitHub tree URLs are normalized to raw content
 URLs before validation, directory discovery and file resolution. Gotham then
-loads [workflow]/init.yaml.
+loads [workflow]/[entryPoint]. The default entry point is init.yaml.
 The external workflow must be converted to YAML before it can be used.
 The Gotham root is required and must contain readable workflow/init.yaml.
 The project override directory is optional: enter an
@@ -25,8 +25,17 @@ roots leave the current question pending.
 The application obtains the parent execution ID and project workspace from
 MezhsExecutionContext. MEŽS gives every shell command its own execution ID;
 the parent identifies the agent. Direct calls without a parent use the
-execution ID. Each agent has its own execution. A repeated Start
-shows the current output instead of creating a second execution.
+execution ID. Each agent has its own context. A repeated Start asks whether to restart.
+Answer 1 to begin a new run under that context, retaining earlier SQLite
+results, or 2 to resume the previous pending question unchanged. A pending
+confirmation survives separate command invocations. Resume redisplays the
+current output without requesting restart.
+
+Use Gotham.exe Start "Roles/Research.yaml" to select a relative YAML entry
+point. The local bootstrap still configures the project, workflow roots and
+environment; the selected procedure runs directly instead of external init.
+Its own Global handlers apply, but external init handlers and variables are
+not initialized. All entry points use normal override precedence.
 
 Use Gotham.exe Response "1" for a numbered option, or
 Gotham.exe Response "value" for a free-text value. Do requires an additional
@@ -41,7 +50,8 @@ workflow. The nearest Git repository root above the working directory is
 suggested when available; the selected directory does not require existing
 Gotham metadata. Interactive mode automatically uses the selected project's
 .gotham/workflow directory when present; otherwise it omits project overrides.
-It does not ask for a second project directory. Agent command mode retains the
+It does not ask for a second project directory. Enter a relative workflow YAML
+entry point or press Enter to use init.yaml. Agent command mode retains the
 explicit optional override root question for remote and custom override paths.
 The same YAML
 workflow is executed and the same SQLite store persists the session under a
@@ -49,7 +59,7 @@ new execution ID. Enter option numbers or free-text values directly in the
 window. For Do, enter the outcome followed by a result description. No Start
 or Response commands are required. When advancement fails, the error is displayed
 and the pending question and options are shown again. Failed advancements do not
-commit state or results. Startup and store errors offer a retry. The window
+commit state or results. Startup and store errors offer a retry that resumes the current execution. The window
 waits for Enter before closing at completion. The startup
 text for this mode is InteractiveStartPrompt in gotham.yaml.
 
