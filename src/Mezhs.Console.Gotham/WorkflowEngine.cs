@@ -5,7 +5,8 @@ using YamlDotNet.Serialization;
 
 namespace Mezhs.Console.Gotham;
 
-internal sealed class WorkflowEngine(WorkflowState state, Action<InstructionResult> record)
+internal sealed class WorkflowEngine(WorkflowState state, Action<InstructionResult> record,
+    Action<string, string, string> export)
 {
     private readonly StringBuilder _output = new();
 
@@ -17,6 +18,7 @@ internal sealed class WorkflowEngine(WorkflowState state, Action<InstructionResu
         var path = Path.Combine(AppContext.BaseDirectory, "init.yaml");
         var frame = WorkflowFiles.Parse(path, File.ReadAllText(path));
         frame.Variables["project"] = [project];
+        frame.Variables["gothamConsole"] = ["true"];
         return new WorkflowState { Frames = [frame] };
     }
 
@@ -101,6 +103,8 @@ internal sealed class WorkflowEngine(WorkflowState state, Action<InstructionResu
     }
 
     internal void Print(string text) => _output.AppendLine(text);
+
+    internal void Export(string path, string heading, string details) => export(path, heading, details);
 
     internal void Pause(string prompt, string[] options, bool requiresResult = false)
     {

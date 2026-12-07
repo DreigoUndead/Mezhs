@@ -82,6 +82,7 @@ Supported actions:
 | Execute | Call procedure; optional Arguments and Set return target. |
 | Return | Leave procedure, optionally returning a named variable. |
 | End | End execution. |
+| Export | Export unrecorded execution results to a local Markdown file. |
 
 Options override the defaults. Options can be a literal sequence or a directory
 source, for example:
@@ -117,6 +118,19 @@ candidate paths; the first existing file wins. Read and Execute resolve paths
 from the project override directory, environment workflow directory and Gotham
 workflow directory through the workflow variable initialized by Start.
 No role-specific instructions are embedded in the interpreter.
+
+The built-in gothamConsole variable is true in both application modes. Manual
+workflow execution sets it to false. Export appends the results since the last
+export in the current execution, including the results from the current
+advancement. Optional Heading and Details are expanded like Print. The target
+is a local file in the project workspace; the workflow commits it to the
+operating branch. Export preserves existing records and replaces a repeated
+checkpoint on retry. SQLite retains the complete history, including instructions
+that run after the last export. Example:
+
+    - Export: "[operating]/steps.md"
+      Heading: "#[step] — [role]"
+      Details: "Environment: [environment]"
 
 SQLite stores the procedure stack, current pending instruction, last output,
 and instruction results under the MEŽS execution ID in

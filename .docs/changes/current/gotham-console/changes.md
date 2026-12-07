@@ -74,3 +74,8 @@
   tree URLs. Preserve branch and override paths. Added regression checks for
   the reported Gotham URL, raw URL compatibility and invalid blob URLs.
   Existing YAML-only startup validation is retained. Tests not run (no SDK).
+
+- Added gothamConsole capability and a generic Export action. Export writes
+  unrecorded SQLite results and current advancement results to local Markdown,
+  retaining previous entries and retrying the same checkpoint without duplication.
+  Added regression coverage; build and tests remain unverified.

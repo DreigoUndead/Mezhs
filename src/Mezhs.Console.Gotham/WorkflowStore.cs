@@ -50,9 +50,22 @@ internal sealed class WorkflowStore
             ? WorkflowEngine.Bootstrap(project!)
             : JsonSerializer.Deserialize<WorkflowState>(existing)!;
 
+        // Persist the console capability for sessions started before it was added.
+        if (state.Frames.Count != 0)
+            state.Frames[0].Variables["gothamConsole"] = ["true"];
+
         // Advance outside the write transaction: instructions may perform network I/O.
         var results = new List<InstructionResult>();
-        var engine = new WorkflowEngine(state, results.Add);
+        var engine = new WorkflowEngine(state, results.Add, (path, heading, details) =>
+        {
+            var history = LoadResults(id);
+            history.AddRange(results);
+            var unexported = history.Skip(state.ExportedResults).ToArray();
+            if (unexported.Length == 0)
+                return;
+            WorkflowExport.Write(path, id, state.ExportedResults, heading, details, unexported);
+            state.ExportedResults = history.Count;
+        });
         var output = response is null ? engine.Start(interactive) : engine.Respond(response, result);
         state.Revision++;
 
@@ -63,6 +76,23 @@ internal sealed class WorkflowStore
             Record(connection, transaction, id, entry);
         transaction.Commit();
         return output;
+    }
+
+    private List<InstructionResult> LoadResults(string id)
+    {
+        using var connection = _database.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT source, action, instruction, outcome, result
+            FROM results WHERE execution_id = $id ORDER BY id;
+            """;
+        command.Parameters.AddWithValue("$id", id);
+        using var reader = command.ExecuteReader();
+        var results = new List<InstructionResult>();
+        while (reader.Read())
+            results.Add(new InstructionResult(reader.GetString(0), reader.GetString(1),
+                reader.GetString(2), reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetString(4)));
+        return results;
     }
 
     private string? Load(string id)

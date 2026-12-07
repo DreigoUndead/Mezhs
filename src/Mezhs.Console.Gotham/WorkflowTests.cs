@@ -146,13 +146,64 @@ internal static class WorkflowTests
             TestIndependentAdvancement(directory, database);
             TestInteractive(directory, database);
             TestRootValidation(directory, database);
-            return "PASS: persisted responses, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End, independent advancement, interactive session, bootstrap root validation.";
+            TestWorkflowExport(directory, database);
+            return "PASS: persisted responses, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End, independent advancement, interactive session, bootstrap root validation, workflow export.";
         }
         finally
         {
             SqliteConnection.ClearAllPools();
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    private static void TestWorkflowExport(string directory, string database)
+    {
+        var overrides = Path.Combine(directory, "export-overrides");
+        Directory.CreateDirectory(overrides);
+        var path = Path.Combine(directory, "steps.md");
+        File.WriteAllText(path, "# Steps" + Environment.NewLine + "Existing manual record.");
+        File.WriteAllText(Path.Combine(overrides, "init.yaml"), """
+            - If: gothamConsole = true
+              Yes:
+                - Do: First work.
+              No:
+                - Do: Manual-only work.
+            - Export: "[project]/steps.md"
+              Heading: "#1 — Plan"
+              Details: "Environment: [environment]"
+            - Do: Second work.
+            - Export: "[project]/steps.md"
+              Heading: "#2 — Design"
+            - End
+            """);
+        var store = new WorkflowStore(database);
+        const string id = "export-test";
+        store.Start(id, directory);
+        store.Response(id, directory, null);
+        store.Response(id, overrides, null);
+        Contains(store.Response(id, "2", null), "First work.");
+        Contains(store.Response(id, "2", "first failure"), "Second work.");
+        var first = File.ReadAllText(path);
+        Contains(first, "Existing manual record.");
+        Contains(first, "### #1 — Plan");
+        Contains(first, "Environment: mezhs");
+        Contains(first, "Fail — first failure");
+        if (first.Contains("Manual-only work.") || first.Contains("Second work."))
+            throw new Exception("Export contains unexecuted work.");
+        Contains(store.Response(id, "1", "second result"), "Execution ended.");
+        var second = File.ReadAllText(path);
+        Contains(second, "### #2 — Design");
+        Contains(second, "Complete — second result");
+        if (second.Split("first failure").Length != 2)
+            throw new Exception("Export duplicated a previously exported result.");
+
+        var retry = Path.Combine(directory, "retry-export.md");
+        WorkflowExport.Write(retry, id, 0, "Retry", "", [new("source", "Do", "Work", "Fail", "old result")]);
+        WorkflowExport.Write(retry, id, 0, "Retry", "", [new("source", "Do", "Work", "Complete", "new result")]);
+        var replay = File.ReadAllText(retry);
+        Contains(replay, "Complete — new result");
+        if (replay.Contains("old result") || replay.Split("### Retry").Length != 2)
+            throw new Exception("Export retry did not replace its checkpoint.");
     }
 
     private static void TestRootValidation(string directory, string database)

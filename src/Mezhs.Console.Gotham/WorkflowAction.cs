@@ -10,7 +10,7 @@ internal sealed record Instruction(WorkflowAction Action, JsonObject Data)
         new PromptAction("Do", ["Complete", "Fail"], requireResult: true),
         new PromptAction("Ask", ["Yes", "No", "Other"]),
         new SetAction(), new IfAction(), new LoopAction(), new ReadAction(),
-        new ExecuteAction(), new ReturnAction(), new EndAction(), new PrintAction()
+        new ExecuteAction(), new ReturnAction(), new EndAction(), new PrintAction(), new ExportAction()
     ];
 
     public string Value => Text(Data[Action.Name]);
@@ -132,6 +132,21 @@ internal sealed class PrintAction() : WorkflowAction("Print")
         var text = engine.Expand(instruction.Value);
         engine.Print(text);
         engine.Complete(instruction, text, "Complete", null);
+    }
+}
+
+internal sealed class ExportAction() : WorkflowAction("Export")
+{
+    public override void Execute(WorkflowEngine engine, Instruction instruction)
+    {
+        var path = engine.Expand(instruction.Value);
+        var heading = engine.Expand(instruction.Data["Heading"] is JsonNode headingNode
+            ? Instruction.Text(headingNode) : "Workflow results");
+        var details = engine.Expand(instruction.Data["Details"] is JsonNode detailsNode
+            ? Instruction.Text(detailsNode) : "");
+        engine.Export(path, heading, details);
+        engine.Print($"Exported workflow results to {path}.");
+        engine.Complete(instruction, path, "Complete", null);
     }
 }
 

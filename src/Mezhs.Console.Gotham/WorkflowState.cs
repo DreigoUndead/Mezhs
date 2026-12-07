@@ -9,6 +9,7 @@ internal sealed class WorkflowState
     public string LastOutput { get; set; } = "";
     public bool Ended { get; set; }
     public long Revision { get; set; }
+    public int ExportedResults { get; set; }
 }
 
 internal sealed class ProcedureFrame
