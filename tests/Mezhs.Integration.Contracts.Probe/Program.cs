@@ -157,7 +157,7 @@ using var native = new HttpClient(new FakeHandler(async request =>
         Content = new StringContent("{\"id\":\"native\"}")
     };
 })) { BaseAddress = new Uri("https://api.example.test/") };
-var nativeHttp = IntegrationHttpClient.ForHttpClient(native);
+var nativeHttp = IntegrationHttpClient.ForHttpClient(native, (_, _) => { });
 var viaNative = await nativeHttp.PatchAsync<Dto, Dto>(
     "/v1/items", new Dto("via-http-client"));
 if (viaNative.Id != "native")
@@ -172,7 +172,7 @@ using var headerClient = new HttpClient(new FakeHandler(_ =>
         Content = new ByteArrayContent(new byte[IntegrationHttpClient.MaxResponseBytes + 1])
     });
 })) { BaseAddress = new Uri("https://api.example.test/") };
-var headerProbe = IntegrationHttpClient.ForHttpClient(headerClient);
+var headerProbe = IntegrationHttpClient.ForHttpClient(headerClient, (_, _) => { });
 var available = await headerProbe.CallAsync(
     new HttpEndpoint<object, bool>(HttpMethod.Get, "/v1/huge",
         HttpResultFormat.HeadersOnly, Interpret: _ => true), null);

@@ -70,4 +70,16 @@ are implemented in C#. The provider-specific JavaScript that remains owns
 authenticated browser fetch, request-local native Sentinel/conduit preparation
 and required browser-page security hooks. Uncertain prompt submissions are
 never automatically replayed. The existing provider-level model preference
-PATCH remains in place; isolated concurrent distinct-model requests returned the requested model IDs and independent replies. Reported model IDs do not independently establish the model used by the provider.
+PATCH remains in place. Isolated concurrent distinct-model requests returned
+the requested model IDs and independent replies. Reported model IDs do not
+independently establish the model used by the provider.
+
+## Provider request history
+
+Electron observes Chromium HTTP at the session level. It installs the observer before loading provider modules and observes new sessions as Electron creates them. This covers renderer and main-process requests, including authentication, signed transfers, and page assets, without a provider choosing to log a call. Direct C# provider HTTP uses the Core-created observed HTTP handler. The Core build checks provider egress before fingerprinting referenced provider artifacts. The registry admits only assemblies matching those fingerprints.
+
+Browser provider modules declare the routes eligible for labeling and renderer turn attribution. Electron checks them against the provider module's existing home origin. Direct HTTP endpoint definitions can supply a fixed route template through local request metadata. Both transports use generic labels for requests without an approved route.
+
+Core stores sanitized request metadata in `chats.sqlite`. Each observed redirect hop has a row. A conversation POST and its response stream share a row. Chromium's internal transport retries can share one request ID, so history represents the hops Electron exposes. The recorded HTTP status remains visible when body processing or provider validation fails. A verified turn uses its existing message ID. Other requests use their capture epoch's connection reference. Prompts, replies, credentials, headers, query strings, and raw bodies stay out of request history.
+
+The provider history stream is independent of invoke polling. A bounded Core writer processes the observations off the provider dispatch and Electron control paths. A temporary capture start marker survives a Core exit while SQLite is locked. Core removes it after inserting the capture epoch and reconciles stale markers on restart. Core persists the committed sequence and records incomplete intervals when it detects lost updates or a capture ends without confirming its final sequence. Missing evidence does not establish that a request was never sent. The [Agent Web entry point](../reference/agent-tools.md#request-history) describes the user-facing view.

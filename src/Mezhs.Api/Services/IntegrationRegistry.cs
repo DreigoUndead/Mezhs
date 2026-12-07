@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.Loader;
+using System.Security.Cryptography;
 using Mezhs;
 using Mezhs.Configuration;
 using Mezhs.Integrations;
@@ -129,12 +130,28 @@ public sealed class IntegrationRegistry : IAsyncDisposable
 
     private static IEnumerable<Assembly> DiscoverIntegrationAssemblies()
     {
+        using var resource = typeof(IntegrationRegistry).Assembly.GetManifestResourceStream("Mezhs.VerifiedProviderArtifacts")
+            ?? throw new InvalidOperationException("The verified provider manifest is missing.");
+        using var reader = new StreamReader(resource);
+        var verified = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        while (reader.ReadLine() is { } line)
+        {
+            var parts = line.Split('|');
+            if (parts.Length == 2) verified.Add(parts[0], parts[1]);
+        }
         foreach (var path in Directory.EnumerateFiles(
                      AppContext.BaseDirectory,
                      "Mezhs.Integrations.*.dll",
                      SearchOption.TopDirectoryOnly))
         {
             var fullPath = Path.GetFullPath(path);
+            var name = Path.GetFileName(fullPath);
+            using (var stream = File.OpenRead(fullPath))
+            {
+                if (!verified.TryGetValue(name, out var fingerprint) ||
+                    !string.Equals(Convert.ToHexString(SHA256.HashData(stream)), fingerprint, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"Integration provider '{name}' is not verified for request history.");
+            }
             var loaded = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(assembly =>
                 !assembly.IsDynamic &&
                 !string.IsNullOrWhiteSpace(assembly.Location) &&

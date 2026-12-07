@@ -35,6 +35,8 @@ public sealed class IntegrationAuthorizationRequiredException(string message)
 public interface IIntegrationHost
 {
     string GetConnectionRoot(string connectionId);
+    IntegrationHttpClient CreateProviderHttpClient(string connectionId, Uri origin, string? messageId) =>
+        throw new NotSupportedException("This host does not provide direct provider HTTP.");
 }
 
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]

@@ -72,7 +72,8 @@ async function cancelUnreadBody(body) {
   catch { /* Preserve the original transfer failure. */ }
 }
 
-async function executeBinaryTransfer({ session, args, signal, reportProgress }, policy) {
+async function executeBinaryTransfer({ session, args, signal, reportProgress,
+  providerFetch = (url, options) => session.fetch(url, options) }, policy) {
   const action = args?.action;
   if (action !== "upload" && action !== "download")
     throw new Error("Binary transfer action is not supported.");
@@ -95,7 +96,7 @@ async function executeBinaryTransfer({ session, args, signal, reportProgress }, 
       ? Readable.from([])
       : fs.createReadStream(args.localPath, { signal, start: 0, end: info.size - 1 });
     try {
-      const response = await session.fetch(destination.href, {
+      const response = await providerFetch(destination.href, {
         method: "PUT", credentials: "omit", redirect: "error",
         headers, body: Readable.toWeb(source), duplex: "half", signal
       });
@@ -115,8 +116,8 @@ async function executeBinaryTransfer({ session, args, signal, reportProgress }, 
   if (typeof args.name !== "string" || typeof policy.sameOriginDownload !== "function")
     throw new Error("Signed download requires a filename and provider policy.");
   const response = isSameOrigin
-    ? await policy.sameOriginDownload(session, destination.href, signal)
-    : await session.fetch(destination.href, {
+    ? await policy.sameOriginDownload(session, destination.href, signal, providerFetch)
+    : await providerFetch(destination.href, {
         method: "GET", credentials: "omit", redirect: "error", signal
       });
   if (!response.ok) {

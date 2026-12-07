@@ -6,6 +6,7 @@ public interface IBrowserIntegrationHost : IIntegrationHost
 {
     int BrowserIdleMinutes { get; }
     IChatBrowserTransport CreateBrowserTransport();
+    IChatBrowserTransport CreateBrowserTransport(string connectionId) => CreateBrowserTransport();
 }
 
 public static class BrowserIntegrationHost

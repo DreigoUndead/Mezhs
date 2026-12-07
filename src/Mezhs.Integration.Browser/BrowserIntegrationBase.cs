@@ -45,7 +45,7 @@ public abstract class BrowserIntegrationBase(
         (showBrowser, requireAuthorization) => TransportOptions(
             PersistentProfilePath,
             showBrowser,
-            requireAuthorization));
+            requireAuthorization), connectionId: Connection.Id);
     }
 
     private BrowserAccountSession CreateGuestSession()
@@ -56,7 +56,7 @@ public abstract class BrowserIntegrationBase(
             Path.Combine(Host.GetConnectionRoot(Connection.Id), "guest"),
             showBrowser,
             requireAuthorization,
-            guest: true));
+            guest: true), connectionId: Connection.Id);
     }
 
     public sealed override async Task<IntegrationStopOutcome> StopAsync(
@@ -178,7 +178,7 @@ public abstract class BrowserIntegrationBase(
             if (!response.Ok)
                 throw new InvalidOperationException(response.Error ?? "Anonymous browser request failed.");
             return new PromptResult(response.Text, CreateMessageId(), request.Model ?? "default");
-        }, chat.Id, cancellationToken);
+        }, chat.Id, cancellationToken, request.MessageId);
     }
 
     // Used only by browser providers that explicitly need history to restore a

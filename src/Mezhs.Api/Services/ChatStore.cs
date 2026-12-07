@@ -12,7 +12,7 @@ namespace Mezhs.Services;
 
 // Chat and message objects remain shared with active provider work; SQLite is
 // the durable owner and the common gate serializes mutations and deletion.
-public sealed class ChatStore(string storageRoot)
+public sealed partial class ChatStore(string storageRoot)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -64,6 +64,7 @@ public sealed class ChatStore(string storageRoot)
                     CompletedAt TEXT NOT NULL
                 );
                 """);
+            InitializeRequestHistory();
             ImportLegacyOnce();
             ReadDatabase();
 

@@ -2,13 +2,18 @@
 // Grok's app-chat endpoint applies anti-bot rules that can reject a hand-written
 // page fetch even when the same authenticated browser succeeds through the real UI.
 const ORIGIN = "https://grok.com";
-const MODES_ENDPOINT = ORIGIN + "/rest/modes";
+const MODES_PATH = "/rest/modes";
+const MODES_ENDPOINT = ORIGIN + MODES_PATH;
 const { createHash, randomUUID } = require("node:crypto");
 const accountMarkers = new WeakMap();
 
 module.exports = {
   name: "Grok",
   homeUrl: ORIGIN + "/",
+  requestHistory: {
+    rendererSubmissions: ["/rest/app-chat/conversations/new"],
+    routes: [MODES_PATH]
+  },
 
   async isAuthorized(window) {
     const session = window.webContents.session;

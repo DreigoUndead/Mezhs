@@ -2,6 +2,21 @@
 
 This changelog records project releases. One approved implementation merge creates one release version. Earlier work is recorded in Git history.
 
+## [0.16.0] - 2026-12-07
+
+### Added
+
+- Add **Request history** in Agent Web for a chat or connection. View timing, HTTP status, transport outcome, and sanitized provider validation details.
+- Capture provider HTTP in Electron sessions and in the Core direct HTTP transport. Track redirect hops and report known capture gaps. Keep credentials and request and response bodies out of history.
+
+### Verification and approval
+
+- The candidate passed independent Code Review. The integrated release passed the Agent API and both Web builds, 154 Node tests, three Chromium checks, and the typed integration and isolated Electron-to-Core probes. The owner approved this minor release. See the [verification record](.docs/changes/implemented/integration-request-history/steps.md).
+
+### Known limitations
+
+- The owner approved release with signed-in ChatGPT first-turn and continuation verification outstanding. The isolated test used loopback traffic.
+
 ## [0.15.0] - 2026-12-07
 
 ### Added

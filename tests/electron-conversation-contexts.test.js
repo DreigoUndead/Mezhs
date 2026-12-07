@@ -26,7 +26,7 @@ function harness({ guest = false, deferWindowReady = false, stopGeneration } = {
   let sequence = 0;
   const env = {
     contexts, providerOperations, authenticatedSession, management, guest,
-    AbortController,
+    AbortController, process, networkHistory: { setClientHints() {} },
     browserModule: { operations: { stopGeneration: stopGeneration || (async ({ abort }) => {
       abort();
       return { outcome: "attempted" };

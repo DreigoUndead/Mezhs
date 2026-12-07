@@ -177,7 +177,9 @@ test("Grok keeps model discovery semantic but sends through the native UI", () =
   assert.equal(typeof grok.pageOperations?.selectModel, "function");
   assert.equal(typeof grok.pageOperations?.sendPrompt, "function");
   assert.match(source, /\/rest\/modes/);
-  assert.doesNotMatch(source, /\/rest\/app-chat\/conversations\/new/);
+  assert.deepEqual(grok.requestHistory.rendererSubmissions, ["/rest/app-chat/conversations/new"]);
+  assert.doesNotMatch(source.replace(/^ +rendererSubmissions: \["\/rest\/app-chat\/conversations\/new"\],\r?$/m, ""),
+    /\/rest\/app-chat\/conversations\/new/);
   assert.match(source, /PointerEvent\("pointerdown"/);
   assert.match(source, /data-testid=\\?"chat-submit/);
   assert.doesNotMatch(source, /executeJavaScript/);

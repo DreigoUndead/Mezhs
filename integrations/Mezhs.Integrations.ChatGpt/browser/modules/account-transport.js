@@ -244,25 +244,36 @@ async function nativeChatRequirementsHeaders(window, session, token) {
 // Bound it explicitly so a successful auth/prepare response cannot buffer
 // arbitrary bytes before the one-time conversation POST.
 const MAX_NATIVE_JSON_BYTES = 1024 * 1024;
+function nativeJsonFailure(validation, message) {
+  return Object.assign(new Error(message), { validation });
+}
+
 async function readBoundedNativeJson(response, maxBytes = MAX_NATIVE_JSON_BYTES) {
   const reader = response.body?.getReader?.();
   if (!reader)
-    throw new Error("ChatGPT native JSON response requires an incremental body.");
+    throw nativeJsonFailure("missing_body", "ChatGPT native JSON response requires an incremental body.");
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let body = "";
   let size = 0;
   let completed = false;
   try {
     while (true) {
-      const { value, done } = await reader.read();
+      let chunk;
+      try { chunk = await reader.read(); }
+      catch { throw nativeJsonFailure("unreadable_body", "Could not read the ChatGPT JSON response."); }
+      const { value, done } = chunk;
       if (done) { completed = true; break; }
       size += value.byteLength;
       if (size > maxBytes)
-        throw new Error("ChatGPT JSON response exceeded " + maxBytes + " bytes.");
-      body += decoder.decode(value, { stream: true });
+        throw nativeJsonFailure("body_too_large", "ChatGPT JSON response exceeded " + maxBytes + " bytes.");
+      try { body += decoder.decode(value, { stream: true }); }
+      catch { throw nativeJsonFailure("invalid_utf8", "ChatGPT JSON response was not valid UTF-8."); }
     }
-    body += decoder.decode();
-    return body ? JSON.parse(body) : null;
+    try { body += decoder.decode(); }
+    catch { throw nativeJsonFailure("invalid_utf8", "ChatGPT JSON response was not valid UTF-8."); }
+    if (!body) return undefined;
+    try { return JSON.parse(body); }
+    catch { throw nativeJsonFailure("invalid_json", "ChatGPT response was not valid JSON."); }
   } finally {
     if (!completed) {
       try { await reader.cancel(); }
@@ -380,7 +391,8 @@ async function safeProviderErrorCode(response) {
   }
 }
 
-async function apiFetch(session, token, endpoint, options = {}) {
+async function apiFetch(session, token, endpoint, options = {},
+  providerFetch = (url, fetchOptions) => session.fetch(url, fetchOptions), trackResponse = false) {
   const accountId = accountIdFor(session, token);
   const headers = {
     Authorization: `Bearer ${token}`,
@@ -390,14 +402,14 @@ async function apiFetch(session, token, endpoint, options = {}) {
   headers["X-OAI-IS-Client-Observation"] =
     await integrityStateObservation(session);
 
-  const response = await session.fetch(ORIGIN + endpoint, {
+  const response = await providerFetch(ORIGIN + endpoint, {
     ...options,
     headers,
     credentials: "include",
     cache: "no-store",
     // Never forward Bearer/account/integrity headers to a redirect target.
     redirect: "error"
-  });
+  }, trackResponse);
   if (response.status === 401) forgetRejectedSession(session, token);
   await applyIntegrityStateUpdate(session, response.headers);
 
@@ -459,15 +471,10 @@ function parseRetryAfterMs(value) {
 }
 
 
-async function apiJson(session, token, endpoint, options = {}) {
-  const response = await apiFetch(session, token, endpoint, options);
-  return readBoundedNativeJson(response);
-}
-
-
 // Browser-native requirements are created for this one POST only. The logical
 // prepare payload is built by C#; credentials and Sentinel remain in Electron.
-async function nativeAccountTurnHeaders({ window, session, args, endpoint, signal, reportProgress }) {
+async function nativeAccountTurnHeaders({ window, session, args, endpoint, signal, reportProgress,
+  providerFetch, annotateResponse }) {
   if (endpoint !== API.conversation || !args || typeof args !== "object" ||
       !args.prepare || typeof args.clientSessionId !== "string" ||
       !/^[0-9a-f-]{36}$/i.test(args.clientSessionId))
@@ -482,16 +489,38 @@ async function nativeAccountTurnHeaders({ window, session, args, endpoint, signa
       "x-oai-turn-trace-id": traceId
     });
   reportProgress?.({ state: "preparing", detail: "Preparing ChatGPT conduit token." });
-  const prepared = await apiJson(session, token, API.conversationPrepare, {
+  const prepareResponse = await apiFetch(session, token, API.conversationPrepare, {
     method: "POST", headers: prepareHeaders,
     body: JSON.stringify(args.prepare), signal
-  });
-  const conduit = String(prepared?.conduit_token || "").trim();
-  if (!conduit || conduit.length > 8192 || /[\r\n]/.test(conduit)) {
-    const reason = prepared == null ? "empty_response"
-      : !Object.hasOwn(prepared, "conduit_token") ? "missing_field"
-      : !conduit ? "empty_value"
-      : conduit.length > 8192 ? "excessive_length" : "invalid_line_break";
+  }, providerFetch, true);
+  let prepared;
+  try { prepared = await readBoundedNativeJson(prepareResponse); }
+  catch (error) {
+    annotateResponse?.(prepareResponse, error.validation ?? "unreadable_body", "unparsed");
+    if (signal?.aborted) signal.throwIfAborted();
+    throw error;
+  }
+  const field = prepared?.conduit_token;
+  const shape = prepared === undefined ? "empty" : prepared === null ? "null" :
+    Array.isArray(prepared) ? "array" : typeof prepared !== "object" ? typeof prepared :
+    field === undefined ? "field_absent" : field === null ? "field_null" :
+    Array.isArray(field) ? "field_array" : "field_" + typeof field;
+  const conduit = typeof field === "string" ? field.trim() : null;
+  let validation = "valid";
+  if (prepared === undefined) validation = "empty_body";
+  else if (field === undefined) validation = "token_missing";
+  else if (conduit === null) validation = "token_wrong_type";
+  else if (/[\r\n]/.test(field)) validation = "token_line_break";
+  else if (!conduit) validation = "token_blank";
+  else if (conduit.length > 8192) validation = "token_too_long";
+  annotateResponse?.(prepareResponse, validation, shape);
+  if (validation !== "valid") {
+    const reason = prepared == null ? "empty_response" : {
+      token_missing: "missing_field",
+      token_blank: "empty_value",
+      token_too_long: "excessive_length",
+      token_line_break: "invalid_line_break"
+    }[validation] ?? validation;
     reportProgress?.({ state: "preparing",
       detail: "ChatGPT conversation prepare returned an invalid token (" + reason + ")." });
     throw new Error("ChatGPT conversation prepare did not return a valid conduit token.");
