@@ -378,7 +378,8 @@ internal sealed record ChatGptConversationResult(
 internal static class ChatGptConversationState
 {
     internal static ChatGptConversationResult? Inspect(
-        JsonElement conversation, string requestMessageId, ChatGptExecution execution)
+        JsonElement conversation, string requestMessageId, ChatGptExecution execution,
+        bool requireSuccessfulCompletion = false)
     {
         var mapping = ChatGptJson.Get(conversation, "mapping");
         var current = ChatGptJson.String(conversation, "current_node");
@@ -403,7 +404,10 @@ internal static class ChatGptConversationState
                     }
                     messages.Clear();
                 }
-                messages.Add(message);
+                else
+                {
+                    messages.Add(message);
+                }
             }
             nodeId = ChatGptJson.String(node, "parent");
         }
@@ -411,7 +415,8 @@ internal static class ChatGptConversationState
         if (!foundRequest)
             return null;
         var replies = messages.Take(messages.Count - 1).ToArray();
-        var assistant = replies.FirstOrDefault(IsVisibleFinal);
+        var assistant = replies.FirstOrDefault(message => IsVisibleFinal(message) &&
+            (!requireSuccessfulCompletion || ChatGptJson.String(message, "status") == "finished_successfully"));
         if (assistant.ValueKind != JsonValueKind.Object)
             return null;
 

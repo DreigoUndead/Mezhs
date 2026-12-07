@@ -116,7 +116,11 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
         projectId is null && stream.TryGetReply() is { } reply ? MapReply(reply) : null;
 
     public override (PromptResult? Result, bool Active, string? ProgressKey) ObserveConversation(JsonElement value) =>
-        (ChatGptConversationState.Inspect(value, request.MessageId, execution) is { } reply ? MapReply(reply) : null, false, null);
+        (ReadReply(value, requireSuccessfulCompletion: false), false, null);
+
+    internal PromptResult? ReadReply(JsonElement value, bool requireSuccessfulCompletion) =>
+        ChatGptConversationState.Inspect(value, request.MessageId, execution, requireSuccessfulCompletion) is { } reply
+            ? MapReply(reply) : null;
 
     private PromptResult MapReply(ChatGptConversationResult reply)
     {

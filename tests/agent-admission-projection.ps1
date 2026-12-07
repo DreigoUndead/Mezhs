@@ -286,7 +286,7 @@ policies:
     Await-Execution $spacingAgent.executionId 'Completed'
     Await-Projection $spacingChat 'Completed'
 
-    foreach ($inputText in @('new retry fixture', 'legacy retry fixture', 'partial reply fixture', 'cancel retry fixture')) {
+    foreach ($inputText in @('new retry fixture', 'legacy retry fixture', 'partial reply fixture', 'restart successor fixture', 'cancel retry fixture')) {
         $execution = Post '/v1/executions' @{ policyId = 'retry'; input = $inputText }
         Await-Execution $execution.executionId 'Failed'
         $failedExecution = Get "/v1/executions/$($execution.executionId)"
@@ -297,7 +297,7 @@ policies:
         $failed = $before[-1]
         Assert ($failed.status -eq 'Failed' -and $failed.origin -eq 'command-result' -and $failed.fileIds.Count -eq 1) "Failed model continuation or file missing: $($failedExecution.error)"
         $runtime = Get "/v1/agent-chats/$chatId/runtime"
-        Assert ($runtime.retry.messageId -eq $failed.messageId -and $runtime.retry.executionId -eq $execution.executionId) "Retry target mismatch for $inputText. Expected $($execution.executionId)/$($failed.messageId), got $($runtime.retry | ConvertTo-Json -Compress)."
+        Assert ($runtime.retry.messageId -eq $failed.messageId -and $runtime.retry.executionId -eq $execution.executionId) "Retry target mismatch for $inputText. Expected $($execution.executionId)/$($failed.messageId), got $($runtime.retry | ConvertTo-Json -Compress). Execution error: $(($failedExecution.error -split '\r?\n')[0]). Message error: $(($failed.error -split '\r?\n')[0])."
         $route = "/v1/executions/$($execution.executionId)/messages/$($failed.messageId)/retry"
         $stale = Invoke-WebRequest -Method Post -Uri "$baseUrl/v1/executions/$($execution.executionId)/messages/$($before[0].messageId)/retry" -SkipHttpErrorCheck
         Assert ($stale.StatusCode -eq 400) 'Retry accepted an earlier request in the same execution.'
@@ -317,6 +317,15 @@ policies:
         if ($inputText -ne 'legacy retry fixture') {
             Assert ((Get "/v1/executions/$($execution.executionId)").status -eq 'Queued' -and
                 !(Test-Path -LiteralPath "$prefix.reads")) 'Retry started before the earlier worker finished cleanup.'
+            if ($inputText -eq 'new retry fixture') {
+                $laterRoot = Post '/v1/executions' @{ policyId = 'retry'; input = 'queued follow-up'; chatId = $chatId }
+                Start-Sleep -Milliseconds 250
+                Assert ((Get "/v1/executions/$($laterRoot.executionId)").status -eq 'Queued' -and
+                    @(Get-Content -LiteralPath "$prefix.submissions").Count -eq 2) 'A newer same-chat execution overtook the accepted retry.'
+                $null = Post "/v1/executions/$($laterRoot.executionId)/cancel" @{}
+                # The newer root is historical even after cancellation. Complete the queued retry in this case.
+                [IO.File]::WriteAllText("$prefix.ready", '')
+            }
             [IO.File]::WriteAllText("$prefix.release-cleanup", '')
         }
         Until { Test-Path -LiteralPath "$prefix.reads" } 'provider reply lookup started'
@@ -327,6 +336,13 @@ policies:
             Assert (!(Test-Path -LiteralPath "$prefix.stops") -and (Get "/v1/messages/$($failed.messageId)").status -eq 'Failed') 'Cancelling lookup attempted to stop or change the submitted provider turn.'
             continue
         }
+        if ($inputText -eq 'new retry fixture') {
+            Await-Execution $execution.executionId 'Completed'
+            Assert ((Get "/v1/messages/$($failed.messageId)").status -eq 'Completed' -and
+                @(Get-Content -LiteralPath "$prefix.submissions").Count -eq 2 -and
+                @(Get-Content -LiteralPath "$prefix.shell").Count -eq 1) 'The accepted retry did not finish in the original queue position.'
+            continue
+        }
 
         [IO.File]::WriteAllText("$prefix.unavailable", '')
         Await-Execution $execution.executionId 'Failed'
@@ -334,7 +350,8 @@ policies:
         Assert ($runtime.retry.messageId -eq $failed.messageId -and $runtime.retry.error -like '*still has no completed reply*') 'An incomplete reply lost Retry or its feedback.'
         Assert ((Get "/v1/messages/$($failed.messageId)").status -eq 'Failed') 'Incomplete lookup changed the failed message.'
 
-        $storedOutput = if ($inputText -eq 'partial reply fixture') {
+        $successor = $inputText -eq 'restart successor fixture'
+        $storedOutput = if ($inputText -eq 'partial reply fixture' -or $successor) {
             Invoke-RestMethod -Method Post -Uri "$baseUrl/v1/files" -Form @{
                 connectionId = 'retry'; file = (Get-Item -LiteralPath "$prefix.input")
             }
@@ -345,18 +362,39 @@ policies:
             Stop-Process -Id $agent.Id -Force
             Assert ($agent.WaitForExit(5000)) 'Isolated Agent API did not stop for restart.'
             if ($storedOutput) {
-                # The assistant row survived, but the original request's reply link did not.
+                # Seed the durable Core records just before the Agent store acknowledges the handoff.
                 $seedReply = @'
 import json, sqlite3, sys
-db, previous, request, output, created = sys.argv[1:]
+from datetime import datetime, timedelta
+db, previous, request, output, created, successor = sys.argv[1:]
+created = datetime.fromisoformat(created)
 with sqlite3.connect(db) as connection:
-    reply = json.loads(connection.execute("SELECT Json FROM Messages WHERE MessageId=?", (previous,)).fetchone()[0])
-    reply.update(messageId=request + "-reply", parentMessageId=request, content="Recovered model reply.\n<DONE>",
-                 fileIds=[output], createdAt=created, completedAt=created)
-    connection.execute("INSERT INTO Messages (MessageId,ChatId,ConnectionId,CreatedAt,Json) VALUES (?,?,?,?,?)",
-                       (reply["messageId"], reply["chatId"], reply["connectionId"], created, json.dumps(reply)))
+    def read(message_id):
+        return json.loads(connection.execute("SELECT Json FROM Messages WHERE MessageId=?", (message_id,)).fetchone()[0])
+
+    def insert(message, offset):
+        at = (created + timedelta(milliseconds=offset)).isoformat()
+        message.update(createdAt=at, completedAt=at)
+        connection.execute("INSERT INTO Messages (MessageId,ChatId,ConnectionId,CreatedAt,Json) VALUES (?,?,?,?,?)",
+                           (message["messageId"], message["chatId"], message["connectionId"], at, json.dumps(message)))
+
+    reply = read(previous)
+    reply.update(messageId=request + "-reply", parentMessageId=request,
+                 content="Recovered model reply.\n<DONE>", fileIds=[output])
+    if successor == "True":
+        original = read(request)
+        original.update(status=reply["status"], replyMessageId=reply["messageId"], error=None)
+        connection.execute("UPDATE Messages SET Json=? WHERE MessageId=?", (json.dumps(original), request))
+        insert({**reply, "content": "Follow-up is needed.", "fileIds": []}, 0)
+        next_request = {**original, "messageId": request + "-next", "origin": "agent-runtime",
+                        "replyMessageId": request + "-next-reply", "recoveryConversationId": None,
+                        "resumedFromMessageId": request, "fileIds": []}
+        insert(next_request, 1)
+        insert({**reply, "messageId": request + "-next-reply", "parentMessageId": request + "-next"}, 2)
+    else:
+        insert(reply, 0)
 '@
-                python -c $seedReply (Join-Path $coreFolder 'data\core\chats.sqlite') $before[-2].messageId $failed.messageId $storedOutput.fileId ([DateTimeOffset]::UtcNow.ToString('O'))
+                python -c $seedReply (Join-Path $coreFolder 'data\core\chats.sqlite') $before[-2].messageId $failed.messageId $storedOutput.fileId ([DateTimeOffset]::UtcNow.ToString('O')) $successor.ToString()
                 Assert ($LASTEXITCODE -eq 0) 'Could not persist the partial reply fixture.'
             }
             $agent = Start-Process -FilePath dotnet -ArgumentList @($hostDll, '--config', (Join-Path $agentFolder 'agent.yaml'), '--mezhs-config', (Join-Path $coreFolder 'mezhs.yaml')) -WorkingDirectory $root -RedirectStandardOutput $stdout -RedirectStandardError $stderr -WindowStyle Hidden -PassThru
@@ -369,11 +407,13 @@ with sqlite3.connect(db) as connection:
         Await-Execution $execution.executionId 'Completed'
         $snapshot = Get "/v1/agent-chats/$chatId/messages"
         $after = @(foreach ($message in $snapshot) { $message })
-        Assert ($after.Count -eq ($before.Count + 1)) 'Recovery created an extra outgoing message.'
-        $original = $after[-2]
+        $expectedNewRecords = if ($successor) { 3 } else { 1 }
+        Assert ($after.Count -eq ($before.Count + $expectedNewRecords)) 'Recovery created an extra outgoing message.'
+        $original = $after | Where-Object { $_.messageId -eq $failed.messageId }
         $reply = $after[-1]
         Assert ($original.messageId -eq $failed.messageId -and $original.status -eq 'Completed' -and $original.fileIds[0] -eq $failed.fileIds[0]) 'Recovery did not preserve the original message and its attachment.'
-        Assert ($reply.parentMessageId -eq $failed.messageId -and $reply.fileIds.Count -eq 1) 'Recovered reply is missing its original request link or output file.'
+        $replyParent = if ($successor) { "$($failed.messageId)-next" } else { $failed.messageId }
+        Assert ($reply.parentMessageId -eq $replyParent -and $reply.fileIds.Count -eq 1) 'Recovered reply is missing its original request link or output file.'
         if ($storedOutput) {
             Assert ($reply.fileIds[0] -eq $storedOutput.fileId -and @(Get-Content -LiteralPath "$prefix.reads").Count -eq 2) 'Restart re-read the provider or replaced a persisted output attachment.'
         }

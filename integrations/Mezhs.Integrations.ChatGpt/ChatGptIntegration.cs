@@ -54,7 +54,7 @@ public sealed class ChatGptAccountIntegration(IntegrationConnection connection, 
                 isNew: false, projectId: null, workspace: null, accountMarker: marker);
             var http = new BrowserHttpExecutor(transport);
             var conversation = await http.CallAsync(turn.Conversation!, null, cancellationToken: token);
-            var reply = turn.ObserveConversation(conversation).Result;
+            var reply = turn.ReadReply(conversation, requireSuccessfulCompletion: true);
             return reply is null ? null : await turn.DownloadAsync(http, reply, token);
         }, cancellationToken, chatId: chatId, historyMessageId: requestId);
 

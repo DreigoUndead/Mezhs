@@ -15,3 +15,11 @@ Execution: `agent-model-turn-retry`
 
 - Keep retry eligibility separate from chat deletion. Query terminal Executor evidence for the exact parent execution and trigger message through a read-only result.
 - Exclude legacy turns with conversation restoration activity. The prior successful provider conversation can be different after restoration.
+
+### 2026-12-07 — #6 — Code Review
+
+Execution: `agent_retry_code_review`
+
+- Match reply text and files within the same provider turn. Require successful final completion for Agent Retry.
+- Keep a queued retry ahead of later work for its chat while the prior worker finishes cleanup.
+- Save the successor's link to the recovered request before queueing it. Use the saved successor when the Agent restarts before clearing the retry target.

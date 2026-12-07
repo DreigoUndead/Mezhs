@@ -429,7 +429,8 @@ public sealed class AgentStore(string databasePath)
                       SELECT 1
                       FROM Executions active
                       WHERE active.Kind = $agentKind
-                        AND active.Status IN ($running, $cancelRequested)
+                        AND (active.Status IN ($running, $cancelRequested)
+                          OR (active.Status = $queued AND active.ExecutionId IN (SELECT value FROM json_each($inFlight))))
                         AND active.ChatId = queued.ChatId COLLATE NOCASE)
                 ORDER BY queued.CreatedAt, queued.ExecutionId
                 LIMIT 1)

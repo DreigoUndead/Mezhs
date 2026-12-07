@@ -147,8 +147,14 @@ static async Task TestReadSubmittedReply()
     Verify(mismatched is null, "Retry selected the reply to a later user turn.");
 
     host.LaterTurnOnly = false;
+    host.FinalStatus = "finished_with_error";
+    var unsuccessful = await integration.ReadSubmittedReplyAsync("chat", "conv-1", requestId, "auto", default);
+    Verify(unsuccessful is null, "Retry accepted visible text from an unsuccessful reply.");
+    host.FinalStatus = "finished_successfully";
+    host.LaterTurnWithAttachment = true;
     var reply = await integration.ReadSubmittedReplyAsync("chat", "conv-1", requestId, "auto", default);
     Verify(reply?.MessageId == "assistant-final", "Retry did not recover the original model reply.");
+    Verify(reply?.Files?.Count == 0, "Retry recovered a file from the later user turn.");
     Verify(host.Posts == 1 && host.Calls.Skip(offset).All(call =>
         call.Method == "GET" && call.Path == "/backend-api/conversation/conv-1"),
         "Retry performed a provider action other than reading the original conversation.");
@@ -548,7 +554,8 @@ sealed class FakeHost : IBrowserIntegrationHost
     public string? HistoryMessageId;
     public string AccountMarker = "test-account";
     public string StreamConversationId = "conv-1";
-    public bool StreamReply, StreamAnalysis, HideStreamReplyViaPatch, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery, LaterTurnOnly;
+    public string FinalStatus = "finished_successfully";
+    public bool StreamReply, StreamAnalysis, HideStreamReplyViaPatch, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery, LaterTurnOnly, LaterTurnWithAttachment;
     public Func<HttpTransportRequest, CancellationToken, Task>? BeforeStream;
     public int Posts;
     public List<HttpTransportRequest> Calls { get; } = [];
@@ -713,7 +720,7 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         var missing = "\uE200cite\uE202turn0search4\uE201";
         object m1 = new {
             id = "assistant-final", author = new { role = "assistant" }, channel = "final",
-            status = "finished_successfully",
+            status = host.FinalStatus,
             content = new { content_type = "text", parts = new [] { host.SandboxOutput
                 ? "[file](sandbox:/mnt/data/hello%20world.txt) [duplicate](sandbox:/mnt/data/hello%20world.txt) " +
                   "[traversal](sandbox:/mnt/data/%2E%2E/secret.txt) [other](sandbox:/etc/passwd) " +
@@ -759,6 +766,27 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
                     ["user"] = new { parent = (string?)null, message = m3 },
                     ["later-user"] = new { parent = "user", message = new { id = "later-user", author = new { role = "user" } } },
                     ["assistant-final"] = new { parent = "later-user", message = m1 }
+                }
+            }, Json);
+        if (host.LaterTurnWithAttachment)
+            return JsonSerializer.Serialize(new
+            {
+                conversation_id = "conv-1", current_node = "later-final",
+                mapping = new Dictionary<string, object>
+                {
+                    ["user"] = new { parent = (string?)null, message = m3 },
+                    ["assistant-final"] = new { parent = "user", message = m1 },
+                    ["later-user"] = new { parent = "assistant-final", message = new
+                    {
+                        id = "later-user", author = new { role = "user" },
+                        metadata = new { attachments = new[] { new { id = "file-output", name = "unrelated.txt" } } }
+                    } },
+                    ["later-final"] = new { parent = "later-user", message = new
+                    {
+                        id = "later-final", author = new { role = "assistant" }, channel = "final",
+                        status = "finished_successfully",
+                        content = new { content_type = "text", parts = new[] { "Unrelated answer." } }
+                    } }
                 }
             }, Json);
         return JsonSerializer.Serialize(new {

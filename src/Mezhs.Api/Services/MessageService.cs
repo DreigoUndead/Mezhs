@@ -41,7 +41,8 @@ public sealed partial class MessageService(
             return Post(request, CancellationToken.None);
     }
 
-    private ApiMessage Post(PostMessageRequest request, CancellationToken cancellationToken)
+    private ApiMessage Post(PostMessageRequest request, CancellationToken cancellationToken,
+        string? resumedFromMessageId = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -85,7 +86,8 @@ public sealed partial class MessageService(
             NormalizeOrigin(request.Origin),
             model,
             replayOf: null,
-            cancellationToken));
+            cancellationToken,
+            resumedFromMessageId));
     }
 
     public ApiMessage Replay(string messageId)
@@ -122,11 +124,12 @@ public sealed partial class MessageService(
     public async Task<ApiMessage> SendWithReplyAsync(
         PostMessageRequest request,
         CancellationToken cancellationToken = default,
-        Action<ApiMessage>? onSubmitted = null)
+        Action<ApiMessage>? onSubmitted = null,
+        string? resumedFromMessageId = null)
     {
         ApiMessage created;
         lock (store.DeletionSync)
-            created = Post(request, cancellationToken);
+            created = Post(request, cancellationToken, resumedFromMessageId);
         onSubmitted?.Invoke(created);
         return await WaitForReplyAsync(created.MessageId, cancellationToken);
     }
@@ -137,8 +140,10 @@ public sealed partial class MessageService(
     {
         while (true)
         {
-            var message = Get(messageId)
-                ?? throw new ResourceNotFoundException($"Message '{messageId}' was not found.");
+            ApiMessage message;
+            lock (store.DeletionSync)
+                message = Get(messageId)
+                    ?? throw new ResourceNotFoundException($"Message '{messageId}' was not found.");
 
             switch (message.Status)
             {
@@ -193,7 +198,8 @@ public sealed partial class MessageService(
         string origin,
         string? model,
         string? replayOf,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? resumedFromMessageId = null)
     {
         var message = new StoredMessage
         {
@@ -206,6 +212,7 @@ public sealed partial class MessageService(
             Model = model,
             FileIds = fileIds,
             ReplayOfMessageId = replayOf,
+            ResumedFromMessageId = resumedFromMessageId,
             Status = MessageStatus.Queued
         };
         store.SaveMessageAndTouchChat(message, chat);
@@ -296,14 +303,16 @@ public sealed partial class MessageService(
         }
         catch (Exception ex)
         {
-            if (store.GetChat(message.ChatId) is null)
-                return;
-            message.Status = MessageStatus.Failed;
-            message.Error = ex.ToString();
-            message.RecoveryConversationId = (ex as SubmittedReplyUnavailableException)?.ConversationId;
-            message.CompletedAt = DateTimeOffset.UtcNow;
-            try { store.SaveMessage(message); }
-            catch (ResourceNotFoundException) { }
+            lock (store.DeletionSync)
+            {
+                if (store.GetChat(message.ChatId) is null)
+                    return;
+                message.Error = ex.ToString();
+                message.RecoveryConversationId = (ex as SubmittedReplyUnavailableException)?.ConversationId;
+                message.CompletedAt = DateTimeOffset.UtcNow;
+                message.Status = MessageStatus.Failed;
+                store.SaveMessage(message);
+            }
         }
         finally
         {

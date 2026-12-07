@@ -41,3 +41,11 @@ Independent verification passed at `08873b1f`. Real Chromium used the actual Age
 - Retry sent one empty-body POST for the exact failed message and received `202 Accepted`. It stayed disabled during prior worker cleanup and lookup. An unavailable reply restored Retry. A completed reply resumed the same execution and cleared the error.
 - The fixture recorded one shell run and one submission of the original continuation. Both lookups used its original request ID. The input file ID and bytes remained attached to that request. The recovered reply exposed the expected output file bytes.
 - The independent Agent API, ChatGPT protocol and Chromium regression suites passed. Tests used a deterministic provider or transport fixture. The tester removed the fixture hosts, data, browser profile and detached worktree.
+
+### #6 — Code Review
+
+Execution: `agent_retry_code_review`
+
+Independent review of `b444ba71` found four issues. The ChatGPT reader could collect an attachment from the next user message or accept a final reply with an unsuccessful status. The Agent worker could lose the persisted successor when restarting during its retry handoff. A newer root could also pass the accepted retry in the chat's queue while the earlier worker was still releasing resources.
+
+Corrected the turn and completion checks, persisted the first successor link before queueing, and protected the retry's position in that chat. Core also records failed-message metadata before the Agent can observe the terminal state. The updated Agent API integration suite and ChatGPT protocol fixtures passed. Agent architecture and Chromium regression checks passed.

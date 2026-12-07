@@ -237,16 +237,31 @@ public sealed class AgentWorker : BackgroundService
             _store.ValidateAgentChatRunnable(chatId);
 
             var existingMessages = _chats.GetMessages(chatId);
-            _attachments.Reconcile(executionId, retryMessageId is null
+            var successorId = retryMessageId is { } retryTarget
+                ? _chatStore.GetMessages(chatId).Where(message =>
+                        message.ResumedFromMessageId == retryTarget && message.Role == "user" &&
+                        message.ConnectionId == execution.ConnectionId && message.ReplayOfMessageId is null)
+                    .Select(message => message.MessageId).SingleOrDefault()
+                : null;
+            var attachmentMessageId = successorId ?? retryMessageId;
+            _attachments.Reconcile(executionId, attachmentMessageId is null
                 ? existingMessages
-                : existingMessages.Where(message => message.MessageId == retryMessageId).ToArray());
+                : existingMessages.Where(message => message.MessageId == attachmentMessageId).ToArray());
             var hasCompletedAgentHistory = existingMessages.Any(message =>
                 message.Role == "user" && message.Status == MessageStatus.Completed);
             var includePolicyInstructions = previouslyOwnedAgentChat is null || !hasCompletedAgentHistory;
             AgentPrompt nextPrompt;
 
             RecoveredReply? recoveredReply = null;
-            if (retryMessageId is not null)
+            if (successorId is not null)
+            {
+                submittedMessageId = successorId;
+                var reply = await _messages.WaitForReplyAsync(successorId, cancellation.Token);
+                _store.ClearModelRetry(executionId, retryMessageId!);
+                retryMessageId = null;
+                recoveredReply = new RecoveredReply(reply.MessageId, reply.Content);
+            }
+            else if (retryMessageId is not null)
             {
                 var reply = await _messages.RecoverSubmittedReplyAsync(chatId, retryMessageId, cancellation.Token);
                 recoveredReply = new RecoveredReply(reply.MessageId, reply.Content);
@@ -300,7 +315,7 @@ public sealed class AgentWorker : BackgroundService
                             }
                             _attachments.MarkSubmitted(executionId, posted);
                             _activeModelMessages[executionId] = posted.MessageId;
-                        });
+                        }, resumedFromMessageId: retryMessageId);
                 }
                 finally
                 {
