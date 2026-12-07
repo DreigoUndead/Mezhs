@@ -121,3 +121,88 @@ Model: GPT-6.2, reasoning effort Unknown
     - Result: The old branch has a legacy specifications directory; initial current-layout lookups returned not found, then the comparison identified specifications/planned/sh-command-parameters/plan.md. No old implementation files were read.
 - Inspect current main command registration, adapter, interpreter, shell and result prompt code.
     - Result: Confirmed the feature is not implemented and identified the existing behavioral constraints.
+
+
+### #2 — Design
+
+Execution: Unknown
+Environment: ChatGPT with GitHub integration
+Model: GPT-6.2, reasoning effort Unknown
+
+#### init.md
+
+- Do: Identify the target project and execution environment.
+    - Result: MEŽS is the project; the GitHub integration is the work environment.
+- Do: Identify available workflow overrides.
+    - Result: The project overrides Debug, Research and Testing; no environment-specific workflow applies.
+- Read: [workflow]/Workspace.md
+    - Result: Read the shared procedure.
+- Ask: Does [project]/.docs/ exist?
+    - Result: Yes.
+- Read: [project]/.gotham/project.md
+    - Result: Read the current project instructions.
+- Do: Apply other project instructions referenced by [project]/AGENTS.md.
+    - Result: Read Gotham instructions and the project architecture overview; the overview was read during code inspection.
+- Ask: What type of task is this? (New change, Assigned role, Bug fix, Research, Other)
+    - Result: Assigned role.
+- Do: Identify the task, operating branch, assigned role and step number from the handoff prompt.
+    - Result: sh-command-parameters, branch sh-command-parameters, Design, step 2.
+- Read: [operating]/specification.md
+    - Result: Read the functional requirements and acceptance criteria.
+- Read: [operating]/design.md if present.
+    - Result: The task directory has no design file.
+- Execute: Assigned role in [workflow]/Roles/.
+    - Result: Executed Design.
+
+#### Workspace.md
+
+- Do: Identify and use the best available tools for editing and persisting project files.
+    - Result: Used the GitHub integration.
+- Do: Identify and use the best available tools for building and testing the application.
+    - Result: Windows runtime verification is not available in this session; Design requires no application execution.
+
+#### Roles/Design.md
+
+- Do: Identify relevant code elements and their relationships.
+    - Result: Compared main and the operating branch, used the current main Codegraph, and inspected the shared parser, command registration, adapter, interpreter, policy, configuration, prompt delivery, Executor, recovery, CLI and relevant regression probes.
+- Ask: Is the cause of the reported problem unknown?
+    - Result: No; this is a new feature.
+- Ask: Are there unresolved technical questions?
+    - Result: No; current source establishes the command, output, storage, and recovery boundaries.
+- Do: Design the required code changes.
+    - Result: Defined attribute propagation, per-command validation, timeout resolution, Agent-side selection, bounded regex, explicit Get retrieval, and regression coverage without changing Executor storage or CLI.
+- Ask: Does the design address a reported problem?
+    - Result: No; the task is feature implementation.
+- Execute: [workflow]/Documents/Design.md
+    - Result: Prepared design.md with structural changes, logical flow and change summary.
+- Execute: [workflow]/Execution/RoleSwitch.md
+    - Result: Prepare the Design record and commit; stop before execution of the next role as requested by the owner.
+
+#### Documents/Design.md
+
+- Do: Create [operating]/design.md on the operating branch.
+    - Result: Prepared the new design file for the operating-branch commit.
+- Do: Write the design using Simplified Technical English (ASD-STE100 principles) and the format below.
+    - Result: Wrote the structural changes, logical flow and summary against current main, including tests and the preserved contracts.
+
+#### Execution/RoleSwitch.md
+
+- Execute: [workflow]/Repository/Commit.md
+    - Result: Prepared the design and this execution record for a single remote commit.
+- Do: Identify the next role from [workflow]/Roles/Order.md.
+    - Result: PlanReview, step 3.
+- Ask: Would independent judgment materially improve the next role's result?
+    - Result: Yes; the design changes the command authorization boundary and requires independent review.
+- Execute: [workflow]/Execution/Handoff.md with the next role as the assigned role.
+    - Result: The owner explicitly requested a stop at the role boundary; provide the handoff prompt instead of launching another role.
+
+#### Repository/Commit.md
+
+- Do: Append unrecorded workflow execution results to [operating]/steps.md using the format below.
+    - Result: Appended the Design execution record.
+- Do: Commit and push pending task changes to the operating branch.
+    - Result: The GitHub integration creates the commit and moves the remote operating branch; the owner report includes the verified commit.
+
+#### Outside workflow
+
+- None.
