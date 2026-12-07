@@ -49,3 +49,17 @@ Execution: `agent_retry_code_review`
 Independent review of `b444ba71` found four issues. The ChatGPT reader could collect an attachment from the next user message or accept a final reply with an unsuccessful status. The Agent worker could lose the persisted successor when restarting during its retry handoff. A newer root could also pass the accepted retry in the chat's queue while the earlier worker was still releasing resources.
 
 Corrected the turn and completion checks, persisted the first successor link before queueing, and protected the retry's position in that chat. Core also records failed-message metadata before the Agent can observe the terminal state. The updated Agent API integration suite and ChatGPT protocol fixtures passed. Agent architecture and Chromium regression checks passed.
+
+### #7 — Testing
+
+Execution: `agent_retry_live_testing`
+
+Independent retest at `19be69db` passed both the live isolated Agent API integration suite and the ChatGPT protocol fixture. The tests confirmed queue ordering during resource cleanup, recovery of the saved successor after restart, rejection of unsuccessful final replies, and isolation from later-turn attachments. Both Agent API builds passed with zero warnings and errors. The isolated worktree, processes, and storage were removed.
+
+The Core API smoke and Core chat Chromium replay tests passed on the same candidate.
+
+### #8 — Code Review
+
+Execution: `agent_retry_code_review`
+
+Independent re-review of `19be69db` confirmed all four findings were corrected. A direct SQLite check confirmed that other chats can claim work while the original chat's retry is waiting for cleanup. Review found no remaining blocker. Owner approval of the reviewed implementation is pending.
