@@ -29,6 +29,9 @@ public sealed record HttpTransportRequest(
 {
     [JsonIgnore]
     public string? HistoryRoute { get; init; }
+
+    [JsonIgnore]
+    public CancellationToken RetirementToken { get; init; }
 }
 
 public sealed record HttpTransportResponse(
@@ -81,9 +84,10 @@ public sealed class IntegrationHttpClient(
         HttpEndpoint<TRequest, TResponse> endpoint,
         TRequest? request,
         Action<HttpTransferProgress>? reportProgress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        CancellationToken retirementToken = default)
     {
-        var transportRequest = BuildRequest(endpoint, request);
+        var transportRequest = BuildRequest(endpoint, request, retirementToken: retirementToken);
         cancellationToken.ThrowIfCancellationRequested();
         // Exactly one transport invocation. A failed or ambiguous mutation is never replayed.
         var response = await execute(transportRequest, reportProgress, cancellationToken);
@@ -110,10 +114,11 @@ public sealed class IntegrationHttpClient(
         Action<string> onEvent,
         string? turnMessageId = null,
         Action<HttpTransferProgress>? reportProgress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        CancellationToken retirementToken = default)
     {
         ArgumentNullException.ThrowIfNull(onEvent);
-        var transportRequest = BuildRequest(endpoint, request, stream: true, turnMessageId);
+        var transportRequest = BuildRequest(endpoint, request, stream: true, turnMessageId, retirementToken);
         if (executeStream is null)
             throw new NotSupportedException("This HTTP transport does not support live stream events.");
         cancellationToken.ThrowIfCancellationRequested();
@@ -125,7 +130,7 @@ public sealed class IntegrationHttpClient(
 
     private static HttpTransportRequest BuildRequest<TRequest, TResponse>(
         HttpEndpoint<TRequest, TResponse> endpoint, TRequest? request,
-        bool stream = false, string? turnMessageId = null)
+        bool stream = false, string? turnMessageId = null, CancellationToken retirementToken = default)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         ValidatePath(endpoint.Path);
@@ -156,7 +161,8 @@ public sealed class IntegrationHttpClient(
             endpoint.NativeHook, endpoint.NativeArgs, turnMessageId,
             endpoint.Format == HttpResultFormat.HeadersOnly)
         {
-            HistoryRoute = endpoint.HistoryRoute
+            HistoryRoute = endpoint.HistoryRoute,
+            RetirementToken = retirementToken
         };
     }
 

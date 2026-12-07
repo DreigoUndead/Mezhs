@@ -30,7 +30,12 @@ public abstract class BrowserTurnEndpoints
     public virtual PromptResult? CompleteStream() => null;
     public virtual bool PollConversation => true;
     public virtual HttpEndpoint<object, JsonElement>? Conversation => null;
-    public virtual (PromptResult? Result, bool Active, string? ProgressKey) ObserveConversation(JsonElement value) =>
+    public virtual bool RecoverOpenStream => false;
+    public virtual long StreamProgressVersion => 0;
+
+    // Selection is deferred until the caller owns the completion decision.
+    public virtual (Func<PromptResult>? Select, bool Active, string? ProgressKey) ObserveConversation(
+        JsonElement value, bool openStream = false) =>
         throw new NotSupportedException("No conversation response mapping was defined.");
     public virtual int PollIntervalMs => 2000;
     public virtual int InactivityTimeoutMs => 20000;

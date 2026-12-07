@@ -111,12 +111,23 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
     public override HttpEndpoint<object, JsonElement>? Conversation => string.IsNullOrEmpty(ConversationId)
         ? null : new(HttpMethod.Get, ConversationPath(ConversationId));
     public override bool PollConversation => false;
+    public override bool RecoverOpenStream => true;
+    public override long StreamProgressVersion => stream.ProgressVersion;
+    public override int PollIntervalMs => 15000;
+    // This is a lack-of-progress limit, not a total generation timeout.
+    public override int InactivityTimeoutMs => 30 * 60 * 1000;
 
     public override PromptResult? CompleteStream() =>
         projectId is null && stream.TryGetReply() is { } reply ? MapReply(reply) : null;
 
-    public override (PromptResult? Result, bool Active, string? ProgressKey) ObserveConversation(JsonElement value) =>
-        (ChatGptConversationState.Inspect(value, request.MessageId, execution) is { } reply ? MapReply(reply) : null, false, null);
+    public override (Func<PromptResult>? Select, bool Active, string? ProgressKey) ObserveConversation(
+        JsonElement value, bool openStream = false)
+    {
+        var observation = ChatGptConversationState.Inspect(
+            value, request.MessageId, ConversationId, execution, openStream);
+        var select = observation.Select;
+        return (select is null ? null : () => MapReply(select()), observation.Active, observation.ProgressKey);
+    }
 
     private PromptResult MapReply(ChatGptConversationResult reply)
     {
