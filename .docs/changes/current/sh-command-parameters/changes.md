@@ -18,3 +18,10 @@ Execution: Unknown
 - Give command functions access to the active policy through the execution context and keep Interpreter responsible for admission, order and dispatch.
 - Preserve the existing UI projection and tag-associated command behavior; do not add a new UI component or execution framework.
 - Retain both earlier corrections and all functional requirements; request independent PlanReview because the logical design changed.
+
+### 2026-12-07 — 4 — PlanReview
+
+Execution: exec_21720c6286e541a49bd5d1f5c6172c83
+
+- Remove AgentRecovery.md from the architecture files to modify because it preserves historical design material; use current AgentRuntime and Executor contracts instead.
+- Clarify that whole-batch prevalidation covers structure and policy, while SH-specific parameters are validated at each sequential execution slot; a later invalid parameter does not undo or replay earlier commands.
