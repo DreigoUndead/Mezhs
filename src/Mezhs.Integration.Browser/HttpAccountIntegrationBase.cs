@@ -100,12 +100,11 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
                 var conversation = turn.Conversation ?? throw new InvalidOperationException(
                     "Provider did not return a conversation id. The submission outcome is uncertain and must not be replayed.");
                 Report(new("retrieving", "Retrieving final response."));
-                var select = turn.PollConversation
-                    ? await http.PollAsync(conversation, null, value => turn.ObserveConversation(value),
+                result = turn.PollConversation
+                    ? await http.PollAsync(conversation, null, turn.ObserveConversation,
                         turn.PollIntervalMs, turn.InactivityTimeoutMs, turn.TimeoutMessage, cancellationToken)
-                    : turn.ObserveConversation(await http.CallAsync(conversation, null, cancellationToken: cancellationToken)).Select
+                    : turn.ObserveConversation(await http.CallAsync(conversation, null, cancellationToken: cancellationToken)).Result
                         ?? throw new InvalidOperationException("Provider did not return a completed reply for the submitted turn.");
-                result = select();
             }
         }
         else
@@ -244,6 +243,12 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
         {
             // Observe the stream's existing scoped user-cancel cleanup.
             try { await stream; } catch (Exception) { }
+            throw;
+        }
+        catch (BrowserOperationRetirementFailedException)
+        {
+            if (!stream.IsCompleted)
+                await RetireStreamAsync();
             throw;
         }
         catch (Exception error) when (!stream.IsCompleted)

@@ -120,8 +120,14 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
     public override PromptResult? CompleteStream() =>
         projectId is null && stream.TryGetReply() is { } reply ? MapReply(reply) : null;
 
+    public override (PromptResult? Result, bool Active, string? ProgressKey) ObserveConversation(JsonElement value)
+    {
+        var observation = ObserveConversation(value, openStream: false);
+        return (observation.Select?.Invoke(), observation.Active, observation.ProgressKey);
+    }
+
     public override (Func<PromptResult>? Select, bool Active, string? ProgressKey) ObserveConversation(
-        JsonElement value, bool openStream = false)
+        JsonElement value, bool openStream)
     {
         var observation = ChatGptConversationState.Inspect(
             value, request.MessageId, ConversationId, execution, openStream);
