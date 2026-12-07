@@ -33,3 +33,11 @@ Execution: exec_c139786c18c340929c41cab579e312b1
 - Remove the per-command parameter permission flag and Registry rejection. The existing normalized parameter dictionary is generic transport for every registered command.
 - Keep parameter interpretation with each command handler. Shell validates this task's SH parameters; ATTACH ignores its dictionary and DONE remains a completion marker.
 - Clarify the specification and design without changing the SH feature requirements, command authorization, structural validation or command behavior.
+
+### 2026-12-07 — 6 — PlanReview
+
+Execution: exec_0186d9209cfa41d78caac6fb97621aea
+
+- Represent commands without parameters as null to preserve existing Command record equality tests.
+- Generate Executor Get guidance from typeof(ExecutorApplication).Assembly.Location so the command works from the configured workspace.
+- Pass only PolicyLimitsSettings to Shell and keep the full PolicyContext out of the shared command execution context.
