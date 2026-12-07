@@ -171,3 +171,34 @@ Model: GPT-6.2, reasoning effort Unknown
     - Result: Retrieved the exported graph multiple times and filtered it outside model context; did not run the intended CLI. Used targeted GitHub source inspection. The original context exhaustion was not reproduced.
 - Prepare diagnostic documentation.
     - Result: Candidate only; no source changes or implementation approval. Do not advance to PlanReview until the unresolved evidence is handled.
+
+#### Owner-directed continuation
+
+- Merge main into the operating branch.
+    - Result: Merged main revision 2ee5b4b6 in merge commit 02150bad; retained task documents and the target branch graph.
+- Complete Design and hand off to independent review.
+    - Result: Owner directed completion of the role and handoff; the earlier restriction on advancing to PlanReview is superseded by this instruction. Incident causality and safe terminal evidence remain unresolved review findings, not implementation approval.
+
+#### Execution/RoleSwitch.md
+
+- Execute: [workflow]/Repository/Commit.md
+    - Result: Committed the candidate design and execution record; recorded this continuation.
+- Do: Identify the next role from [workflow]/Roles/Order.md.
+    - Result: Selected PlanReview.
+- Ask: Would independent judgment materially improve the next role's result?
+    - Result: Yes; independent review must assess the unresolved evidence and candidate recovery design.
+- Execute: [workflow]/Execution/Handoff.md with the next role as the assigned role.
+    - Result: Prepared the PlanReview handoff.
+
+#### Execution/Handoff.md
+
+- Do: Use the next step number in the handoff prompt.
+    - Result: Selected step 3.
+- Do: Create a new independent agent using available capabilities and the prompt format below.
+    - Result: No independent agent creation capability was available in this conversation.
+- Ask: Was the new agent created?
+    - Result: No.
+- Do: Present the handoff prompt to the owner.
+    - Result: Handoff prompt prepared for the owner.
+- End execution
+    - Result: Design role ends with candidate documentation and unresolved verification findings.
