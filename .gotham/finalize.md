@@ -1,15 +1,33 @@
-# MEŽS finalization
+# finalize
 
-- Confirm the candidate matches the owner-approved changes.
-- Read [projectDirectory]/.docs/routine/release.md.
-- Check current main and resolve integration conflicts without changing approved behavior.
-- Has the candidate changed materially after approval?
-    Yes -> Execute workflow/Escalate.md before integration.
-- Commit and push pending task changes to the operating branch.
-- Determine the next release version from current main.
-- Integrate the approved changes into main and update VERSION and CHANGELOG.md as one release, following the release procedure.
-- Verify the integrated revision and release metadata.
-- Create the v<version> tag at the finalized release commit.
-- Is finalization incomplete?
-    Yes -> Execute workflow/Escalate.md. Record the actual state and do not claim a completed release.
-- Set main as the operating branch.
+- Read: [project]/.docs/routine/release.md
+- Do: Fetch current remote main and release tags.
+
+- Ask: Has the approved task already been integrated into remote main?
+    - No:
+        - Do: Confirm the candidate matches the owner-approved changes.
+        - Do: Resolve integration conflicts without changing
+              approved behavior.
+
+        - Ask: Has the candidate changed materially after approval?
+            - Yes:
+                - Execute: [workflow]/Owner/Escalate.md
+
+        - Do: Commit and push pending task changes to the operating branch.
+        - Do: Determine the next release version from current remote main.
+        - Do: Prepare the release commit separately from the operating
+              branch, including updated VERSION and CHANGELOG.md.
+        - Do: Verify the release revision and metadata.
+        - Do: Create the local release tag at the release commit.
+        - Do: Attempt atomic publication of main and the release tag
+              without force. Record the result.
+
+- Do: Verify that the release commit is included in remote main
+      and that the release tag identifies that commit.
+
+- Ask: Is release publication verified?
+    - No:
+        - Execute: [workflow]/Owner/Escalate.md
+        - End execution
+
+- Do: Use main as the operating branch.
