@@ -16,7 +16,7 @@ loss of execution evidence.
 
 ## Where
 
-- Agent command protocol: recognize parameters on eligible SH commands.
+- Agent command protocol: carry the existing normalized parameter dictionary through the generic command path. Command-specific handlers own parameter interpretation.
 - Agent policy and configuration: supply default values and preserve
   command authorization.
 - Executor: execute the shell and retain durable execution evidence.
@@ -56,6 +56,7 @@ Use the functional requirements only.
   | limitEnd | 10 | Number of final lines in abbreviated output |
   | regex | None | Filter output lines before line abbreviation |
 
+- Carry the existing normalized parameter dictionary for every registered command candidate. Do not add a per-command permission flag or reject parameters at the generic registry boundary. SH handles the parameter names defined here; other handlers may ignore or independently interpret their parameters.
 - Use the explicit command value before the policy default. Use the
   built-in default when neither value is present.
 - Preserve the existing configured command timeout as the policy default.
@@ -69,8 +70,7 @@ Use the functional requirements only.
   omitted line count. Zero preview counts are valid. Fit implicit
   preview defaults within a smaller limit. Reject incompatible
   explicitly supplied preview counts.
-- Reject unsupported or invalid parameter values without launching
-  the affected command. Report the command error to the Agent.
+- SH must reject unsupported SH parameter names or invalid values without launching the affected shell. Report the command error to the Agent.
   Do not undo or replay earlier completed commands.
 - Preserve the current whole-batch structural and policy validation,
   command placement rules (including direct children of a root escape),
@@ -114,9 +114,12 @@ Use the functional requirements only.
 - Regex filtering, empty regex override, zero and small limits, exact
   thresholds, zero previews, omitted counts and nonoverlapping previews
   produce the documented output.
-- Invalid numeric values, unknown parameters, invalid regex and
+- Invalid numeric values, unknown SH parameter names, invalid regex and
   incompatible explicit preview sizes report errors without starting
   the affected shell. Regex evaluation is bounded.
+- The generic command path forwards parameter dictionaries without
+  per-command permission flags or generic rejection. Non-SH command
+  behavior remains unchanged.
 - Malformed command syntax and denied commands preserve the current
   fail-closed behavior. Inert nested commands remain inert. Command
   ordering and completion semantics remain unchanged.
