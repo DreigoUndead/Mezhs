@@ -15,24 +15,24 @@ Mod: AddCommandCandidate // Accept the existing parsed parameter dictionary and 
 
 File: src/Mezhs.Agent.Api/Commands/Registry.cs
 
-Mod: CommandDefinition // Add a flag that permits parameters on a command.
-Mod: All // Permit parameters on SH. Keep ATTACH and DONE unchanged.
-Mod: Collect // Forward the existing parameter dictionary for eligible commands. Reject parameters on commands that do not permit them. Keep the existing tag syntax and body rules.
+Mod: CommandDefinition // Keep the existing name, form and behavior metadata. Do not add a parameter-permission flag.
+Mod: All // Keep the existing registrations. Parameter transport is generic and is not configured per command.
+Mod: Collect // Forward content.Parameters for every registered command candidate. Do not reject or gate parameters by command name. Keep the existing structural tag and body validation.
 
 File: src/Mezhs.Agent.Api/Commands/CommandBatchAdapter.cs
 
-Mod: Command // Add optional parameters. Keep existing construction without parameters valid.
-Mod: Parse // Forward candidate parameters without interpreting them.
+Mod: Command // Add the existing normalized parameter dictionary as an optional value. Keep construction without parameters valid.
+Mod: Parse // Forward candidate parameters unchanged without interpreting or filtering them.
 
 File: src/Mezhs.Agent.Api/Commands/Interpreter.cs
 
 Mod: ExecutionContext // Replace Timeout with the active policy context. Keep execution identity and command index.
-Mod: InterpretAsync // Carry the generic Command through whole-batch validation and pass its body and parameters to the registered command function at the original execution slot. Do not interpret SH parameter names, values, defaults or output selection in Interpreter. Keep existing behavior dispatch, authorization, attachment staging and completion rules.
+Mod: InterpretAsync // Carry the generic Command through whole-batch validation and pass its body and parameter dictionary to the existing command handler at the original execution slot. Do not interpret or reject parameters in Interpreter. Keep existing behavior dispatch, authorization, attachment staging and completion rules.
 Mod: Result // Add optional result selection information for omitted lines, a selection warning and full-record retrieval guidance. Keep the existing result fields.
 
 File: src/Mezhs.Agent.Api/Commands/Shell.cs
 
-Mod: ExecuteAsync // Accept the command parameters in addition to the body and context. Resolve and validate SH parameters using policy defaults. Return a failed Result without starting the Executor when a parameter is invalid. Execute the body with the effective timeout and select the output delivered to the Agent after the Executor returns. Keep these operations in Shell; use private methods if necessary.
+Mod: ExecuteAsync // Accept the command parameter dictionary in addition to the body and context. Resolve and validate SH parameter names and values using policy defaults. Return a failed Result without starting the Executor when an SH parameter is invalid or unsupported. Execute the body with the effective timeout and select the output delivered to the Agent after the Executor returns. Keep these operations in Shell; use private methods if necessary.
 Add: ValidateDefaults // Validate SH policy defaults using the same numeric and regex rules as command parameters. Policy compilation calls this function.
 
 File: src/Mezhs.Agent.Api/Policy/PolicyModels.cs
@@ -52,6 +52,10 @@ Mod: CompileModelInstructions // Describe SH parameters, precedence, current def
 File: src/Mezhs.Agent.Api/Services/AgentPromptBuilder.cs
 
 Mod: BuildCommandResults // Include optional selection information outside the output field. Preserve existing result fields and the independent 16,000-character output truncation.
+
+File: src/Mezhs.Agent.Api/Services/AgentAttachmentStaging.cs
+
+Mod: StageAsync // Accept the generic parameter dictionary and ignore it. Do not add ATTACH parameter semantics.
 
 File: agent.yaml
 
@@ -115,8 +119,11 @@ validation boundary. Keep an incomplete opener inert.
 
 Keep direct children of a root escape eligible and other nested
 command-like text inert. Keep shell content opaque. Validate the entire
-batch and its policy permissions before starting any command. Reject
-attributes on ATTACH and DONE as before.
+batch and its policy permissions before starting any command. Do not
+add per-command parameter permission or generic parameter rejection.
+Shell validates its own parameter names and values. ATTACH ignores its
+parameter dictionary. DONE remains a bodyless completion marker and
+does not interpret its parameter dictionary.
 
 ```text
 parse document and collect generic commands
@@ -166,7 +173,8 @@ pattern = explicit.regex if present else policy.commandOutputRegex
 ```
 
 Timeout is a positive Int32 number of seconds. Line counts are
-nonnegative Int32 values. Reject unsupported names and invalid values.
+nonnegative Int32 values. Reject unsupported SH parameter names and
+invalid SH values. Do not apply SH parameter validation to other commands.
 An empty regex disables filtering, including an inherited filter.
 
 A zero limit disables line abbreviation. For a nonzero limit, reserve
@@ -246,13 +254,15 @@ guidance and selection counts outside the truncated output field.
 
 ### Verification
 
-- Verify generic parameter forwarding for root and direct-root escape
-  commands without changing UI attributes, opaque body or source spans.
+- Verify generic parameter forwarding for SH, ATTACH and DONE at root
+  and direct-root escape positions without changing UI attributes,
+  opaque bodies or source spans.
 - Verify all SH parameters alone and together, exact names, invalid
   numeric values and patterns, unknown names, defaults, empty regex,
   zero and small limits, zero previews, nonoverlap and omitted counts.
 - Verify normalized literal values, malformed and duplicate attributes,
-  attributes on ATTACH/DONE, denied commands and inert nesting.
+  ATTACH and DONE parameter forwarding without changed behavior, denied
+  commands and inert nesting.
 - Verify a successful, invalid and successful SH batch, original slot
   indices, no invalid-command Executor row, no replay and DONE behavior.
 - Verify missing timeout default 60, configured 120 or another value,
@@ -270,8 +280,12 @@ guidance and selection counts outside the truncated output field.
 
 ## Change summary
 
-- Forward the existing parameter dictionary through the generic command
-  path without adding a parser, attribute-kind model or second map.
+- Forward the existing parameter dictionary through every registered
+  command candidate without a per-command permission flag or generic
+  parameter rejection.
+- SH owns validation and interpretation of this task's parameters;
+  other command handlers may ignore their dictionary.
+- Do not add a parser, attribute-kind model or second map.
 - SH owns parameter resolution, validation, execution and output selection.
 - Interpreter retains authorization, order, identity and dispatch only.
 - Add four policy defaults and optional result selection information.
