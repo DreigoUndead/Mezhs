@@ -95,6 +95,7 @@ internal static class WorkflowTests
             Contains(environment, "1 - codex");
             Contains(environment, "2 - mezhs");
             Contains(environment, "3 - new-environment");
+            Contains(environment, "4 - other");
             if (environment.Contains("not-an-environment.txt"))
                 throw new Exception("Directory options included a file.");
             Contains(Respond("2"), "What type of task is this?");
@@ -178,8 +179,8 @@ internal static class WorkflowTests
         if (store.Start(id, directory) != second)
             throw new Exception("Invalid project override advanced the workflow.");
 
-        Contains(store.Response(id, "", null), "What is your environment?");
-        Contains(store.Response(id, "2", null), "What type of task is this?");
+        Contains(store.Response(id, "", null), "4 - other");
+        Contains(store.Response(id, "4", null), "What type of task is this?");
 
         // An existing, completely empty directory is a valid override.
         var empty = Path.Combine(directory, "empty-overrides");
