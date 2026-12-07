@@ -7,6 +7,7 @@
   Options:
     Root: "[workflowRoot]"
     Directories: environments
+    Append: [other]
 - Set: workflow
   Value:
     - "[projectWorkflowRoot]"
