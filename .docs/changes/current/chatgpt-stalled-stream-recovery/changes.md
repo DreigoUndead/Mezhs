@@ -9,3 +9,4 @@ Execution: Unknown
 - Keep the recovery lifecycle in shared HTTP orchestration and provider evidence interpretation in the provider.
 - Bound recovery reads and retirement cleanup. Preserve cancellation and protocol-error guarantees during completion races.
 - Owner selected option B: proceed on the source-level defect without first proving incident causality; preserve strict completion-evidence and regression-test requirements.
+- Owner approved the revised design and authorized Development.

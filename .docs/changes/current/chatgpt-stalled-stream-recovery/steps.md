@@ -318,3 +318,37 @@ Model: GPT-6.2, reasoning effort Unknown
 - Do: Commit and push pending task changes to the operating branch.
     - Result: Prepared the commit for design, changes and execution record.
 
+#### Owner/Approval.md
+
+- Do: Present the results of the current role to the owner.
+    - Result: Presented the review findings, corrections and committed design.
+- Execute: [workflow]/Owner/GrillMe.md with approval as the required owner decision.
+    - Result: Owner approved the revised design.
+- Ask: Does the owner approve the results?
+    - Result: Yes.
+- Do: Print "I'm Batman!"
+    - Result: Printed the approval marker.
+
+#### Execution/RoleSwitch.md
+
+- Execute: [workflow]/Repository/Commit.md
+    - Result: Prepared the approval and execution record for commit on the operating branch; the intervening branch update contains only generated Codegraph changes.
+- Do: Identify the next role from [workflow]/Roles/Order.md.
+    - Result: Selected Development.
+- Ask: Would independent judgment materially improve the next role's result?
+    - Result: Yes; independent implementation with focused context is appropriate.
+- Execute: [workflow]/Execution/Handoff.md with the next role as the assigned role.
+    - Result: Selected Development step 4.
+
+#### Execution/Handoff.md
+
+- Do: Use the next step number in the handoff prompt.
+    - Result: Selected step 4.
+- Do: Create a new independent agent using available capabilities and the prompt format below.
+    - Result: No independent agent creation capability is available in this environment.
+- Ask: Was the new agent created?
+    - Result: No.
+- Do: Present the handoff prompt to the owner.
+    - Result: Prepared the Development handoff prompt.
+- End execution
+    - Result: PlanReview ends with owner approval and Development authorized.

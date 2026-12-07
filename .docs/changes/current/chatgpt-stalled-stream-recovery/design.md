@@ -1,6 +1,6 @@
 # Design
 
-Status: Revised by PlanReview. The owner selected option B on 7 December 2026: work may proceed on the independently identified stalled-stream recovery defect without first establishing the cause of the reported incident. Final PlanReview approval is pending. Preserve all strict completion-evidence and regression-test requirements. Do not claim that the defect caused the incident without supporting evidence. Establish safe terminal evidence and operation-local cleanup before enabling open-stream recovery; escalate if these guarantees cannot be established.
+Status: Approved by owner after PlanReview on 7 December 2026. The owner selected option B on 7 December 2026: work may proceed on the independently identified stalled-stream recovery defect without first establishing the cause of the reported incident. Development is authorized. Preserve all strict completion-evidence and regression-test requirements. Do not claim that the defect caused the incident without supporting evidence. Establish safe terminal evidence and operation-local cleanup before enabling open-stream recovery; escalate if these guarantees cannot be established.
 
 ## Structural changes
 
