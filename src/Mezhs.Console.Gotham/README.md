@@ -1,0 +1,80 @@
+# Gotham console
+
+Gotham executes YAML procedures and asks an AI agent for decisions and work.
+It does not communicate with a model provider.
+
+Run Gotham.exe Start within a MEŽS agent execution. Start asks the task type,
+Gotham repository root, project override directory and environment.
+Use a physical directory or raw HTTP(S) content root (include the intended
+workflow branch in a raw Git URL). Gotham then loads [workflow]/init.yaml.
+The external workflow must be converted to YAML before it can be used.
+
+The application obtains the parent execution ID and project workspace from
+MezhsExecutionContext. MEŽS gives every shell command its own execution ID;
+the parent identifies the agent. Direct calls without a parent use the
+execution ID. Each agent has its own execution. A repeated Start
+shows the current output instead of creating a second execution.
+
+Use Gotham.exe Response "1" for a numbered option, or
+Gotham.exe Response "value" for a free-text value. Do requires an additional
+result description: Gotham.exe Response "1" "Build passed."
+Help and Test are provided through ConsoleApplication.
+
+## Procedure format
+
+A file contains an instruction sequence or a mapping with Global and Instructions.
+Example:
+
+    Global:
+      Do:
+        Any:
+          Fail:
+            - Execute: "[workflow]/Owner/Escalate.yaml"
+    Instructions:
+      - Ask: Are there findings?
+        Yes:
+          - Do: Correct findings.
+          - Loop
+      - Execute: "[workflow]/Analysis/Sanity.yaml"
+        Arguments: Review the changes.
+        Set: sanityPassed
+      - If: sanityPassed = true
+        Yes:
+          - Do: Continue.
+      - Return
+
+Supported actions:
+
+| Action | Behavior |
+| --- | --- |
+| Do | Prompt AI; default options Complete, Fail; require result description. |
+| Ask | Prompt AI; default options Yes, No, Other. |
+| Set | Assign Value (scalar or sequence), or prompt Question with optional Options. |
+| If | Compare variable with a literal using = or !=; select Yes or No. |
+| Loop | Repeat the nearest enclosing instruction within the procedure. |
+| Read | Read file each time; append contents to output. |
+| Execute | Call procedure; optional Arguments and Set return target. |
+| Return | Leave procedure, optionally returning a named variable. |
+| End | End execution. |
+
+Options override the defaults. Local result blocks override inherited Global
+handlers. Global matches an action, Any, and an outcome. Variables and Global
+handlers are local to the procedure and visible to descendant procedures.
+Set writes locally. Arguments initializes the local arguments variable.
+Return transfers a value to the named Set target in the caller.
+
+Bracketed variable references are expanded before use. Missing values become
+#undefined. A collection used in a Read or Execute path supplies ordered
+candidate paths; the first existing file wins. Read and Execute resolve paths
+from the project override directory, environment workflow directory and Gotham
+workflow directory through the workflow variable initialized by Start.
+No role-specific instructions are embedded in the interpreter.
+
+SQLite stores the procedure stack, current pending instruction, last output,
+and instruction results under the MEŽS execution ID in
+LocalApplicationData/Mezhs/gotham.sqlite. Each command commits results and
+state together. Exceptions use ConsoleApplication's existing error handling.
+
+Run the regression scenarios:
+
+    dotnet run --project src/Mezhs.Console.Gotham -- Test
