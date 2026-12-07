@@ -19,6 +19,6 @@ options from the directories in the selected workflow repository. Options can
 use a generic directory source instead of a static sequence.
 
 The main workflow root is mandatory and must contain a readable workflow/init.md
-and executable workflow/init.yaml. The project override root is optional;
+and readable workflow/init.yaml. The project override root is optional;
 when supplied it must be accessible, without requiring specific files.
 Invalid input must not advance the workflow.
