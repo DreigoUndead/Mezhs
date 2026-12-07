@@ -25,3 +25,11 @@ Execution: exec_21720c6286e541a49bd5d1f5c6172c83
 
 - Remove AgentRecovery.md from the architecture files to modify because it preserves historical design material; use current AgentRuntime and Executor contracts instead.
 - Clarify that whole-batch prevalidation covers structure and policy, while SH-specific parameters are validated at each sequential execution slot; a later invalid parameter does not undo or replay earlier commands.
+
+### 2026-12-07 — 5 — PlanReview
+
+Execution: exec_c139786c18c340929c41cab579e312b1
+
+- Remove the per-command parameter permission flag and Registry rejection. The existing normalized parameter dictionary is generic transport for every registered command.
+- Keep parameter interpretation with each command handler. Shell validates this task's SH parameters; ATTACH ignores its dictionary and DONE remains a completion marker.
+- Clarify the specification and design without changing the SH feature requirements, command authorization, structural validation or command behavior.
