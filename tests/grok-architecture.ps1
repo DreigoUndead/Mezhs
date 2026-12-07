@@ -34,12 +34,16 @@ foreach ($file in @($grokProject, $grokIntegration, $grokBrowser, $accountSessio
     }
 }
 
+$accountBase = Get-Content (Join-Path $root 'src/Mezhs.Integration.Browser/BrowserAccountIntegrationBase.cs') -Raw
+if ($accountBase -notmatch 'AccountSession\.UseAsync\(' -or $accountBase -notmatch 'AccountSession\.UseAuthorizedAsync' -or $accountBase -notmatch 'sealed override Task<PromptResult> SendCoreAsync') {
+    throw 'Account base must own authorized model discovery and turn execution.'
+}
 $grok = Get-Content $grokIntegration -Raw
 if ($grok -notmatch '\[Integration\("grok-web-account"\)\]') {
     throw 'Grok account integration is not registered directly.'
 }
 if ($grok -notmatch 'GrokAccountIntegration\s*:\s*BrowserAccountIntegrationBase' -or
-    $grok -notmatch 'AccountSession.UseAsync\(' -or
+    $grok -notmatch 'SendAccountTurnAsync\(' -or
     $grok -match 'private readonly BrowserAccountSession _session') {
     throw 'Grok account integration must reuse the base-owned session and login contract.'
 }
@@ -70,8 +74,8 @@ if ($browserContractSource -notmatch 'interface BrowserPage' -or
 }
 
 $chatGpt = Get-Content (Join-Path $root 'integrations\Mezhs.Integrations.ChatGpt\ChatGptIntegration.cs') -Raw
-if ($chatGpt -notmatch 'ChatGptAccountIntegration\s*:\s*BrowserAccountIntegrationBase' -or
-    $chatGpt -notmatch 'AccountSession.UseAsync\(' -or
+if ($chatGpt -notmatch 'ChatGptAccountIntegration\s*\([^)]*\)\s*:\s*HttpAccountIntegrationBase<ChatGptEndpoints>' -or
+    $chatGpt -match 'SendAccountTurnAsync\(' -or
     $chatGpt -match 'private readonly BrowserAccountSession _session') {
     throw 'ChatGPT account must reuse the base-owned browser session.'
 }

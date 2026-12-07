@@ -2,8 +2,10 @@ import { FormEvent, KeyboardEvent, ReactNode, useRef } from "react";
 import type { ApiFile, ChatMessage } from "./providers/contracts";
 import { MarkdownContent } from "./MarkdownContent";
 import { ConversationViewport } from "./ConversationViewport";
+import { ErrorBox } from "./ErrorBox";
 import { useAutoResizeTextArea } from "./useAutoResizeTextArea";
 import { useConversationDraftValue, type ConversationDraftStore } from "./useConversationDrafts";
+import { WarningBox } from "./WarningBox";
 
 export type ChatSurfaceMessage = Pick<
   ChatMessage,
@@ -141,9 +143,14 @@ export function ChatTranscript({
                 ))}
               </div>
             )}
-            {message.activityHistory?.filter((activity) => activity.state === "warning" && activity.detail)
-              .map((activity) => <p key={activity.at} className="message-warning" role="status">{activity.detail}</p>)}
-            {message.error && <p className="message-error">{message.error}</p>}
+            {message.activityHistory?.map((activity) =>
+              activity.state === "warning" && activity.detail
+                ? <WarningBox key={activity.at} warning={activity.detail} />
+                : null)}
+            {message.error && <ErrorBox error={message.error}
+              onRetry={onReplay && message.role === "user" && terminalStatuses.has(message.status)
+                ? () => onReplay(message.messageId) : undefined}
+              retryDisabled={replayDisabled} />}
             {message.analysis && (
               <details className="message-analysis">
                 <summary>Model analysis</summary>
@@ -151,7 +158,7 @@ export function ChatTranscript({
               </details>
             )}
             {renderMessageFooter?.(message)}
-            {onReplay && message.role === "user" && terminalStatuses.has(message.status) && (
+            {onReplay && !message.error && message.role === "user" && terminalStatuses.has(message.status) && (
               <button className="replay" onClick={() => onReplay(message.messageId)} disabled={replayDisabled}>Replay request</button>
             )}
           </div>

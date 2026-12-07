@@ -14,6 +14,7 @@ $browserBase = Read-Source 'src\Mezhs.Integration.Browser\BrowserIntegrationBase
 $browserDiagnostics = Read-Source 'src\Mezhs.Integration.Browser\BrowserDiagnostics.cs'
 $accountBase = Read-Source 'src\Mezhs.Integration.Browser\BrowserAccountIntegrationBase.cs'
 $chatGpt = Read-Source 'integrations\Mezhs.Integrations.ChatGpt\ChatGptIntegration.cs'
+$httpBase = Read-Source 'src\Mezhs.Integration.Browser\HttpAccountIntegrationBase.cs'
 $grok = Read-Source 'integrations\Mezhs.Integrations.Grok\GrokIntegration.cs'
 $gemini = Read-Source 'integrations\Mezhs.Integrations.Gemini\GeminiIntegration.cs'
 $agentProgram = Read-Source 'src\Mezhs.Agent.Api\Program.cs'
@@ -47,9 +48,13 @@ Assert ($accountBase.Contains('AccountSession.LoginAsync(') -and
         $accountBase.Contains('AccountSession.ReleaseConversationAsync(')) `
     'Account base must reuse the existing authenticated session for login, diagnostics and chat context retention.'
 
+Assert ($chatGpt.Contains('HttpAccountIntegrationBase<ChatGptEndpoints>') -and
+        $httpBase.Contains(': BrowserAccountIntegrationBase(') -and
+        $grok.Contains(': BrowserAccountIntegrationBase') -and
+        $accountBase.Contains('AccountSession.UseAsync(')) `
+    'Account providers must inherit the shared authorized operation lifecycle.'
 foreach ($source in @($chatGpt, $grok)) {
-    Assert ($source.Contains('BrowserAccountIntegrationBase') -and
-            $source.Contains('AccountSession.UseAsync(') -and
+    Assert (-not $source.Contains('AccountSession.UseAsync(') -and
             -not $source.Contains('private readonly BrowserAccountSession _session;') -and
             -not $source.Contains('IIntegrationDiagnosticsModule') -and
             -not $source.Contains('override ValueTask DisposeAsync()')) `
