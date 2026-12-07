@@ -36,13 +36,7 @@ internal sealed class WorkflowStore
 
     private string Run(string id, string? project, string? response, string? result)
     {
-        using var connection = _database.Open();
-        using var transaction = connection.BeginTransaction();
-        using var select = connection.CreateCommand();
-        select.Transaction = transaction;
-        select.CommandText = "SELECT state FROM executions WHERE id = $id;";
-        select.Parameters.AddWithValue("$id", id);
-        var existing = select.ExecuteScalar() as string;
+        var existing = Load(id);
         if (existing is not null && response is null)
             return JsonSerializer.Deserialize<WorkflowState>(existing)!.LastOutput;
         if (existing is null && project is null)
@@ -52,28 +46,54 @@ internal sealed class WorkflowStore
             ? WorkflowEngine.Bootstrap(project!)
             : JsonSerializer.Deserialize<WorkflowState>(existing)!;
 
-        // Persist the execution before inserting results (foreign key).
-        if (existing is null)
-            Save(connection, transaction, id, state);
-
-        var engine = new WorkflowEngine(state, entry => Record(connection, transaction, id, entry));
+        // Advance outside the write transaction: instructions may perform network I/O.
+        var results = new List<InstructionResult>();
+        var engine = new WorkflowEngine(state, results.Add);
         var output = response is null ? engine.Start() : engine.Respond(response, result);
-        Save(connection, transaction, id, state);
+        state.Revision++;
+
+        using var connection = _database.Open();
+        using var transaction = connection.BeginTransaction();
+        Save(connection, transaction, id, existing, state);
+        foreach (var entry in results)
+            Record(connection, transaction, id, entry);
         transaction.Commit();
         return output;
     }
 
-    private static void Save(SqliteConnection connection, SqliteTransaction transaction, string id, WorkflowState state)
+    private string? Load(string id)
+    {
+        using var connection = _database.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT state FROM executions WHERE id = $id;";
+        command.Parameters.AddWithValue("$id", id);
+        return command.ExecuteScalar() as string;
+    }
+
+    private static void Save(SqliteConnection connection, SqliteTransaction transaction,
+        string id, string? existing, WorkflowState state)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = """
-            INSERT INTO executions(id, state) VALUES ($id, $state)
-            ON CONFLICT(id) DO UPDATE SET state = excluded.state;
-            """;
+        if (existing is null)
+        {
+            command.CommandText = """
+                INSERT INTO executions(id, state) VALUES ($id, $state)
+                ON CONFLICT(id) DO NOTHING;
+                """;
+        }
+        else
+        {
+            command.CommandText = """
+                UPDATE executions SET state = $state WHERE id = $id AND state = $existing;
+                """;
+            command.Parameters.AddWithValue("$existing", existing);
+        }
+
         command.Parameters.AddWithValue("$id", id);
         command.Parameters.AddWithValue("$state", JsonSerializer.Serialize(state));
-        command.ExecuteNonQuery();
+        if (command.ExecuteNonQuery() != 1)
+            throw new InvalidOperationException("The workflow advanced concurrently. Execute Start to see the current instruction.");
     }
 
     private static void Record(SqliteConnection connection, SqliteTransaction transaction, string id, InstructionResult entry)
