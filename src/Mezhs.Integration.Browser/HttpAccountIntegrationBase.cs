@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Net;
 using System.Text.Json;
 using Mezhs.Browser;
 
@@ -61,16 +63,23 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
         if (send.Definition.Format is HttpResultFormat.ServerSentEvents or HttpResultFormat.Ndjson)
         {
             var streamFinished = false;
+            Func<PromptResult>? recovered = null;
             try
             {
-                await http.CallStreamAsync(send.Definition, send.Request, turn.ObserveEvent,
-                    request.MessageId, Report, cancellationToken);
-                streamFinished = true;
+                if (turn.RecoverOpenStream && http.SupportsOperationRetirement)
+                    recovered = await MonitorStreamAsync(http, turn, send, request.MessageId, Report, cancellationToken);
+                else
+                    await http.CallStreamAsync(send.Definition, send.Request, turn.ObserveEvent,
+                        request.MessageId, Report, cancellationToken);
+                streamFinished = recovered is null;
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
             catch (BrowserAuthorizationRequiredException) { throw; }
             catch (BrowserRequestNotSubmittedException) { throw; }
             catch (BrowserStreamProtocolException) { throw; }
+            catch (BrowserOperationRetirementFailedException) { throw; }
+            catch (BrowserOperationRetiredException) { throw; }
+            catch (StreamRecoveryException) { throw; }
             catch (IntegrationAuthorizationRequiredException) { throw; }
             catch (IntegrationHttpException error) when (!newChat && turn.IsUnavailable(error))
             { throw new ConversationContinuationRejectedException(error); }
@@ -84,18 +93,19 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            var completed = streamFinished ? turn.CompleteStream() : null;
+            var completed = recovered is not null ? recovered() : streamFinished ? turn.CompleteStream() : null;
             if (completed is not null) result = completed;
             else
             {
                 var conversation = turn.Conversation ?? throw new InvalidOperationException(
                     "Provider did not return a conversation id. The submission outcome is uncertain and must not be replayed.");
                 Report(new("retrieving", "Retrieving final response."));
-                result = turn.PollConversation
-                    ? await http.PollAsync(conversation, null, turn.ObserveConversation,
+                var select = turn.PollConversation
+                    ? await http.PollAsync(conversation, null, value => turn.ObserveConversation(value),
                         turn.PollIntervalMs, turn.InactivityTimeoutMs, turn.TimeoutMessage, cancellationToken)
-                    : turn.ObserveConversation(await http.CallAsync(conversation, null, cancellationToken: cancellationToken)).Result
+                    : turn.ObserveConversation(await http.CallAsync(conversation, null, cancellationToken: cancellationToken)).Select
                         ?? throw new InvalidOperationException("Provider did not return a completed reply for the submitted turn.");
+                result = select();
             }
         }
         else
@@ -110,5 +120,138 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
             }
         }
         return await turn.DownloadAsync(http, result, cancellationToken);
+    }
+
+    private sealed class StreamRecoveryException(string message, Exception? inner = null)
+        : InvalidOperationException(message, inner);
+
+    // One submitted stream, at most one concurrent observation read, and one
+    // completion owner. The normal stream wins if it terminates before retirement.
+    private static async Task<Func<PromptResult>?> MonitorStreamAsync(
+        BrowserHttpExecutor http, BrowserTurnEndpoints turn, BrowserCall<PromptResult> send,
+        string messageId, Action<BrowserOperationProgress> report, CancellationToken token)
+    {
+        using var retireStream = new CancellationTokenSource();
+        var clock = Stopwatch.StartNew();
+        var gate = new object();
+        long lastProgress = 0;
+        var stream = http.CallStreamAsync(send.Definition, send.Request, data =>
+        {
+            lock (gate)
+            {
+                var before = turn.StreamProgressVersion;
+                turn.ObserveEvent(data);
+                if (before != turn.StreamProgressVersion)
+                    lastProgress = clock.ElapsedMilliseconds;
+            }
+        }, messageId, report, token, retireStream.Token);
+
+        long nextRead = turn.PollIntervalMs;
+        string? lastKey = null;
+
+        async Task<bool> RetireStreamAsync()
+        {
+            token.ThrowIfCancellationRequested();
+            retireStream.Cancel();
+            try { await stream; return false; }
+            catch (BrowserOperationRetiredException) when (!token.IsCancellationRequested)
+            { return true; }
+        }
+
+        try
+        {
+            while (!stream.IsCompleted)
+            {
+                token.ThrowIfCancellationRequested();
+                long progress;
+                HttpEndpoint<object, JsonElement>? conversation;
+                lock (gate)
+                {
+                    progress = lastProgress;
+                    conversation = turn.Conversation;
+                }
+                var now = clock.ElapsedMilliseconds;
+                if (now - progress >= turn.InactivityTimeoutMs)
+                {
+                    if (!await RetireStreamAsync()) return null;
+                    throw new StreamRecoveryException(
+                        "Provider response stopped progressing; submission outcome is uncertain and must not be replayed.");
+                }
+
+                var due = Math.Max(progress + turn.PollIntervalMs, nextRead);
+                if (now < due)
+                {
+                    var delay = Math.Min(due - now, turn.InactivityTimeoutMs - (now - progress));
+                    await Task.WhenAny(stream, Task.Delay(TimeSpan.FromMilliseconds(delay), token));
+                    continue;
+                }
+
+                nextRead = now + turn.PollIntervalMs;
+                if (conversation is null) continue;
+
+                // Independent read deadline; never use the stream's user-cancel
+                // path to retire a conversation observation.
+                using var retireRead = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+                var read = http.CallAsync(conversation, null, cancellationToken: token,
+                    retirementToken: retireRead.Token);
+                if (await Task.WhenAny(stream, read) == stream)
+                {
+                    retireRead.Cancel();
+                    try { await read; }
+                    catch (BrowserOperationRetirementFailedException) { throw; }
+                    catch (Exception) when (!token.IsCancellationRequested) { }
+                    await stream;
+                    return null;
+                }
+
+                JsonElement value;
+                try { value = await read; }
+                catch (BrowserOperationRetiredException) when (!token.IsCancellationRequested)
+                { continue; }
+                catch (IntegrationHttpException error) when (error.StatusCode == HttpStatusCode.TooManyRequests)
+                {
+                    nextRead = clock.ElapsedMilliseconds + Math.Max(turn.PollIntervalMs, error.RetryAfterMs ?? 0);
+                    continue;
+                }
+                catch (IntegrationHttpException error) when ((int?)error.StatusCode >= 500 ||
+                    error.StatusCode == HttpStatusCode.NotFound)
+                { continue; }
+
+                if (stream.IsCompleted) break;
+                Func<PromptResult>? select;
+                lock (gate)
+                {
+                    // New stream evidence arrived during the read: prefer it.
+                    if (lastProgress != progress) continue;
+                    var observation = turn.ObserveConversation(value, openStream: true);
+                    if (observation.ProgressKey is { } key && key != lastKey)
+                    {
+                        lastKey = key;
+                        lastProgress = clock.ElapsedMilliseconds;
+                    }
+                    select = observation.Select;
+                }
+                if (select is null) continue;
+
+                report(new("retrieving", "Completed reply found while stream remained open; retiring local stream."));
+                if (await RetireStreamAsync()) return select;
+                return null;
+            }
+            await stream;
+            return null;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // Observe the stream's existing scoped user-cancel cleanup.
+            try { await stream; } catch (Exception) { }
+            throw;
+        }
+        catch (Exception error) when (!stream.IsCompleted)
+        {
+            // A recovery-read failure must not leave the stream operation alive,
+            // or fall through to the less strict closed-stream reconciliation.
+            if (!await RetireStreamAsync()) return null;
+            throw new StreamRecoveryException("Open-stream recovery failed; submission must not be replayed.", error);
+        }
     }
 }

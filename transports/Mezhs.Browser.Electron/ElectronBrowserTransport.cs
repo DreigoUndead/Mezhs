@@ -240,7 +240,14 @@ public sealed class ElectronBrowserTransport(string electronDirectory, BrowserHt
         catch (BrowserOperationRetirementFailedException) { throw; }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            if (operationId is not null)
+            if (operationId is not null && retirementToken.CanBeCanceled && reportEvent is null)
+            {
+                // A recovery GET does not own provider generation. Its user
+                // cancellation must not stop or destroy the concurrent stream.
+                try { await RetireOperationAsync(operationId, 0, CancellationToken.None); }
+                catch (Exception) { /* User cancellation remains authoritative. */ }
+            }
+            else if (operationId is not null)
             {
                 // Stop while the operation still owns its browser context, before
                 // the existing local cancel endpoint destroys that context.
@@ -257,7 +264,14 @@ public sealed class ElectronBrowserTransport(string electronDirectory, BrowserHt
         }
         catch
         {
-            if (operationId is not null)
+            if (operationId is not null && retirementToken.CanBeCanceled && reportEvent is null)
+            {
+                var outcome = await RetireOperationAsync(operationId, 0, CancellationToken.None);
+                if (outcome is not ("retired" or "terminal"))
+                    throw new BrowserOperationRetirementFailedException(
+                        $"Recovery read cleanup did not complete: {outcome}.");
+            }
+            else if (operationId is not null)
                 await CancelOperationBestEffortAsync(operationId);
             throw;
         }
