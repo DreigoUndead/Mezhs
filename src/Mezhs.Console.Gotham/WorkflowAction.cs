@@ -69,7 +69,7 @@ internal sealed class PromptAction(string name, string[] defaults, bool requireR
     : WorkflowAction(name)
 {
     public override void Execute(WorkflowEngine engine, Instruction instruction) =>
-        engine.Pause(engine.Expand(instruction.Value), instruction.Options(engine, defaults));
+        engine.Pause(engine.Expand(instruction.Value), instruction.Options(engine, defaults), requireResult);
 
     public override void Respond(WorkflowEngine engine, Instruction instruction, string prompt,
         string outcome, string? result)
