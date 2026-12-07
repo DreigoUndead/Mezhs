@@ -53,7 +53,9 @@ policies:
     name: ChatGPT Generic
     connectionId: chatgpt-sub
     defaultModel: gpt-6-2-thinking::thinking-effort=extended
-    instructions: "{mezhs_default}"
+    instructions: |
+      {mezhs_default}
+      {mezhs_manual}
     commands:
       allow:
         - SH
@@ -72,6 +74,7 @@ policies:
     defaultModel: gpt-6-2-thinking::thinking-effort=extended
     instructions: |
       {mezhs_default}
+      {mezhs_manual}
       {mezhs_development}
     messages:
       continue: |
