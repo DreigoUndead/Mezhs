@@ -33,3 +33,11 @@ Execution: exec_4026a9fd6f1b4f13aca8d4ed98c3aafc
 
 - Owner accepted option A: replace the hard decoded-memory-bound requirement with the effective renderer sandbox, serialized execution, 2 MiB metadata input limit and five-second deadline.
 - Keep process-tree resource measurements and mandatory Linux verification. Do not claim a hard decoded-memory bound.
+
+### 2026-12-07 — #7 — Development
+
+Execution: exec_39dcec48e0624ff0881e51f1f78f72e9
+
+- Owner deferred Linux runtime verification and deployment compatibility to a separate Linux deployment task. Linux verification is not a gate for the current task.
+- Keep Linux compatibility as a design objective. Do not claim verified Linux support or weaken the renderer sandbox.
+- Continue remaining Windows verification and independent acceptance.
