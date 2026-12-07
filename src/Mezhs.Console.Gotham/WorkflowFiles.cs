@@ -38,6 +38,54 @@ internal static class WorkflowFiles
         throw new FileNotFoundException($"No matching file for '{pattern}'.");
     }
 
+    public static string[] DirectoryNames(string root, string directory)
+    {
+        IEnumerable<string> names;
+        if (Uri.TryCreate(root, UriKind.Absolute, out var uri) &&
+            (uri.Scheme == "http" || uri.Scheme == "https"))
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, GithubDirectoryUri(uri, directory));
+            request.Headers.UserAgent.ParseAdd("Mezhs-Gotham");
+            using var response = Http.SendAsync(request).GetAwaiter().GetResult();
+            response.EnsureSuccessStatusCode();
+            var content = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            names = ParseDirectoryNames(content);
+        }
+        else
+        {
+            names = Directory.EnumerateDirectories(Path.Combine(root, directory))
+                .Select(path => Path.GetFileName(path));
+        }
+
+        return names.OrderBy(name => name, StringComparer.Ordinal).ToArray();
+    }
+
+    internal static string[] ParseDirectoryNames(string content) =>
+        JsonNode.Parse(content)!.AsArray()
+            .Where(item => item?["type"]?.GetValue<string>() == "dir")
+            .Select(item => item!["name"]!.GetValue<string>()).ToArray();
+
+    internal static Uri GithubDirectoryUri(Uri root, string directory)
+    {
+        if (root.Host != "raw.githubusercontent.com")
+            throw new NotSupportedException("HTTP directory listing requires a raw GitHub repository root.");
+
+        var parts = root.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Select(Uri.UnescapeDataString).ToArray();
+        if (parts.Length < 3)
+            throw new ArgumentException("The raw GitHub repository root must include a branch, tag or commit.");
+
+        var revision = string.Join("/", parts.Skip(2));
+        if (revision.StartsWith("refs/heads/", StringComparison.Ordinal))
+            revision = revision["refs/heads/".Length..];
+        else if (revision.StartsWith("refs/tags/", StringComparison.Ordinal))
+            revision = revision["refs/tags/".Length..];
+
+        var path = string.Join("/", directory.Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Select(Uri.EscapeDataString));
+        return new Uri($"https://api.github.com/repos/{Uri.EscapeDataString(parts[0])}/{Uri.EscapeDataString(parts[1])}/contents/{path}?ref={Uri.EscapeDataString(revision)}");
+    }
+
     private static IEnumerable<string> Expand(string pattern, Func<string, string[]> lookup)
     {
         var match = Placeholder.Match(pattern);

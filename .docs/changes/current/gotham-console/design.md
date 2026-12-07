@@ -28,3 +28,8 @@ Robin: agents previously interpreted workflow control flow themselves; the
 interpreter eliminates that responsibility from the agent. AI still judges
 semantic conditions and reports its own results. No claim is made that the
 interpreter can verify the truth of AI responses.
+
+- Options may use a directory source with Root and Directories properties.
+  The shared WorkflowFiles resolver lists immediate local directories or
+  queries the GitHub contents API for a raw GitHub repository root.
+  Task classification is not part of local bootstrap.

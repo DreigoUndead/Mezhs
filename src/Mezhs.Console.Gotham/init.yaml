@@ -1,13 +1,12 @@
-- Set: taskType
-  Question: What type of task is this?
-  Options: [New change, Assigned role, Bug fix, Research, Other]
 - Set: workflowRoot
   Question: What is the URL or physical address to the Gotham repository root? For a URL, use the raw content URL including the workflow branch.
 - Set: projectWorkflowRoot
   Question: What is the URL or physical address to the project workflow root (the project override directory)?
 - Set: environment
   Question: What is your environment?
-  Options: [mezhs, codex, other]
+  Options:
+    Root: "[workflowRoot]"
+    Directories: environments
 - Set: workflow
   Value:
     - "[projectWorkflowRoot]"

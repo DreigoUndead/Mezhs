@@ -8,12 +8,17 @@ internal static class WorkflowTests
     public static string Run()
     {
         TestAgentIdentity();
+        TestRemoteDirectoryListing();
         var directory = Path.Combine(Path.GetTempPath(), "gotham-" + Guid.NewGuid().ToString("N"));
         var workflow = Path.Combine(directory, "workflow");
         var overrides = Path.Combine(directory, "overrides");
         var database = Path.Combine(directory, "test.sqlite");
         Directory.CreateDirectory(workflow);
         Directory.CreateDirectory(overrides);
+        Directory.CreateDirectory(Path.Combine(directory, "environments", "mezhs"));
+        Directory.CreateDirectory(Path.Combine(directory, "environments", "codex"));
+        Directory.CreateDirectory(Path.Combine(directory, "environments", "new-environment"));
+        File.WriteAllText(Path.Combine(directory, "environments", "not-an-environment.txt"), "");
         try
         {
             File.WriteAllText(Path.Combine(workflow, "init.yaml"), """
@@ -24,6 +29,9 @@ internal static class WorkflowTests
                         - Print: Global failure information.
                         - Do: Handle global failure.
                 Instructions:
+                  - Set: taskType
+                    Question: What type of task is this?
+                    Options: [New change, Assigned role, Bug fix, Research, Other]
                   - Set: parent
                     Value: original
                   - Print: "Parent information: [parent]."
@@ -74,11 +82,19 @@ internal static class WorkflowTests
 
             var startup = Start();
             Contains(startup, "Execute the instruction presented by Gotham.");
-            Contains(startup, "What type of task is this?");
-            Contains(Start("independent"), "What type of task is this?");
-            Contains(Respond("1"), "Gotham repository root");
+            Contains(startup, "Gotham repository root");
+            if (startup.Contains("What type of task is this?"))
+                throw new Exception("Task classification belongs to the external workflow.");
+            Contains(Start("independent"), "Gotham repository root");
             Contains(Respond(directory), "project workflow root");
-            Contains(Respond(overrides), "What is your environment?");
+            var environment = Respond(overrides);
+            Contains(environment, "What is your environment?");
+            Contains(environment, "1 - codex");
+            Contains(environment, "2 - mezhs");
+            Contains(environment, "3 - new-environment");
+            if (environment.Contains("not-an-environment.txt"))
+                throw new Exception("Directory options included a file.");
+            Contains(Respond("2"), "What type of task is this?");
             var child = Respond("1");
             Contains(child, "Parent information: original." + Environment.NewLine
                 + "Child information." + Environment.NewLine
@@ -130,6 +146,19 @@ internal static class WorkflowTests
             SqliteConnection.ClearAllPools();
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    private static void TestRemoteDirectoryListing()
+    {
+        var url = WorkflowFiles.GithubDirectoryUri(
+            new Uri("https://raw.githubusercontent.com/owner/repo/refs/heads/workflow/v2"),
+            "environments");
+        Contains(url.AbsoluteUri, "https://api.github.com/repos/owner/repo/contents/environments?ref=workflow%2Fv2");
+        var names = WorkflowFiles.ParseDirectoryNames("""
+            [{"type":"dir","name":"new-environment"},{"type":"file","name":"README.md"}]
+            """);
+        if (!names.SequenceEqual(["new-environment"]))
+            throw new Exception("Remote directory options did not select directories.");
     }
 
     private static void TestAgentIdentity()

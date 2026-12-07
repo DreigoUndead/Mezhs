@@ -13,3 +13,7 @@ Read; existing console exception handling.
 
 Print appends text to the next output without requiring an AI response.
 It supports variable substitution and use in Global handler blocks.
+
+The external workflow owns task classification. Bootstrap obtains environment
+options from the directories in the selected workflow repository. Options can
+use a generic directory source instead of a static sequence.

@@ -37,3 +37,9 @@
   to the existing output buffer, and records completion without asking AI
   for a response. Added regression checks for ordering, scoped handlers,
   one-time output, and persisted results.
+
+- Moved task classification from local init.yaml to the external workflow.
+- Added generic directory-backed Options for AI prompts. Local roots enumerate
+  directories; raw GitHub roots query the public contents API using the selected
+  revision. Environment names are not hardcoded. Tests cover new directories,
+  exclusion of files, startup order, and remote URL/response parsing.

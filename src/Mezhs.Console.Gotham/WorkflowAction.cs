@@ -38,8 +38,15 @@ internal sealed record Instruction(WorkflowAction Action, JsonObject Data)
     public static string[] Values(JsonNode node) =>
         node is JsonArray array ? array.Select(Text).ToArray() : [Text(node)];
 
-    public string[] Options(string[] defaults) =>
-        Data["Options"] is JsonNode options ? Values(options) : defaults;
+    public string[] Options(WorkflowEngine engine, string[] defaults) =>
+        Data["Options"] switch
+        {
+            null => defaults,
+            JsonObject source => WorkflowFiles.DirectoryNames(
+                engine.Expand(Text(source["Root"])),
+                engine.Expand(Text(source["Directories"]))),
+            var options => Values(options)
+        };
 }
 
 internal abstract class WorkflowAction(string name)
@@ -62,7 +69,7 @@ internal sealed class PromptAction(string name, string[] defaults, bool requireR
     : WorkflowAction(name)
 {
     public override void Execute(WorkflowEngine engine, Instruction instruction) =>
-        engine.Pause(engine.Expand(instruction.Value), instruction.Options(defaults));
+        engine.Pause(engine.Expand(instruction.Value), instruction.Options(engine, defaults));
 
     public override void Respond(WorkflowEngine engine, Instruction instruction, string prompt,
         string outcome, string? result)
@@ -86,7 +93,7 @@ internal sealed class SetAction() : WorkflowAction("Set")
         }
 
         engine.Pause(engine.Expand(Instruction.Text(instruction.Data["Question"])),
-            instruction.Options([]));
+            instruction.Options(engine, []));
     }
 
     public override void Respond(WorkflowEngine engine, Instruction instruction, string prompt,

@@ -7,8 +7,8 @@ Run Gotham.exe Start within a MEŽS agent execution. The files init.yaml and
 gotham.yaml are deployed next to the executable. init.yaml defines the startup
 instructions; gotham.yaml defines StartPrompt. Edit these files to change the
 startup sequence or instructions without recompiling. The supplied init.yaml
-asks the task type, Gotham repository root, project override directory and
-environment.
+asks the Gotham repository root, project override directory and environment.
+Task classification belongs to the external workflow.
 Use a physical directory or raw HTTP(S) content root (include the intended
 workflow branch in a raw Git URL). Gotham then loads [workflow]/init.yaml.
 The external workflow must be converted to YAML before it can be used.
@@ -63,7 +63,22 @@ Supported actions:
 | Return | Leave procedure, optionally returning a named variable. |
 | End | End execution. |
 
-Options override the defaults. Local result blocks override inherited Global
+Options override the defaults. Options can be a literal sequence or a directory
+source, for example:
+
+    - Set: environment
+      Question: What is your environment?
+      Options:
+        Root: "[workflowRoot]"
+        Directories: environments
+
+Directory options contain immediate subdirectory names in ordinal order.
+Root can be a physical directory or a raw GitHub repository root including
+the branch, tag or commit. Remote listing uses the public GitHub contents API;
+arbitrary HTTP servers do not provide a standard directory-listing interface.
+New environment directories appear automatically without editing the bootstrap.
+
+Local result blocks override inherited Global
 handlers. Global matches an action, Any, and an outcome. Variables and Global
 handlers are local to the procedure and visible to descendant procedures.
 Print supports variable substitution and works in ordinary instruction blocks
