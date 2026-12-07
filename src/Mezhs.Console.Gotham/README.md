@@ -12,8 +12,8 @@ Task classification belongs to the external workflow.
 Use a physical directory or raw HTTP(S) content root (include the intended
 workflow branch in a raw Git URL). Gotham then loads [workflow]/init.yaml.
 The external workflow must be converted to YAML before it can be used.
-The Gotham root is required and must contain readable workflow/init.md and
-workflow/init.yaml. The project override directory is optional: enter an
+The Gotham root is required and must contain readable workflow/init.yaml.
+The project override directory is optional: enter an
 empty value to omit it. A supplied override must be accessible, but may be
 empty. Raw GitHub directory URLs are checked through the public contents API;
 other HTTP override roots must return a successful HTTP response. Invalid
