@@ -17,23 +17,23 @@ File: src/Mezhs.Agent.Api/Commands/Registry.cs
 
 Mod: CommandDefinition // Keep the existing name, form and behavior metadata. Do not add a parameter-permission flag.
 Mod: All // Keep the existing registrations. Parameter transport is generic and is not configured per command.
-Mod: Collect // Forward content.Parameters for every registered command candidate. Do not reject or gate parameters by command name. Keep the existing structural tag and body validation.
+Mod: Collect // Forward content.Parameters for every registered command candidate. Represent an empty map as null so commands without parameters preserve existing record behavior. Do not reject or gate parameters by command name. Keep the existing structural tag and body validation.
 
 File: src/Mezhs.Agent.Api/Commands/CommandBatchAdapter.cs
 
-Mod: Command // Add the existing normalized parameter dictionary as an optional value. Keep construction without parameters valid.
-Mod: Parse // Forward candidate parameters unchanged without interpreting or filtering them.
+Mod: Command // Add the existing normalized parameter dictionary as an optional value. Use null when no parameters are present so existing two-argument construction and record equality remain valid.
+Mod: Parse // Forward non-empty candidate parameters unchanged without interpreting or filtering them. Preserve null for a command without parameters.
 
 File: src/Mezhs.Agent.Api/Commands/Interpreter.cs
 
-Mod: ExecutionContext // Replace Timeout with the active policy context. Keep execution identity and command index.
-Mod: InterpretAsync // Carry the generic Command through whole-batch validation and pass its body and parameter dictionary to the existing command handler at the original execution slot. Do not interpret or reject parameters in Interpreter. Keep existing behavior dispatch, authorization, attachment staging and completion rules.
-Mod: Result // Add optional result selection information for omitted lines, a selection warning and full-record retrieval guidance. Keep the existing result fields.
+Mod: ExecutionContext // Remove Timeout. Keep only execution identity, trigger message ID and command index. Do not pass the full PolicyContext through shared handler context.
+Mod: InterpretAsync // Carry the generic Command through whole-batch validation and pass its body and parameter dictionary to the existing command handler at the original execution slot. Pass policy.Settings.Limits only to Shell; do not pass the full PolicyContext through shared handler context or to attachment staging. Do not interpret or reject parameters in Interpreter. Keep existing behavior dispatch, authorization, attachment staging and completion rules.
+Mod: Result // Add optional output-selection counts and a selection warning. Keep the existing result fields. AgentPromptBuilder generates full-record retrieval guidance.
 
 File: src/Mezhs.Agent.Api/Commands/Shell.cs
 
-Mod: ExecuteAsync // Accept the command parameter dictionary in addition to the body and context. Resolve and validate SH parameter names and values using policy defaults. Return a failed Result without starting the Executor when an SH parameter is invalid or unsupported. Execute the body with the effective timeout and select the output delivered to the Agent after the Executor returns. Keep these operations in Shell; use private methods if necessary.
-Add: ValidateDefaults // Validate SH policy defaults using the same numeric and regex rules as command parameters. Policy compilation calls this function.
+Mod: ExecuteAsync // Accept the command parameter dictionary and PolicyLimitsSettings in addition to the body and execution context. Resolve and validate SH parameter names and values using the supplied limits. Return a failed Result without starting the Executor when an SH parameter is invalid or unsupported. Execute the body with the effective timeout and select the output delivered to the Agent after the Executor returns. Keep these operations in Shell; use private methods if necessary.
+Add: ValidateDefaults // Accept PolicyLimitsSettings and validate SH policy defaults using the same numeric and regex rules as command parameters. Policy compilation calls this function.
 
 File: src/Mezhs.Agent.Api/Policy/PolicyModels.cs
 
@@ -46,12 +46,12 @@ Add: PolicyLimitsSettings.CommandOutputRegex (string?, default null)
 
 File: src/Mezhs.Agent.Api/Policy/PolicyDecoder.cs
 
-Mod: Compile // Call Shell.ValidateDefaults during compilation. Include defaults in the existing policy snapshot.
+Mod: Compile // Call Shell.ValidateDefaults(settings.Limits) during compilation. Include defaults in the existing policy snapshot.
 Mod: CompileModelInstructions // Describe SH parameters, precedence, current defaults, output selection and retrieval. Keep existing policy and opaque shell body guidance.
 
 File: src/Mezhs.Agent.Api/Services/AgentPromptBuilder.cs
 
-Mod: BuildCommandResults // Include optional selection information outside the output field. Preserve existing result fields and the independent 16,000-character output truncation.
+Mod: BuildCommandResults // Include optional selection information and full-record retrieval guidance outside the output field. Resolve the deployed Executor assembly path with typeof(ExecutorApplication).Assembly.Location and quote it for the host shell. Preserve existing result fields and the independent 16,000-character output truncation.
 
 File: src/Mezhs.Agent.Api/Services/AgentAttachmentStaging.cs
 
@@ -95,7 +95,7 @@ registered tag -> existing parser -> generic command with parameters
 The parser already produces a normalized string parameter dictionary.
 Pass it unchanged through the host candidate and command. Do not parse
 the source again. SH receives the same parameter representation as other
-rich tags. Use an empty dictionary or null for a command without parameters.
+rich tags. Use null for a command without parameters. Registry.Collect converts the parser's empty map to null; non-empty maps pass through unchanged. This preserves existing two-argument Command record construction and equality tests.
 
 ```text
 <SH timeout="180" limit="30" limitStart="5" limitEnd="5" regex="ERROR|WARN">shell text</SH>
@@ -132,6 +132,7 @@ if invalid: return correction; launch no commands
 for each executable slot in original order:
     dispatch the command to its existing function with body,
         parameters and execution context
+    pass policy.Settings.Limits only to Shell
     collect the result
     advance the executable index
 apply existing completion rules
@@ -150,8 +151,8 @@ handling.
 ### SH function
 
 ```text
-Shell.ExecuteAsync(context, body, parameters, cancellationToken):
-    resolve and validate SH parameters using context.Policy
+Shell.ExecuteAsync(context, body, parameters, limits, cancellationToken):
+    resolve and validate SH parameters using PolicyLimitsSettings
     if invalid: return failed Result without execution ID
     id = ExecutorService.Execute(body, workspace, timeout, environment)
     execution = await ExecutorService.WaitAsync(id, cancellationToken)
@@ -235,7 +236,11 @@ lineage.
 
 Give the Agent the existing execution ID and an actual Executor Get
 invocation using the deployed Executor assembly location, with
-shell-appropriate quoting, for example:
+shell-appropriate quoting. AgentPromptBuilder resolves the path from
+`typeof(ExecutorApplication).Assembly.Location`; the Agent project
+already references `Mezhs.Executor`. Do not assume the command working
+directory is the application directory or that Executor is on PATH.
+For example:
 
 ```text
 <SH limit="0" regex="">dotnet "actual/path/Mezhs.Executor.dll" Get 123</SH>
@@ -269,8 +274,10 @@ guidance and selection counts outside the truncated output field.
   shorter and longer explicit timeouts, regex bounds, no matches,
   line endings, empty output, failure evidence and prompt truncation.
 - Verify actual Get in a separately configured isolated instance with
-  filtering and abbreviation enabled; explicit overrides return the
-  full existing record before prompt truncation. Verify durable output,
+  filtering and abbreviation enabled; verify that retrieval guidance
+  uses the deployed assembly path and shell-appropriate quoting. Explicit
+  overrides return the full existing record before prompt truncation.
+  Verify durable output,
   error, status, exit code and original execution count.
 - Verify cancellation, recovery after durable launch and output parity.
 - Run Release build and relevant existing Agent, policy, parser,
@@ -287,6 +294,8 @@ guidance and selection counts outside the truncated output field.
   other command handlers may ignore their dictionary.
 - Do not add a parser, attribute-kind model or second map.
 - SH owns parameter resolution, validation, execution and output selection.
+- Pass only PolicyLimitsSettings to Shell; keep the shared execution context
+  free of policy objects that other handlers do not need.
 - Interpreter retains authorization, order, identity and dispatch only.
 - Add four policy defaults and optional result selection information.
 - Remove the shared timeout member and fixed per-batch SH timeout.
