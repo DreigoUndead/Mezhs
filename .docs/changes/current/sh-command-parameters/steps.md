@@ -508,7 +508,9 @@ Model: GPT-6.2, reasoning effort Unknown
 - Inspect the local repository status and revision using the supplied SH results.
     - Result: The local checkout is main at 1895d378 with an existing uncommitted instructions.yaml modification; no local files were changed.
 - Verify Codegraph availability using the supplied SH results.
-    - Result: The Codegraph CLI is installed and its help output is available. This step used targeted source retrieval; no Codegraph search command was executed in this PlanReview.
+    - Result: The CLI is installed and Codegraph doctor passed. The local project status reported initialized=false; searches returned semantic results with backend unknown and zero native files used, so they located source symbols but did not verify graph dependencies.
+- Compare the committed Codegraph artifact on main and the task branch.
+    - Result: The task-branch graph includes the four task documents and an updated file-edge index; this does not change the local CLI status or establish local graph-backed verification.
 - Inspect the task branch against main.
     - Result: The branch was eight commits ahead and zero behind before these review corrections; only task documents were changed.
 - Check independent-agent handoff capability.
