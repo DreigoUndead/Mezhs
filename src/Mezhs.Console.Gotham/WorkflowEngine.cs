@@ -20,12 +20,12 @@ internal sealed class WorkflowEngine(WorkflowState state, Action<InstructionResu
         return new WorkflowState { Frames = [frame] };
     }
 
-    public string Start()
+    public string Start(bool interactive = false)
     {
         var path = Path.Combine(AppContext.BaseDirectory, "gotham.yaml");
         var configuration = new DeserializerBuilder().Build()
             .Deserialize<Dictionary<string, string>>(File.ReadAllText(path));
-        _output.AppendLine(configuration["StartPrompt"].TrimEnd());
+        _output.AppendLine(configuration[interactive ? "InteractiveStartPrompt" : "StartPrompt"].TrimEnd());
         return Advance();
     }
 
@@ -102,11 +102,11 @@ internal sealed class WorkflowEngine(WorkflowState state, Action<InstructionResu
 
     internal void Print(string text) => _output.AppendLine(text);
 
-    internal void Pause(string prompt, string[] options)
+    internal void Pause(string prompt, string[] options, bool requiresResult = false)
     {
         state.Pending = new PendingInstruction
         {
-            Prompt = prompt, Options = options
+            Prompt = prompt, Options = options, RequiresResult = requiresResult
         };
         Print(prompt);
         for (var i = 0; i < options.Length; i++)
