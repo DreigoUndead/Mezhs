@@ -62,3 +62,9 @@
   and is checked for access only. Empty override candidates are skipped.
   Added regression scenarios for rejection, retry, empty overrides, fallback
   and remote directory URL construction. Runtime verification is outstanding.
+
+- Owner approved YAML-only startup validation after cross-repository review.
+  Removed the init.md requirement and updated the regression fixture to use
+  only init.yaml. Missing init.yaml still rejects the main root. The optional
+  override validation and interactive mode are unchanged. Runtime verification
+  remains outstanding.
