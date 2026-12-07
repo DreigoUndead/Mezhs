@@ -9,10 +9,13 @@ version, changelog entry and tag.
   version, regardless of its commits, fixes or review cycles.
 - Planning-only changes do not create a release.
 - Do not modify [VERSION](../../VERSION) or
-  [CHANGELOG.md](../../CHANGELOG.md), or create release tags,
-  on development branches.
+  [CHANGELOG.md](../../CHANGELOG.md) in development commits.
 - Propose a bump type (MAJOR, MINOR or PATCH), but determine
   the actual version from the latest `main` at release time.
+- Include all release metadata in the release commit.
+- Publish main and its v<version> release tag atomically.
+- Never increment the version twice for the same task.
+- Announce releases only after verified publication.
 
 Use semantic versioning appropriate to the project.
 Normally, compatible features receive MINOR bumps and fixes
@@ -50,20 +53,3 @@ Do not claim tests passed unless they were run and passed.
 Distinguish checks of the final revision from checks of
 earlier revisions. Record accepted verification exceptions
 rather than silently presenting incomplete testing as PASS.
-
-## Release finalization
-
-1. Read the current version from `main` and determine the
-   next version.
-2. Update `VERSION` and add one `CHANGELOG.md` entry covering
-   the entire approved task.
-3. Include the release metadata in the approved merge when
-   possible. Otherwise, create one immediate finalization
-   commit on `main`.
-4. Verify the finalized metadata, then tag the final release
-   commit as `v<version>`.
-
-Do not tag or announce a release before finalization succeeds.
-
-If finalization is retried, check whether the release already
-exists before making changes. Never bump twice for the same task.

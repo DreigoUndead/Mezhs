@@ -334,7 +334,7 @@ test("typed GFM task lists and semantic table headers remain accessible", () => 
 });
 
 test("the documented one-state radio example is accepted by the canonical grammar", () => {
-  const documented = fs.readFileSync(path.join(root, ".docs/reference/supported-rich-ui.md"), "utf8").replace(/\r\n/g, "\n");
+  const documented = fs.readFileSync(path.join(root, ".docs/architecture/SupportedRichUi.md"), "utf8").replace(/\r\n/g, "\n");
   const questionSection = documented.split("## Radio question")[1]?.split("## Raw editors")[0];
   assert.ok(questionSection, "Model instructions must contain the radio question section");
   const sample = questionSection.match(/```mdx\n([\s\S]*?)\n```/)?.[1];

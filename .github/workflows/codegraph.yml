@@ -2,10 +2,8 @@ name: Regenerate Codegraph
 
 on:
   push:
-    branches-ignore:
-      - main
-    paths-ignore:
-      - '.agents/codegraph/graph.json'
+    branches:
+      - '**'
 
 permissions:
   contents: write

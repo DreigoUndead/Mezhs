@@ -35,7 +35,7 @@ Make existing Agent API policy and completion behavior ready for subsequent sand
 - src/Mezhs.Agent.Api/Policy/PolicyEvaluationService.cs — uses durable shell evidence and correlation; avoid duplicate stores.
 - src/Mezhs.Agent.Api/Commands/Parser.cs, Registry.cs and Interpreter.cs — preserve the existing restricted uppercase-command parser, escaped text and execution ordering.
 - src/Mezhs.Agent.Api/Persistence/AgentStore.cs, Models/AgentModels.cs and current Agent API tests — persisted policy snapshots and recovery.
-- Consult .docs/specifications/current/agent-runtime.md and existing tests before editing.
+- Consult .docs/architecture/AgentRuntime.md and existing tests before editing.
 
 ## Acceptance criteria
 

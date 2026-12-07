@@ -1,6 +1,6 @@
 # ChatGPT browser integrations: diagnostics and known risks
 
-This is a **debugging reference**, not a stable upstream protocol specification. Last investigated 2026-10-13/14; see [PR #21](https://github.com/DreigoUndead/Mezhs/pull/21) and Git history for incident detail. Before changing behavior, follow Gotham's [systematic-debugging](https://github.com/DreigoUndead/Gotham/blob/main/skills/systematic-debugging/SKILL.md), [software-change](https://github.com/DreigoUndead/Gotham/blob/main/skills/software-change/SKILL.md) and [repository-change-workflow](https://github.com/DreigoUndead/Gotham/blob/main/skills/repository-change-workflow/SKILL.md).
+This is a **debugging reference**, not a stable upstream protocol specification. Last investigated 2026-10-13/14; see [PR #21](https://github.com/DreigoUndead/Mezhs/pull/21) and Git history for incident detail. Before changing behavior, follow the applicable Gotham workflow for debugging and change implementation.
 
 ## Two distinct integrations
 
