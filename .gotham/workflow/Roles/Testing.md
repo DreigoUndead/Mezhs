@@ -1,6 +1,6 @@
 # Testing
 
-- Ask: Is live application testing applicable to this project?
+- Ask: Is live application testing applicable to this task?
     - No:
         - Execute: [workflow]/Owner/Escalate.md
 
