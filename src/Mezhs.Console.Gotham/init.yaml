@@ -1,5 +1,5 @@
 - Set: workflowRoot
-  Question: What is the URL or physical address to the Gotham repository root? For a URL, use the raw content URL including the workflow branch.
+  Question: What is the URL or physical address to the Gotham repository root? For GitHub, use a tree URL or raw content URL including the workflow branch.
 - Set: projectWorkflowRoot
   Question: What is the URL or physical address to the project workflow root (the project override directory)? Leave empty if there are no project overrides.
 - Set: environment
