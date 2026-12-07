@@ -15,3 +15,5 @@ Traced the failure to the ChatGPT account integration's exact-turn read after su
 Execution: `agent_retry_plan_review`
 
 Independent review identified gaps in exact reply matching, prior worker cleanup, and restart after partial response persistence. Updated the design with those checks. Scoped the first Agent Retry to read-only recovery of the submitted turn.
+
+Independent follow-up review of `9043a961` confirmed the changes and found no remaining blocker. Owner approval is pending.
