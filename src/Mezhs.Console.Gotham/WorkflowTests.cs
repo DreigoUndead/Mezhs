@@ -24,7 +24,6 @@ internal static class WorkflowTests
         File.WriteAllText(Path.Combine(directory, "environments", "not-an-environment.txt"), "");
         try
         {
-            File.WriteAllText(Path.Combine(workflow, "init.md"), "# init");
             File.WriteAllText(Path.Combine(workflow, "init.yaml"), """
                 Global:
                   Do:
@@ -163,21 +162,18 @@ internal static class WorkflowTests
         var incompleteRoot = Path.Combine(directory, "incomplete");
         var incompleteWorkflow = Path.Combine(incompleteRoot, "workflow");
         Directory.CreateDirectory(incompleteWorkflow);
-        File.WriteAllText(Path.Combine(incompleteWorkflow, "init.yaml"), "- End");
+        File.WriteAllText(Path.Combine(incompleteWorkflow, "other.yaml"), "- End");
 
         var first = store.Start(id, directory);
         Reject(() => store.Response(id, "", null), "required");
         Reject(() => store.Response(id, missingRoot, null), "Cannot access workflow root");
-        Reject(() => store.Response(id, incompleteRoot, null), "init.md");
-        File.Delete(Path.Combine(incompleteWorkflow, "init.yaml"));
-        File.WriteAllText(Path.Combine(incompleteWorkflow, "init.md"), "# init");
         Reject(() => store.Response(id, incompleteRoot, null), "init.yaml");
         if (store.Start(id, directory) != first)
             throw new Exception("Invalid main root advanced the workflow.");
 
         var second = store.Response(id, directory, null);
         Reject(() => store.Response(id, missingRoot, null), "Cannot access workflow root");
-        Reject(() => store.Response(id, Path.Combine(incompleteWorkflow, "init.md"), null),
+        Reject(() => store.Response(id, Path.Combine(incompleteWorkflow, "other.yaml"), null),
             "Cannot access workflow root");
         if (store.Start(id, directory) != second)
             throw new Exception("Invalid project override advanced the workflow.");
