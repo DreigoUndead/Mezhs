@@ -1576,6 +1576,14 @@
       "from": 122,
       "to": {
         "type": "external",
+        "name": "System.Security.Cryptography"
+      },
+      "raw": "System.Security.Cryptography"
+    },
+    {
+      "from": 122,
+      "to": {
+        "type": "external",
         "name": "System.Text"
       },
       "raw": "System.Text"
@@ -4995,6 +5003,22 @@
         "name": "Mezhs.Browser"
       },
       "raw": "Mezhs.Browser"
+    },
+    {
+      "from": 244,
+      "to": {
+        "type": "external",
+        "name": "System.Diagnostics"
+      },
+      "raw": "System.Diagnostics"
+    },
+    {
+      "from": 244,
+      "to": {
+        "type": "external",
+        "name": "System.Net"
+      },
+      "raw": "System.Net"
     },
     {
       "from": 244,
