@@ -27,6 +27,11 @@ public sealed class BrowserHttpExecutor(IChatBrowserTransport transport)
                 progress => report?.Invoke(new HttpTransferProgress(progress.State, progress.Detail)),
                 token));
 
+    public Task<BrowserImageDimensions> ReadImageDimensionsAsync(
+        string localPath, string contentType, CancellationToken cancellationToken) =>
+        transport.InvokeAsync<BrowserImageDimensions>(
+            "imageDimensions", new { localPath, contentType }, cancellationToken);
+
     public Task<BrowserBinaryTransferResult> TransferAsync(
         BrowserBinaryTransferRequest request,
         Action<BrowserOperationProgress>? reportProgress = null,
@@ -104,3 +109,5 @@ public sealed record BrowserBinaryTransferRequest(
 
 public sealed record BrowserBinaryTransferResult(
     long Size, int StatusCode, string? LocalPath = null, string? ContentType = null);
+
+public sealed record BrowserImageDimensions(int Width, int Height);

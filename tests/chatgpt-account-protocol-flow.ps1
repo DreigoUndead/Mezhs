@@ -43,13 +43,15 @@ await TestPostFailureNeverReplays();
 await TestKnownConversationStreamInterruptionReconciles();
 await TestAuthorizationFailureNeverReplays();
 await TestMalformedEventIsNeverSilentlyReconciled();
-// Minimal headers exercise each previously supported image layout.
-await TestImageUploadAndDownload("png", [0,80,78,71,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,3]);
-await TestImageUploadAndDownload("gif", [71,73,70,0,0,0,2,0,3,0]);
-await TestImageUploadAndDownload("jpeg", [255,216,255,192,0,9,8,0,3,0,2,0]);
-await TestImageUploadAndDownload("webp", WebpHeader("VP8X", [1,0,0,2,0,0], 24));
-await TestImageUploadAndDownload("webp", WebpHeader("VP8 ", [2,0,3,0], 26));
-await TestImageUploadAndDownload("webp", WebpHeader("VP8L", [47,1,128,0,0], 20));
+var fixtures = args[0];
+foreach (var (name, format) in new[] { ("sample.png", "png"), ("sample.gif", "gif"),
+    ("sample.jpg", "jpeg"), ("progressive.jpg", "jpeg"), ("large-metadata.jpg", "jpeg"),
+    ("lossy.webp", "webp"), ("lossless.webp", "webp"), ("alpha.webp", "webp"), ("sample.bmp", "bmp") })
+    await TestImageUploadAndDownload(format, File.ReadAllBytes(Path.Combine(fixtures, name)));
+await TestMixedInput(fixtures);
+await TestMetadataFailure(fixtures, new BrowserImageDimensions(0, 3), false);
+await TestMetadataFailure(fixtures, null, false);
+await TestMetadataFailure(fixtures, new BrowserImageDimensions(2, 3), true);
 await TestSandboxOutputDownload();
 await TestSandboxOutputFailure();
 await TestUploadRejectsStaleSseProcessingEvent();
@@ -384,15 +386,6 @@ static async Task TestMalformedEventIsNeverSilentlyReconciled()
         "Malformed stream was incorrectly treated as a recoverable network interruption.");
 }
 
-static byte[] WebpHeader(string kind, byte[] dimensions, int offset)
-{
-    var bytes = new byte[30];
-    System.Text.Encoding.ASCII.GetBytes("RIFF").CopyTo(bytes, 0);
-    System.Text.Encoding.ASCII.GetBytes("WEBP" + kind).CopyTo(bytes, 8);
-    dimensions.CopyTo(bytes, offset);
-    return bytes;
-}
-
 static async Task TestImageUploadAndDownload(string format, byte[] bytes)
 {
     var host = new FakeHost { WithFiles = true };
@@ -417,13 +410,64 @@ static async Task TestImageUploadAndDownload(string format, byte[] bytes)
         var message = submitted.RootElement.GetProperty("messages")[0];
         var pointer = message.GetProperty("content").GetProperty("parts")[0];
         var attachment = message.GetProperty("metadata").GetProperty("attachments")[0];
-        foreach (var item in new[] { pointer, attachment })
-            Verify(item.GetProperty("width").GetInt32() == 2 &&
-                item.GetProperty("height").GetInt32() == 3, format + " dimensions changed");
+        Verify(pointer.GetProperty("width").GetInt32() == 2 &&
+            pointer.GetProperty("height").GetInt32() == 3, format + " dimensions changed");
+        Verify(!attachment.TryGetProperty("width", out _) && !attachment.TryGetProperty("height", out _),
+            "duplicate attachment dimensions retained");
+        Verify(host.MetadataCalls == 1, "image metadata operation missing");
         Verify(result.Files is { Count: 1 } && result.Files[0].Path == output,
             "download artifact path was not propagated");
     }
     finally { File.Delete(image); File.Delete(output); }
+}
+
+static async Task TestMixedInput(string fixtures)
+{
+    var host = new FakeHost();
+    var document = Path.GetTempFileName();
+    var image = Path.Combine(fixtures, "sample.png");
+    try
+    {
+        await File.WriteAllTextAsync(document, "ordinary attachment");
+        await using var integration = NewIntegration(host);
+        await integration.PromptAsync(Chat(), new PromptRequest(integration.CreateMessageId(),
+            "mixed input", null, [new IntegrationInputFile("doc", document, "document.txt",
+                "", new FileInfo(document).Length), new IntegrationInputFile("image", image,
+                "sample.png", "image/png", new FileInfo(image).Length)]));
+        using var submitted = JsonDocument.Parse(host.SubmittedBody!);
+        var message = submitted.RootElement.GetProperty("messages")[0];
+        var parts = message.GetProperty("content").GetProperty("parts");
+        var attachments = message.GetProperty("metadata").GetProperty("attachments");
+        Verify(host.MetadataCalls == 1, "document was passed to image metadata reader");
+        Verify(attachments.GetArrayLength() == 2 && parts.GetArrayLength() == 2,
+            "mixed input mapping changed");
+        Verify(attachments[0].GetProperty("mimeType").GetString() == "application/octet-stream",
+            "unknown MIME fallback lost");
+        Verify(parts[0].GetProperty("content_type").GetString() == "image_asset_pointer" &&
+            parts[1].GetString() == "mixed input", "mixed input content changed");
+        Verify(host.Transfers.Count(t => t.Action == "upload") == 2, "mixed uploads missing");
+    }
+    finally { File.Delete(document); }
+}
+
+static async Task TestMetadataFailure(string fixtures, BrowserImageDimensions? dimensions, bool cancel)
+{
+    using var cancellation = new CancellationTokenSource();
+    var host = new FakeHost { Dimensions = dimensions };
+    if (cancel) host.OnMetadata = cancellation.Cancel;
+    var image = Path.Combine(fixtures, "sample.png");
+    await using var integration = NewIntegration(host);
+    try
+    {
+        await integration.PromptAsync(Chat(), new PromptRequest(integration.CreateMessageId(),
+            "image", null, [new IntegrationInputFile("image", image, "sample.png", "image/png",
+                new FileInfo(image).Length)]), cancellation.Token);
+        throw new Exception("Invalid or cancelled metadata was accepted.");
+    }
+    catch (OperationCanceledException) when (cancel) { }
+    catch (InvalidOperationException e) when (!cancel && e.Message.Contains("invalid image")) { }
+    Verify(host.MetadataCalls == 1 && host.Posts == 0 && host.Transfers.Count == 0 &&
+        !host.Calls.Any(c => c.Path == "/backend-api/files"), "Metadata failure registered or uploaded an image.");
 }
 
 static async Task TestSandboxOutputDownload()
@@ -517,7 +561,9 @@ sealed class FakeHost : IBrowserIntegrationHost
     public string StreamConversationId = "conv-1";
     public bool StreamReply, StreamAnalysis, HideStreamReplyViaPatch, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery;
     public Func<HttpTransportRequest, CancellationToken, Task>? BeforeStream;
-    public int Posts;
+    public int Posts, MetadataCalls;
+    public BrowserImageDimensions? Dimensions = new(2, 3);
+    public Action? OnMetadata;
     public List<HttpTransportRequest> Calls { get; } = [];
     public List<Transfer> Transfers { get; } = [];
     public string GetConnectionRoot(string _) => Path.GetTempPath();
@@ -546,6 +592,17 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
             var req = (HttpTransportRequest)arguments!;
             host.Calls.Add(req);
             return Result<TResult>(Http(req));
+        }
+        if (operation == "imageDimensions")
+        {
+            host.MetadataCalls++;
+            var metadata = JsonSerializer.SerializeToElement(arguments, Json);
+            Verify(File.Exists(metadata.GetProperty("localPath").GetString()), "metadata source missing");
+            Verify(metadata.GetProperty("contentType").GetString()!.StartsWith("image/"), "wrong metadata MIME");
+            Verify(!host.Calls.Any(c => c.Path == "/backend-api/files") || host.Transfers.Count > 0,
+                "metadata must precede image registration");
+            host.OnMetadata?.Invoke();
+            return Result<TResult>(host.Dimensions!);
         }
         if (operation == "binaryTransfer")
         {
@@ -730,7 +787,7 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
 }
 '@ | Set-Content (Join-Path $dir 'Program.cs') -Encoding UTF8
 
-  dotnet run --project (Join-Path $dir 'Protocol.csproj') -c Release
+  dotnet run --project (Join-Path $dir 'Protocol.csproj') -c Release -- (Join-Path $PSScriptRoot fixtures/image-dimensions)
   if ($LASTEXITCODE -ne 0) { throw "ChatGPT typed C# protocol probe failed: $LASTEXITCODE" }
 }
 finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }

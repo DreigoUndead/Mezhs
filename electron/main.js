@@ -9,6 +9,7 @@ const {
 const { invokeDiagnostic } = require("./diagnostics");
 const { executeBrowserHttp } = require("./browser-http");
 const { executeBinaryTransfer } = require("./browser-transfer");
+const { registerImageDimensionsScheme, readImageDimensions, disposeImageDimensions } = require("./image-dimensions");
 
 let browserModule = null;
 let authenticatedSession = null;
@@ -81,7 +82,8 @@ function acknowledgeOperationEvents(state, after) {
 const parentProcessId = Number(process.env.MEZHS_PARENT_PROCESS_ID || 0);
 const browserPreload = path.join(__dirname, "browser-preload.js");
 
-app.commandLine.appendSwitch("no-sandbox");
+registerImageDimensionsScheme();
+app.on("before-quit", disposeImageDimensions);
 app.commandLine.appendSwitch("disable-gpu");
 app.commandLine.appendSwitch("disable-gpu-compositing");
 app.commandLine.appendSwitch("disable-software-rasterizer");
@@ -391,10 +393,12 @@ function writeJson(response, status, value) {
 
 function queueProviderOperation(request) {
   const operationId = randomUUID();
-  const contextId = typeof request.contextId === "string" && request.contextId.trim()
+  const local = request.operation === "imageDimensions";
+  const contextId = !local && typeof request.contextId === "string" && request.contextId.trim()
     ? request.contextId : null;
-  const ephemeral = request.ephemeral === true;
+  const ephemeral = !local && request.ephemeral === true;
   const state = {
+    local,
     status: "queued", result: undefined, error: null, code: null, progress: null,
     cancelled: false, contextId, ephemeral, pending: null,
     messageId: typeof request.arguments?.messageId === "string"
@@ -410,6 +414,11 @@ function queueProviderOperation(request) {
     let context;
     try {
       state.status = "running";
+      if (local) {
+        state.result = await readImageDimensions({ ...request.arguments, signal: state.abortController.signal });
+        if (!state.cancelled) state.status = "completed";
+        return;
+      }
       state.pending = contextPromise(contextId, ephemeral);
       context = await state.pending;
       if (state.cancelled || context.closed) return;
@@ -437,7 +446,7 @@ function queueProviderOperation(request) {
       if (!state.cancelled) {
         const safeCode = typeof error?.code === "string" &&
           /^[a-z0-9_-]{1,80}$/i.test(error.code) ? error.code : null;
-        state.error = String(error?.stack ?? error);
+        state.error = local ? String(error?.message ?? "Image metadata failed.") : String(error?.stack ?? error);
         state.code = safeCode;
         if (safeCode === "stream_delivery_failed")
           state.progress = streamFailureProgress(error);
@@ -463,7 +472,7 @@ function findActiveProviderTurn(contextId, messageId) {
 // This is strictly one in-flight operation; never stop by account, session, or
 // conversation alone. A successful local request is not proof of remote stop.
 async function stopProviderOperation(state) {
-  if (!state || state.cancelled || state.status !== "running" || !state.dispatched)
+  if (!state || state.local || state.cancelled || state.status !== "running" || !state.dispatched)
     return { outcome: "notActive" };
   if (!state.stopPromise) {
     state.stopPromise = (async () => {

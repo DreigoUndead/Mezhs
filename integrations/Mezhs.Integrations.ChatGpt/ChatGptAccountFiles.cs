@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -30,10 +29,13 @@ internal static class ChatGptAccountFiles
                 throw new InvalidOperationException("ChatGPT input file is missing or exceeds 100 MiB.");
             var contentType = string.IsNullOrWhiteSpace(file.ContentType)
                 ? "application/octet-stream" : file.ContentType;
-            var (width, height) = await ReadImageDimensions(file.Path, contentType, cancellationToken);
             var isImage = contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
-            if (isImage && (width is null || height is null || width < 1 || height < 1))
+            var dimensions = isImage
+                ? await http.ReadImageDimensionsAsync(file.Path, contentType, cancellationToken)
+                : null;
+            if (isImage && (dimensions is null || dimensions.Width < 1 || dimensions.Height < 1))
                 throw new InvalidOperationException("Unsupported or invalid image format or dimensions.");
+            cancellationToken.ThrowIfCancellationRequested();
             var useCase = isImage ? "multimodal" : "my_files";
 
             var created = await http.CallAsync(new HttpEndpoint<JsonObject, JsonElement>(
@@ -79,7 +81,7 @@ internal static class ChatGptAccountFiles
                 }, cancellationToken: cancellationToken);
             VerifyProcessing(processed, fileId);
             uploads.Add(new ChatGptUploadedFile(fileId, file.Name, contentType,
-                info.Length, width, height));
+                info.Length, dimensions?.Width, dimensions?.Height));
         }
         return uploads;
     }
@@ -215,58 +217,5 @@ internal static class ChatGptAccountFiles
         if (failed || !ready)
             throw new InvalidOperationException(
                 "ChatGPT file processing did not confirm success.");
-    }
-
-    private static async Task<(int? Width, int? Height)> ReadImageDimensions(
-        string path, string contentType, CancellationToken cancellationToken)
-    {
-        if (!contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
-            return (null, null);
-        await using var input = File.OpenRead(path);
-        var header = new byte[(int)Math.Min(input.Length, 256 * 1024)];
-        var read = await input.ReadAtLeastAsync(header, header.Length,
-            false, cancellationToken: cancellationToken);
-        var bytes = header.AsSpan(0, read);
-        if (contentType == "image/png" && bytes.Length >= 24 &&
-            bytes[1..4].SequenceEqual("PNG"u8))
-            return (BinaryPrimitives.ReadInt32BigEndian(bytes[16..20]),
-                BinaryPrimitives.ReadInt32BigEndian(bytes[20..24]));
-        if (contentType == "image/gif" && bytes.Length >= 10 &&
-            bytes[..3].SequenceEqual("GIF"u8))
-            return (BinaryPrimitives.ReadUInt16LittleEndian(bytes[6..8]),
-                BinaryPrimitives.ReadUInt16LittleEndian(bytes[8..10]));
-        if (contentType == "image/jpeg" && bytes.Length >= 10 &&
-            bytes[0] == 0xff && bytes[1] == 0xd8)
-        {
-            for (var index = 2; index + 9 < bytes.Length;)
-            {
-                if (bytes[index] != 0xff) break;
-                var marker = bytes[index + 1];
-                if (marker is 0xda or 0xd9) break;
-                var length = BinaryPrimitives.ReadUInt16BigEndian(bytes[(index + 2)..]);
-                if (length < 2) break;
-                if (marker is 0xc0 or 0xc1 or 0xc2 or 0xc3)
-                    return (BinaryPrimitives.ReadUInt16BigEndian(bytes[(index + 7)..]),
-                        BinaryPrimitives.ReadUInt16BigEndian(bytes[(index + 5)..]));
-                index += 2 + length;
-            }
-        }
-        if (contentType == "image/webp" && bytes.Length >= 30 &&
-            bytes[..3].SequenceEqual("RIF"u8) && bytes[8..11].SequenceEqual("WEB"u8))
-        {
-            if (bytes[12..16].SequenceEqual("VP8X"u8))
-            {
-                var width = 1 + (bytes[24] | bytes[25] << 8 | bytes[26] << 16);
-                var height = 1 + (bytes[27] | bytes[28] << 8 | bytes[29] << 16);
-                return (width, height);
-            }
-            if (bytes[12..16].SequenceEqual("VP8 "u8))
-                return (BinaryPrimitives.ReadUInt16LittleEndian(bytes[26..]) & 0x3fff,
-                    BinaryPrimitives.ReadUInt16LittleEndian(bytes[28..]) & 0x3fff);
-            if (bytes[12..16].SequenceEqual("VP8L"u8) && bytes[20] == 0x2f)
-                return (1 + ((bytes[22] & 0x3f) << 8 | bytes[21]),
-                    1 + ((bytes[24] & 0x0f) << 10 | bytes[23] << 2 | bytes[22] >> 6));
-        }
-        return (null, null);
     }
 }

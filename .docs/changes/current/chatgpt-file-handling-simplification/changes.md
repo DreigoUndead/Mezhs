@@ -20,3 +20,10 @@ Execution: exec_45dac9ca58dd43b1900d00de3681f443
 Execution: exec_5aba141bdb4d4022a2cf9bcff81cc53f
 
 - Owner accepted option A: remove the global no-sandbox switch; retain sandbox: false for existing provider windows and popups; enable and verify the metadata renderer sandbox. Verify deployment compatibility on Windows and Linux. Do not weaken the sandbox or waive other gates.
+
+### 2026-12-07 — #7 — Development
+
+Execution: exec_4026a9fd6f1b4f13aca8d4ed98c3aafc
+
+- Owner accepted option A: replace the hard decoded-memory-bound requirement with the effective renderer sandbox, serialized execution, 2 MiB metadata input limit and five-second deadline.
+- Keep process-tree resource measurements and mandatory Linux verification. Do not claim a hard decoded-memory bound.

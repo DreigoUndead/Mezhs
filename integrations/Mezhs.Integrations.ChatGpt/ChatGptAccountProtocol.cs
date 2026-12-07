@@ -166,11 +166,6 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
                 ["id"] = file.Id, ["name"] = file.Name,
                 ["mimeType"] = file.ContentType, ["size"] = file.Size
             };
-            if (file.Width is not null)
-            {
-                attachment["width"] = file.Width;
-                attachment["height"] = file.Height;
-            }
             attachments.Add(attachment);
         }
         parts.Add(request.Text);

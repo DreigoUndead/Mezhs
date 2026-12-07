@@ -193,3 +193,13 @@ Confirmed the previous corrections: electron/main.js:84 globally disables sandbo
 Outstanding development gates: establish an enforceable safe resource bound, not only compressed-byte limits or measurements; escalate if no safe mechanism exists. Verify effective sandboxing, Windows and Linux runtime behavior, concurrent operation isolation, cancellation and all final isolated live acceptance criteria. The native authenticated composer trace remains incomplete and was explicitly accepted for the Design gate only. No runtime tests or production changes in this review. No guarantee of zero decoding, universal format support or a decoded-memory bound is established.
 
 Owner implementation approval pending. No development handoff before approval.
+
+### #7 — Development
+
+Execution: exec_29e239b6fcea406fad1b0b1f25502bdc
+
+Reconciled the operating branch with main 433f57cd in local merge b5621fa1. Regenerated the conflicting generated codegraph. Implemented the typed local Chromium metadata operation, isolated helper and attachment mapping changes. Removed the C# format-specific parser. Main checkout unchanged.
+
+Windows verification: typed protocol PASS (14465); real Electron host PASS (14467, 14474); Release build PASS with unrelated WhatsApp warning and npm audit warnings (14469); selected Node tests 88/88 PASS and architecture probe PASS (14470). Effective Windows helper sandbox confirmed. Ten valid image fixtures, mixed input, invalid and missing metadata, cancellation, provider isolation and output download covered. Five repeated valid 8192 x 8192 PNG operations: 65303 compressed bytes, baseline 717384 KiB, sampled peak 718044 KiB, retained 718076 KiB (14474). This is not a hard memory bound. Further runtime coverage remains pending.
+
+Owner decision exec_4026a9fd6f1b4f13aca8d4ed98c3aafc: accept the revised resource controls as recorded in changes.md and design.md. Linux remains mandatory. Both Docker engine endpoints unavailable (14468, 14472, 14480). No Linux result, final live acceptance or independent review claimed.
