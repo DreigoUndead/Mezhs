@@ -1,104 +1,97 @@
 # Design
 
 Baseline: main at 1895d378af7abbfd7754130be37545d48dad8b19.
-The operating branch has no production-code changes relative to this revision.
 Use the specification in this directory. Do not use the old branch design.
 
 ## Structural changes
 
-File: src/Mezhs.Api/RichUi/RichTagRegistry.cs
+File: src/Mezhs.Api/RichUi/RichParseResult.cs
 
-Add: RichAttributeKind (Quoted, Number, Boolean, Structured, Flag) // Identify the existing attribute value forms without another parser.
-Mod: RichTagContent // Include a host-only map of attribute names to their value kinds. Keep the existing string Parameters map for UI handlers.
+Mod: RichCommandCandidate // Add an optional parameter dictionary of the existing string value type.
 
 File: src/Mezhs.Api/RichUi/RichDocumentParser.cs
 
-Mod: TryParseAttributes, DispatchTag, DispatchDirectHandlers // Record the value kind in the existing attribute reader and pass it to both dispatch paths. Keep the existing grammar, bounds, duplicate detection and UI attribute values.
-Mod: AddCommandCandidate // Accept optional validated attribute data for a host candidate.
-
-File: src/Mezhs.Api/RichUi/RichParseResult.cs
-
-Mod: RichCommandCandidate // Add optional attribute values and kinds. Use null for candidates without attributes. Keep host candidates out of the frontend document.
+Mod: AddCommandCandidate // Accept the existing parsed parameter dictionary and forward it to the host candidate. Do not change attribute parsing, dispatch, UI projection, eligibility or the frontend document.
 
 File: src/Mezhs.Agent.Api/Commands/Registry.cs
 
-Mod: Collect // Forward SH attributes to the host candidate. Continue to reject attributes on ATTACH and DONE, and self-closing host commands. Do not validate SH parameter values here. Keep the existing definitions, body matching and eligibility rules.
+Mod: CommandDefinition // Add a flag that permits parameters on a command.
+Mod: All // Permit parameters on SH. Keep ATTACH and DONE unchanged.
+Mod: Collect // Forward the existing parameter dictionary for eligible commands. Reject parameters on commands that do not permit them. Keep the existing tag syntax and body rules.
 
 File: src/Mezhs.Agent.Api/Commands/CommandBatchAdapter.cs
 
-Mod: Command // Add optional candidate attribute data; retain the plain two-argument construction.
-Mod: Parse // Copy attributes with the existing body and source span handling. Keep whole-batch structural validation and DONE sequencing.
+Mod: Command // Add optional parameters. Keep existing construction without parameters valid.
+Mod: Parse // Forward candidate parameters without interpreting them.
 
-File: src/Mezhs.Agent.Api/Commands/ShellParameters.cs (new)
+File: src/Mezhs.Agent.Api/Commands/Interpreter.cs
 
-Add: ShellParameters(int TimeoutSeconds, int Limit, int LimitStart, int LimitEnd, Regex? Filter) // Effective values for one execution.
-Add: Resolve(optional command attributes, PolicyLimitsSettings defaults) // Check the five supported names, value kinds, ranges, regex syntax and preview compatibility. Return effective values or a parameter error before shell launch.
-Add: ValidateFilter(string? pattern) // Construct the bounded regex; share the validation with policy compilation.
+Mod: ExecutionContext // Replace Timeout with the active policy context. Keep execution identity and command index.
+Mod: InterpretAsync // Carry the generic Command through whole-batch validation and pass its body and parameters to the registered command function at the original execution slot. Do not interpret SH parameter names, values, defaults or output selection in Interpreter. Keep existing behavior dispatch, authorization, attachment staging and completion rules.
+Mod: Result // Add optional result selection information for omitted lines, a selection warning and full-record retrieval guidance. Keep the existing result fields.
+
+File: src/Mezhs.Agent.Api/Commands/Shell.cs
+
+Mod: ExecuteAsync // Accept the command parameters in addition to the body and context. Resolve and validate SH parameters using policy defaults. Return a failed Result without starting the Executor when a parameter is invalid. Execute the body with the effective timeout and select the output delivered to the Agent after the Executor returns. Keep these operations in Shell; use private methods if necessary.
+Add: ValidateDefaults // Validate SH policy defaults using the same numeric and regex rules as command parameters. Policy compilation calls this function.
 
 File: src/Mezhs.Agent.Api/Policy/PolicyModels.cs
 
-Mod: PolicyLimitsSettings.CommandTimeoutSeconds // Change the missing-value fallback from 120 to 60; retain the existing positive ushort configuration contract.
+Mod: PolicyLimitsSettings.CommandTimeoutSeconds // Change the missing-value fallback from 120 to 60. Keep the positive ushort configuration contract.
 Add: PolicyLimitsSettings.CommandOutputLimit (int, default 0)
 Add: PolicyLimitsSettings.CommandOutputLimitStart (int, default 10)
 Add: PolicyLimitsSettings.CommandOutputLimitEnd (int, default 10)
 Add: PolicyLimitsSettings.CommandOutputRegex (string?, default null)
- // Read through the existing Configuration container. Numeric output values must be nonnegative. Preserve an empty regex string as no filter.
+ // Read through the existing Configuration container.
 
 File: src/Mezhs.Agent.Api/Policy/PolicyDecoder.cs
 
-Mod: Compile // Validate the configured output defaults and regex during policy compilation. Include defaults in the existing policy snapshot. Do not change authorization or completion rules.
-Mod: CompileModelInstructions // Describe SH parameters, exact supported attribute names, precedence, current effective policy defaults, result selection, and full-record retrieval. Keep opaque shell body guidance.
-
-File: src/Mezhs.Agent.Api/Commands/Interpreter.cs
-
-Mod: ExecutionContext // Remove Timeout. Keep the parent execution, trigger message ID and command index. SH parameters own the effective timeout; attachment staging does not need it.
-Mod: InterpretAsync // Carry SH attributes through the existing whole-batch structural/policy validation. Resolve them at the shell's execution slot. Return a failed command Result for a semantic parameter error without calling Executor. Keep the slot index and continue the existing command order.
-Mod: Result // Add optional output selection information (filtered line count, abbreviated line count, selection warning and full-record retrieval guidance). Leave existing fields and their meaning unchanged.
-
-File: src/Mezhs.Agent.Api/Commands/Shell.cs
-
-Mod: ExecuteAsync // Accept resolved SH parameters. Pass the effective timeout to ExecutorService.Execute. Keep the existing child environment handling. ExecutorRunner already sets MEZHS_EXECUTOR_STORAGE to its store path for each child shell. Preserve the existing command identity and workspace. After WaitAsync returns, select only the output sent in the Result. Do not modify the Execution object or store.
-
-File: src/Mezhs.Agent.Api/Commands/ShellOutputSelection.cs (new)
-
-Add: Select(string? output, ShellParameters parameters, CancellationToken cancellationToken) // Filter and abbreviate the durable result for Agent delivery only. Return selected text and optional selection information. Never start, restart or modify an Executor execution.
+Mod: Compile // Call Shell.ValidateDefaults during compilation. Include defaults in the existing policy snapshot.
+Mod: CompileModelInstructions // Describe SH parameters, precedence, current defaults, output selection and retrieval. Keep existing policy and opaque shell body guidance.
 
 File: src/Mezhs.Agent.Api/Services/AgentPromptBuilder.cs
 
-Mod: BuildCommandResults // Add optional selection information to the model result JSON; omit it when there is no selection change or warning. Keep the original result fields and the independent 16,000-character output truncation. Place omitted-line counts and retrieval guidance outside the potentially truncated output field.
-Mod: BuildBootstrap (if necessary for effective policy guidance) // Keep the existing message-template contract and show the timeout as a default, not a fixed limit.
+Mod: BuildCommandResults // Include optional selection information outside the output field. Preserve existing result fields and the independent 16,000-character output truncation.
 
 File: agent.yaml
 
-Mod: messages.shellContext // Identify the configured timeout as the default. Preserve both shipped policies' explicit commandTimeoutSeconds: 120. Optional new policy keys use the documented defaults when absent.
-Mod: messages.commandResults or authoritative protocol guidance // Explain that selection information is runtime data, that the complete result remains in Executor history, and that prompt truncation can also occur during retrieval. Do not add a competing prompt-template loader.
+Mod: messages.shellContext // Describe the configured timeout as a default. Keep the shipped policy timeout values of 120.
+Mod: messages.commandResults or authoritative protocol guidance // Describe selection information, durable output and the independent prompt truncation safeguard.
 
 File: instructions.yaml
 
-Mod: texts.mezhs_default // Keep the plain command example valid and reference the authoritative policy protocol for optional parameters. Do not duplicate its parameter rules.
+Mod: texts.mezhs_default // Keep the plain command example. Refer to the authoritative policy protocol for optional parameters without duplicating their rules.
 
 Files: .docs/architecture/AgentToolsAndCommandProtocol.md, AgentRuntime.md, ExecutorRuntime.md, ExecutorCli.md, AgentRecovery.md
 
-Mod: Relevant contract sections // Document the SH parameters, two validation stages, selection ownership, Get invocation and independent prompt safeguard. Preserve existing durable execution and recovery contracts. Update SupportedRichUi.md or SecurityBoundaries.md only if an affected statement needs correction.
+Mod: Relevant contract sections // Describe parameters, authorization, selection and retrieval. Update other architecture documents only if their existing contracts need correction.
 
 Files: tests/agent-protocol-result.ps1, tests/policy-decoder.ps1
 
-Mod: Existing parser and policy/interpreter regression probes // Add parameter tests at their respective boundaries. Replace assertions that treat a syntactically valid unsupported SH parameter as a whole-document syntax error; retain whole-batch rejection tests for malformed attributes, duplicate attributes, non-SH attributes and denied commands.
-Mod: tests for missing/null timeout settings // Expect 60 only when no configured timeout exists. Preserve configured timeout assertions.
+Mod: Existing parser and policy/interpreter regression probes // Verify parameter forwarding, SH validation, policy defaults and result selection. Preserve malformed syntax, authorization, placement and completion tests.
 
 Files: tests/agent-cancel-recovery.ps1, tests/agent-executor-evidence.ps1, tests/executor-lifecycle.ps1
 
-Mod: Relevant recovery and evidence scenarios // Verify output selection, identity, timeout, Get and non-replay. Keep Executor CLI and lifecycle compatibility tests. Extend existing probes instead of creating a second execution framework.
+Mod: Relevant existing scenarios // Verify execution identity, timeout, durable evidence, retrieval, cancellation and recovery.
 
-No change to the Executor service, Runner, SQLite schema, CLI signature or public execution records is required. No new executable command is required. The Core UI-only parser catalog does not gain SH registration.
+No new parser, attribute-kind model, parallel attribute dictionary, command execution framework or SH helper class is necessary. Preserve the existing tag registration and command function association through CommandBehavior. Keep the existing UI behavior: Agent host commands are not serialized into the frontend rich document; Core retains its UI-only catalog. Do not add a new SH UI component in this task.
+
+No change to Executor service, Runner, SQLite schema, CLI signature or public execution records is required.
 
 ## Logical flow
 
-### Command attributes and admission
+### Command delivery
 
-The shared parser remains the only structural parser. Its existing
-attribute reader recognizes quoted text and bounded literals. Carry
-the value kind with the host candidate; do not parse tag text again.
+```text
+registered tag -> existing parser -> generic command with parameters
+              -> whole-batch authorization -> registered command function
+              -> Executor -> result
+```
+
+The parser already produces a normalized string parameter dictionary.
+Pass it unchanged through the host candidate and command. Do not parse
+the source again. SH receives the same parameter representation as other
+rich tags. Use an empty dictionary or null for a command without parameters.
 
 ```text
 <SH timeout="180" limit="30" limitStart="5" limitEnd="5" regex="ERROR|WARN">shell text</SH>
@@ -106,47 +99,59 @@ the value kind with the host candidate; do not parse tag text again.
 <SH limit="0" regex="">shell text</SH>
 ```
 
-Parameter names are exact (ordinal). The supported numeric forms are
-quoted decimal integers and existing numeric literals that normalize
-to decimal integers. Reject negative, fractional, overflowing, empty,
-flag, Boolean and structured values. Timeout must be greater than zero;
-other numeric values can be zero. Use nonnegative Int32 for line
-counts and positive Int32 seconds for explicit timeout, as required by
-the Executor interface. Regex must be quoted text, including an empty
-string. Its content is the parser's existing literal text; do not add
-a second escaping grammar.
+Keep exact ordinal parameter names. Use the existing parser grammar and
+normalized string values. SH validates the resulting values, not the
+original attribute form. Numeric parameters must parse as decimal
+integers in range; reject empty, negative, fractional, overflowing and
+other non-integer values. Regex accepts a valid normalized pattern string
+or an empty string. The existing parser normalizes a flag or Boolean to
+text (for example true); a regex with that normalized text is a pattern,
+not a separate Boolean option. Do not add metadata solely to distinguish
+forms that produce the same parameter value.
 
-The existing parser still rejects malformed and duplicate attributes,
-unsafe presentation attributes and invalid non-literal expressions at
-the structural boundary. An incomplete opener remains inert as before.
-A syntactically valid SH candidate with an unknown name or invalid
-parameter value is a command-level error.
+Keep malformed attributes, duplicate attributes, unsafe presentation
+attributes and non-literal expressions at the existing structural
+validation boundary. Keep an incomplete opener inert.
+
+Keep direct children of a root escape eligible and other nested
+command-like text inert. Keep shell content opaque. Validate the entire
+batch and its policy permissions before starting any command. Reject
+attributes on ATTACH and DONE as before.
 
 ```text
-parse document and collect eligible host candidates
-validate whole batch: structure, command bodies, DONE, authorization
+parse document and collect generic commands
+validate the whole batch and policy permissions
 if invalid: return correction; launch no commands
 for each executable slot in original order:
-    if SH:
-        resolve and validate parameters
-        if invalid:
-            add failed Result with parameter error, no execution ID
-        else:
-            execute/wait using this slot's original identity
-    else:
-        stage attachments as before
-    advance original executable index even on command-level failure
+    dispatch the command to its existing function with body,
+        parameters and execution context
+    collect the result
+    advance the executable index
 apply existing completion rules
 ```
 
-Keep direct children of a root escape eligible and all other nested
-command-like text inert. Keep shell content opaque and unchanged.
-A parameter does not grant authorization. A failed parameter result
-prevents same-turn DONE success under the existing result rule.
-Later commands follow existing sequential failure behavior.
-Do not catch cancellation as a validation or selection error.
+An invalid SH parameter returns a failed command Result with no
+execution ID. It does not launch a process. Do not undo or replay earlier
+commands. Continue the existing sequential failure behavior. A failed
+result prevents same-turn DONE success. Preserve exception and
+cancellation handling.
 
-### Effective parameters
+### SH function
+
+```text
+Shell.ExecuteAsync(context, body, parameters, cancellationToken):
+    resolve and validate SH parameters using context.Policy
+    if invalid: return failed Result without execution ID
+    id = ExecutorService.Execute(body, workspace, timeout, environment)
+    execution = await ExecutorService.WaitAsync(id, cancellationToken)
+    select execution.Result for delivery
+    return Result with actual ID, status, exit code, output, error
+        and optional selection information
+```
+
+SH owns all five parameters. Explicit values take precedence over policy
+defaults. The configuration supplies built-in defaults when keys are
+absent.
 
 ```text
 timeout = explicit.timeout ?? policy.commandTimeoutSeconds ?? 60
@@ -154,57 +159,40 @@ limit   = explicit.limit ?? policy.commandOutputLimit ?? 0
 start   = explicit.limitStart ?? policy.commandOutputLimitStart ?? 10
 end     = explicit.limitEnd ?? policy.commandOutputLimitEnd ?? 10
 pattern = explicit.regex if present else policy.commandOutputRegex
-filter  = none if pattern is null or empty else validated regex
 ```
 
-Retain presence information for start, end and regex. If limit is zero,
-do not abbreviate; preview counts do not restrict output. Otherwise,
-reserve the explicitly supplied preview counts first. Reject an
-explicit count or sum of explicit counts greater than limit, using
-overflow-safe arithmetic. Use remaining capacity for implicit counts.
-If both counts are implicit and their sum exceeds limit, allocate
-approximately half to each (extra line to start), cap each at its
-default, then allocate unused capacity to the other up to its default.
-If only one count is implicit, cap it at remaining capacity.
-Do not increase a preview above its requested/default count.
+Timeout is a positive Int32 number of seconds. Line counts are
+nonnegative Int32 values. Reject unsupported names and invalid values.
+An empty regex disables filtering, including an inherited filter.
 
-The regex uses .NET culture-invariant matching, with a 2,048-character
-pattern bound (also applies to policy defaults), a finite per-match
-timeout (100 ms) and a total selection time budget (1 second for regex
-evaluation, checked between matches). Do not use compiled regex
-generation. A malformed pattern is a parameter error before launch.
-If evaluation exceeds either time bound after execution, stop filtering,
-return the original output with a separate selection warning, and keep
-the actual execution status and ID. Do not return partially filtered
-output as a complete result.
+A zero limit disables line abbreviation. For a nonzero limit, reserve
+explicit preview counts first. Reject an explicit count or sum of
+explicit counts greater than the limit using overflow-safe arithmetic.
+Cap an implicit count at remaining capacity. If both counts are implicit
+and their sum exceeds the limit, allocate half to each (extra line to
+start), cap at each default, then assign unused capacity to the other up
+to its default. Do not increase a preview above its requested count.
+Zero preview counts are valid.
 
-### Durable execution and selection
+Validate the pattern before launching the shell. Use culture-invariant
+.NET regex matching, a 2,048-character pattern bound, a 100 ms per-match
+timeout and a one-second total regex evaluation budget checked between
+matches. Apply the same pattern validation to policy defaults.
+If evaluation exceeds either time bound after execution, return the
+original output with a separate selection warning. Preserve actual
+execution status and ID. Never return partial filtering as complete.
+Do not catch cancellation as a validation or selection error.
 
-```text
-id = ExecutorService.Execute(originalBody, workspace, timeout, environment)
-execution = await ExecutorService.WaitAsync(id, cancellationToken)
-selection = Select(execution.Result, effectiveParameters, cancellationToken)
-return Result(execution.Id, execution.Status == Completed,
-              execution.ExitCode, selection.Text, execution.Error,
-              selection.Information)
-```
+### Result delivery
 
-The unique identity remains ChatId + TriggerMessageId + CommandIndex.
-The Executor already stores timeout, complete captured Result, Error,
-Status and ExitCode; its runtime owns timeout enforcement. The unique
-identity returns the existing record on recovery, without starting a
-second process. Reparse the same assistant message and apply the same
-selection to the durable terminal result. With unchanged policy
-configuration this gives the same selection; do not introduce new
-policy-snapshot or restart semantics. Cancellation and restart lineage
-remain under existing ownership.
+Only SH selects the output. Executor retains the complete captured
+Result, Error, Status and ExitCode. Do not modify the Execution object
+or storage.
 
 Operate on the recorded combined output, including stdout/stderr
-labels, rather than recapturing streams. Split CRLF, LF and CR into
-logical lines. Empty input has no lines; keep interior empty lines.
-A terminal line separator does not add a synthetic empty line. If no
-selection changes the output, return the original string unchanged.
-When output changes, join retained lines with the host newline.
+labels. Split CRLF, LF and CR into logical lines. Keep interior empty
+lines, but do not add a synthetic empty line after a terminal separator.
+Empty input has no lines.
 
 ```text
 if filter exists:
@@ -213,77 +201,75 @@ if filter exists:
 if limit > 0 and selectedCount > limit:
     retain first start and last end lines
     abbreviatedCount = selectedCount - start - end
-else:
-    retain all selected lines
-return text and nonzero counts, if any
+return selected output and nonzero counts
 ```
 
-The preview never overlaps because start + end <= limit < selectedCount.
-Zero previews return no retained lines and a nonzero omitted count.
-The omitted count is metadata, not one of the selected output lines.
-Keep regex-filtered and line-abbreviated counts distinct. If filtering
-returns no matches, report the count even if the output field is null.
-The durable error and exit code are never filtered.
+Previews do not overlap. Keep filtered and abbreviated counts distinct.
+Return the original string unchanged when selection does not change it.
+Join changed output with the host newline. Keep omitted counts outside
+the output text. Return metadata even when no lines remain. Never filter
+the durable error or exit code.
+
+The unique execution identity remains ChatId + TriggerMessageId +
+CommandIndex. Preserve the existing environment and workspace.
+Executor returns the existing record on recovery without starting the
+original process again. Reparse the same assistant message and select the
+recorded result using the effective policy. With unchanged policy and
+successful regex evaluation this gives the same selection. Do not add
+policy snapshot or restart semantics. Preserve cancellation and restart
+lineage.
 
 ### Full-record retrieval
 
-Give the Agent the existing integer execution ID and an actual
-invocation of Executor Get, using the deployed Executor assembly
-location (the same assembly that ExecutorRuntimeLauncher uses), for
-example with shell-appropriate quoting:
+Give the Agent the existing execution ID and an actual Executor Get
+invocation using the deployed Executor assembly location, with
+shell-appropriate quoting, for example:
 
 ```text
 <SH limit="0" regex="">dotnet "actual/path/Mezhs.Executor.dll" Get 123</SH>
 ```
 
-ExecutorRunner sets MEZHS_EXECUTOR_STORAGE to the active store path
-when it starts each child shell. Reuse this behavior without setting
-the variable in Agent code. The result guidance must supply the actual assembly path
-and ID, not rely on an unverified PATH alias or working-directory
-layout. Do not infer retrieval from arbitrary shell-body text or bypass
-SH policy. A Get call is an ordinary authorized SH action and reads
-the existing Executor record. It can create a new record for the Get
-action itself, but must not execute or restart the original command.
-The explicit zero limit and empty regex disable inherited selection.
-The existing character cap still applies to the model result; for
-large records use existing shell tools to inspect relevant portions of
-the retrieved record. Do not claim that Get bypasses the cap.
+ExecutorRunner already supplies the active MEZHS_EXECUTOR_STORAGE path
+to each child process. Do not set it again in Agent code. Get is an
+ordinary authorized SH action. It may create its own execution record
+but must not rerun or restart the original command.
+
+The zero limit and empty regex disable inherited selection. The
+existing independent model-prompt character safeguard still applies,
+including during Get. For larger records, use existing shell tools to
+inspect relevant portions of the retrieved record. Supply retrieval
+guidance and selection counts outside the truncated output field.
 
 ### Verification
 
-- Test exact threshold, zero limit, small limits, explicit zero counts,
-  nonoverlap, regex-first order, zero matches, CRLF/LF/CR, blank lines,
-  empty output, and independent character truncation.
-- Test unsupported names, type/range errors, invalid patterns, duplicate
-  and malformed syntax, parameterized ATTACH/DONE, denied SH and
-  inert nesting. Verify direct-root escape and source/body fidelity.
-- Test successful, rejected, and successful commands in one batch;
-  inspect original slot indices, no invalid-command Executor row,
-  no replay, and DONE completion behavior. Test plain SH compatibility.
-- Test default 60, configured 120 or another value, shorter and longer
-  explicit timeouts, failed/nonzero exit, bounded regex evaluation,
-  cancellation, recovery after durable launch and output parity.
-- Test actual Get from a separately configured isolated instance,
-  with policy filtering and abbreviation enabled; explicit overrides
-  return the original full record before prompt truncation. Verify
-  durable Result, Error, Status, ExitCode and original execution count.
-- Run Release build and the relevant existing Agent, policy, parser,
-  Executor and architecture regression suites. Execute isolated live
-  Agent scenarios at the candidate revision during Testing. Record the
-  actual results and any untested areas.
+- Verify generic parameter forwarding for root and direct-root escape
+  commands without changing UI attributes, opaque body or source spans.
+- Verify all SH parameters alone and together, exact names, invalid
+  numeric values and patterns, unknown names, defaults, empty regex,
+  zero and small limits, zero previews, nonoverlap and omitted counts.
+- Verify normalized literal values, malformed and duplicate attributes,
+  attributes on ATTACH/DONE, denied commands and inert nesting.
+- Verify a successful, invalid and successful SH batch, original slot
+  indices, no invalid-command Executor row, no replay and DONE behavior.
+- Verify missing timeout default 60, configured 120 or another value,
+  shorter and longer explicit timeouts, regex bounds, no matches,
+  line endings, empty output, failure evidence and prompt truncation.
+- Verify actual Get in a separately configured isolated instance with
+  filtering and abbreviation enabled; explicit overrides return the
+  full existing record before prompt truncation. Verify durable output,
+  error, status, exit code and original execution count.
+- Verify cancellation, recovery after durable launch and output parity.
+- Run Release build and relevant existing Agent, policy, parser,
+  Executor and architecture suites. Execute isolated live scenarios
+  during Testing at the candidate revision. Record actual results
+  and untested areas.
 
 ## Change summary
 
-- Affected files: shared parser host data (3); Agent commands (6,
-  including 2 new helpers); policy (2); prompt builder (1); configuration
-  and instructions (2); affected documentation and existing regression
-  scripts identified above.
-- Added elements: attribute value kind, effective SH parameters and
-  resolver, selection helper, four policy defaults, optional result
-  selection information.
-- Modified elements: existing host candidate, command adapter,
-  registration, interpreter, shell, policy compiler and result prompt.
-- Removed elements: unconditional rejection of all SH attributes and
-  the fixed per-batch SH timeout and the Timeout member of the shared
-command execution context. No existing command or public Executor
-  interface is removed.
+- Forward the existing parameter dictionary through the generic command
+  path without adding a parser, attribute-kind model or second map.
+- SH owns parameter resolution, validation, execution and output selection.
+- Interpreter retains authorization, order, identity and dispatch only.
+- Add four policy defaults and optional result selection information.
+- Remove the shared timeout member and fixed per-batch SH timeout.
+- Preserve UI projection, Executor interfaces and durable execution evidence.

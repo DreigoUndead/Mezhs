@@ -345,3 +345,59 @@ Model: GPT-6.2, reasoning effort Unknown
 
 - Persist the corrected task documents and partial execution record before the approval gate.
     - Result: The GitHub integration has no local working tree; a remote commit is necessary to persist the changes required by Documents/Changes.md. RoleSwitch and its formal Commit procedure remain pending.
+
+#### Owner/Approval.md — continuation
+
+- Ask: Does the owner approve the results?
+    - Result: No; the owner questioned the unnecessary complexity of SH parameter handling.
+- Execute: [workflow]/Owner/GrillMe.md with any unresolved feedback.
+    - Result: Owner feedback identifies the intended architecture; technical details resolved against existing source.
+- Do: Apply the owner's feedback.
+    - Result: Simplified the design to forward the existing parameter dictionary and make Shell own parameter validation, defaults, execution and selection.
+- Execute: [workflow]/Documents/Changes.md
+    - Result: Updated design and changes records without changing the specification.
+- Execute: [workflow]/Repository/Commit.md
+    - Result: Prepared corrected documents and this execution record for a remote operating-branch commit.
+- Execute: [workflow]/Execution/Handoff.md with the current role as the assigned role.
+    - Result: Prepare a fresh PlanReview handoff.
+
+#### Owner/GrillMe.md
+
+- Do: Identify unresolved questions and ambiguous decisions.
+    - Result: Determine whether the existing parser, generic command and handler support the owner's intended architecture.
+- Do: Resolve questions using available project information.
+    - Result: Existing parser produces a string parameter map; command delivery drops it; Shell is already the dedicated function; no new UI or execution framework is required.
+- While: Unresolved questions requiring an owner decision remain.
+    - Result: None; the owner directed the review to continue after architectural feedback.
+
+#### Documents/Changes.md
+
+- Ask: Did the agreed requirements change?
+    - Result: No.
+- Ask: Did the technical design change?
+    - Result: Yes; command parameter delivery and SH ownership changed substantially.
+- Do: Replace [operating]/design.md with the updated design.
+    - Result: Prepared simplified design.
+- Do: Append an entry to [operating]/changes.md using the format below.
+    - Result: Recorded the corrections and design decisions.
+
+#### Repository/Commit.md
+
+- Do: Append unrecorded workflow execution results to [operating]/steps.md using the format below.
+    - Result: Recorded the resumed PlanReview instructions.
+- Do: Commit and push pending task changes to the operating branch.
+    - Result: Persist the task documents in a single remote commit using the GitHub integration.
+
+#### Execution/Handoff.md
+
+- Do: Use the next step number in the handoff prompt.
+    - Result: PlanReview, step 4.
+- Do: Create a new independent agent using available capabilities and the prompt format below.
+    - Result: No independent agent launch capability is available in this chat.
+- Ask: Was the new agent created?
+    - Result: No.
+- Do: Present the handoff prompt to the owner.
+    - Result: Provide the PlanReview step 4 prompt.
+- End execution
+    - Result: Stop at the handoff boundary; do not execute Development.
+

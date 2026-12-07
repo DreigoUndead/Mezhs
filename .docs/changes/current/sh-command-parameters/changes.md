@@ -6,3 +6,15 @@ Execution: Unknown
 
 - Remove the proposed storage environment assignment from Shell because ExecutorRunner already sets the active storage path for child processes.
 - Remove Timeout from ExecutionContext because resolved ShellParameters own the effective timeout and attachment staging does not use it.
+
+### 2026-12-07 — 3 — PlanReview
+
+Execution: Unknown
+
+- Reject the previous review result after owner feedback because SH-specific parameter resolution belongs to the SH function.
+- Forward the existing generic string parameter dictionary without adding attribute-kind metadata or a second map.
+- Use the existing normalized parameter values; do not add SH-specific attribute-form rules.
+- Keep parameter resolution, validation, execution and selection in Shell; remove proposed separate SH helper classes.
+- Give command functions access to the active policy through the execution context and keep Interpreter responsible for admission, order and dispatch.
+- Preserve the existing UI projection and tag-associated command behavior; do not add a new UI component or execution framework.
+- Retain both earlier corrections and all functional requirements; request independent PlanReview because the logical design changed.
