@@ -38,6 +38,115 @@ internal static class WorkflowFiles
         throw new FileNotFoundException($"No matching file for '{pattern}'.");
     }
 
+    internal static string ValidateWorkflowRoot(string value) =>
+        ValidateRoot(value, required: true, root =>
+        {
+            if (IsHttp(root, out var uri))
+                _ = GithubDirectoryUri(uri, "environments");
+
+            // The Markdown entry identifies Gotham; the interpreter executes YAML.
+            Read(root + "/workflow/init.md", _ => []);
+            Read(root + "/workflow/init.yaml", _ => []);
+        });
+
+    internal static string ValidateProjectWorkflowRoot(string value) =>
+        ValidateRoot(value, required: false, root =>
+        {
+            if (IsHttp(root, out var uri))
+            {
+                if (uri.Host == "raw.githubusercontent.com")
+                    ValidateGithubDirectory(uri);
+                else
+                {
+                    using var response = Http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead)
+                        .GetAwaiter().GetResult();
+                    response.EnsureSuccessStatusCode();
+                }
+            }
+            else
+            {
+                // Enumeration verifies access even when the directory is empty.
+                using var entries = Directory.EnumerateFileSystemEntries(root).GetEnumerator();
+                entries.MoveNext();
+            }
+        });
+
+    private static string ValidateRoot(string value, bool required, Action<string> validate)
+    {
+        var root = value.Trim();
+        if (root.Length == 0)
+        {
+            if (required)
+                throw new ArgumentException("The Gotham repository root is required.");
+            return "";
+        }
+
+        try
+        {
+            if (IsHttp(root, out var uri))
+            {
+                if (uri.Query.Length != 0 || uri.Fragment.Length != 0)
+                    throw new ArgumentException("Use a root URL without a query or fragment.");
+                root = uri.AbsoluteUri.TrimEnd('/');
+            }
+            else
+                root = Path.GetFullPath(root);
+
+            validate(root);
+            return root;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+            or HttpRequestException or OperationCanceledException or ArgumentException or NotSupportedException)
+        {
+            throw new ArgumentException($"Cannot access workflow root '{root}': {ex.Message}", ex);
+        }
+    }
+
+    private static bool IsHttp(string path, out Uri uri)
+    {
+        if (Uri.TryCreate(path, UriKind.Absolute, out var parsed)
+            && (parsed.Scheme == "http" || parsed.Scheme == "https"))
+        {
+            uri = parsed;
+            return true;
+        }
+
+        uri = null!;
+        return false;
+    }
+
+    private static void ValidateGithubDirectory(Uri root)
+    {
+        // Raw GitHub directory URLs do not support GET. Try the possible
+        // revision/path boundaries using the contents API (refs may contain /).
+        foreach (var uri in GithubDirectoryCandidates(root))
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Headers.UserAgent.ParseAdd("Mezhs-Gotham");
+            using var response = Http.SendAsync(request).GetAwaiter().GetResult();
+            if (response.StatusCode == HttpStatusCode.NotFound)
+                continue;
+            response.EnsureSuccessStatusCode();
+            if (JsonNode.Parse(response.Content.ReadAsStringAsync().GetAwaiter().GetResult()) is JsonArray)
+                return;
+        }
+        throw new DirectoryNotFoundException("The GitHub workflow directory was not found.");
+    }
+
+    internal static IEnumerable<Uri> GithubDirectoryCandidates(Uri root)
+    {
+        var parts = root.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var revisionStart = parts.Length >= 4 && parts[2] == "refs"
+            && (parts[3] == "heads" || parts[3] == "tags") ? 4 : 2;
+        for (var end = parts.Length; end > revisionStart; end--)
+        {
+            var revisionRoot = new Uri(root.GetLeftPart(UriPartial.Authority) + "/"
+                + string.Join("/", parts.Take(end)));
+            var directory = string.Join("/", parts.Skip(end).Select(Uri.UnescapeDataString));
+            yield return GithubDirectoryUri(revisionRoot, directory);
+        }
+    }
+
     public static string[] DirectoryNames(string root, string directory)
     {
         IEnumerable<string> names;
@@ -96,7 +205,7 @@ internal static class WorkflowFiles
         }
 
         // Expand only placeholders in the original path, not in replacement values.
-        foreach (var value in lookup(match.Groups[1].Value))
+        foreach (var value in lookup(match.Groups[1].Value).Where(value => value.Length != 0))
             foreach (var tail in Expand(pattern[(match.Index + match.Length)..], lookup))
                 yield return pattern[..match.Index] + value + tail;
     }
