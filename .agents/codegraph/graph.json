@@ -4669,6 +4669,30 @@
       "raw": "Microsoft.Data.Sqlite"
     },
     {
+      "from": 220,
+      "to": {
+        "type": "external",
+        "name": "System.Net"
+      },
+      "raw": "System.Net"
+    },
+    {
+      "from": 220,
+      "to": {
+        "type": "external",
+        "name": "System.Net.Sockets"
+      },
+      "raw": "System.Net.Sockets"
+    },
+    {
+      "from": 220,
+      "to": {
+        "type": "external",
+        "name": "System.Text"
+      },
+      "raw": "System.Text"
+    },
+    {
       "from": 221,
       "to": {
         "type": "external",
