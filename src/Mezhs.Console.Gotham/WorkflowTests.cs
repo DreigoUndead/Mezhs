@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using Microsoft.Data.Sqlite;
 using Mezhs.Console;
 
@@ -139,13 +142,64 @@ internal static class WorkflowTests
             query.CommandText = "SELECT COUNT(*) FROM results WHERE execution_id = 'agent' AND action = 'Print' AND outcome = 'Complete';";
             if (Convert.ToInt32(query.ExecuteScalar()) != 3)
                 throw new Exception("Print instructions were not recorded.");
-            return "PASS: persisted responses, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End.";
+            TestIndependentAdvancement(directory, database);
+            return "PASS: persisted responses, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End, independent advancement.";
         }
         finally
         {
             SqliteConnection.ClearAllPools();
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    private static void TestIndependentAdvancement(string directory, string database)
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        var overrides = Path.Combine(directory, "slow-overrides");
+        Directory.CreateDirectory(overrides);
+        File.WriteAllText(Path.Combine(overrides, "init.yaml"), $"""
+            - Read: "http://127.0.0.1:{port}/document.md"
+            - Do: Continue after slow read.
+            """);
+
+        new WorkflowStore(database).Start("slow", directory);
+        new WorkflowStore(database).Response("slow", directory, null);
+        new WorkflowStore(database).Response("slow", overrides, null);
+        new WorkflowStore(database).Start("fast", directory);
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        var requestReceived = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseResponse = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var server = Task.Run(async () =>
+        {
+            using var client = await listener.AcceptTcpClientAsync(timeout.Token);
+            using var stream = client.GetStream();
+            using var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, true);
+            while (!string.IsNullOrEmpty(await reader.ReadLineAsync(timeout.Token))) { }
+            requestReceived.SetResult(true);
+            await releaseResponse.Task.WaitAsync(timeout.Token);
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(
+                "HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nslow"), timeout.Token);
+        });
+
+        var slow = Task.Run(() => new WorkflowStore(database).Response("slow", "2", null));
+        Task<string> fast = Task.FromResult("");
+        try
+        {
+            requestReceived.Task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+            fast = Task.Run(() => new WorkflowStore(database).Response("fast", directory, null));
+            // The second agent must commit while the first agent is still waiting for HTTP.
+            Contains(fast.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult(), "project workflow root");
+        }
+        finally
+        {
+            releaseResponse.TrySetResult(true);
+            Task.WhenAll(server, slow, fast).WaitAsync(timeout.Token).GetAwaiter().GetResult();
+        }
+        Contains(slow.GetAwaiter().GetResult(), "Continue after slow read.");
+        Contains(new WorkflowStore(database).Start("fast", directory), "project workflow root");
     }
 
     private static void TestRemoteDirectoryListing()
