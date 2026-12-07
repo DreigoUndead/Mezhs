@@ -401,3 +401,115 @@ Model: GPT-6.2, reasoning effort Unknown
 - End execution
     - Result: Stop at the handoff boundary; do not execute Development.
 
+### #4 — PlanReview
+
+Execution: exec_21720c6286e541a49bd5d1f5c6172c83
+Environment: MEŽS runtime on Windows; GitHub integration for operating-branch file operations
+Model: GPT-6.2, reasoning effort Unknown
+
+#### init.md
+
+- Do: Identify the target project and execution environment.
+    - Result: MEŽS is the project; the assigned operating branch is sh-command-parameters.
+- Do: Identify available workflow overrides.
+    - Result: Read the shared Gotham workflow and MEŽS project instructions; no additional environment-specific PlanReview override was identified.
+- Read: [workflow]/Workspace.md.
+    - Result: The shared workspace procedure applies; the project Workspace override was not found.
+- Ask: Does [project]/.docs/ exist?
+    - Result: Yes.
+- Read: [project]/.gotham/project.md.
+    - Result: Read the project entry and its Gotham delegation.
+- Do: Apply other project instructions referenced by [project]/AGENTS.md.
+    - Result: Read the MEŽS entry, Gotham entry and shared initialization instructions.
+
+#### Roles/PlanReview.md
+
+- Do: Validate the proposed design against the specification and source code.
+    - Result: Compared the task branch with main at 1895d378 and inspected the relevant parser, Agent command, policy, Shell, Executor, prompt and architecture contracts; the two prior corrections remain valid.
+- Execute: [workflow]/Wayne/Batman.md.
+    - Result: Confirmed that the design keeps parameter handling in Shell and reuses the existing parser, policy and Executor responsibilities; no new shared abstraction is required.
+- For each confirmed finding:
+    - Ask: Does the finding invalidate a previous correction?
+        - Result: No.
+    - Do: Correct the identified problem.
+        - Result: Removed AgentRecovery.md from the list of current architecture files to modify because that document is explicitly a preserved historical design record. Clarified that whole-batch prevalidation covers structure and policy, while SH-specific parameter validation occurs at each sequential execution slot.
+- Ask: Were any corrections made or decisions accepted?
+    - Result: Yes; two documentation-scope and contract-clarity corrections were recorded. The functional specification and application source were not changed.
+- Execute: [workflow]/Documents/Changes.md.
+    - Result: Updated design.md and appended the step 4 findings to changes.md.
+- Ask: Do the corrections substantially change the logical design?
+    - Result: No; the SH ownership and parameter-forwarding architecture is unchanged.
+- Execute: [workflow]/Owner/Approval.md.
+    - Result: Approval remains pending.
+
+#### Wayne/Batman.md
+
+- Ask: Does any existing or proposed logic, state or abstraction introduce complexity that is unnecessary to satisfy established requirements?
+    - Result: No additional confirmed finding; the existing SH function remains the owner of SH-specific behavior.
+- Ask: Does implementing a specialized requirement or adding another implementation reveal a missing or insufficient abstraction in shared functionality?
+    - Result: No; the existing normalized parameter dictionary and command dispatch path are sufficient.
+- Ask: Does a recurring responsibility require explicit management when it could be autonomous and transparent to the code that benefits from it?
+    - Result: No additional confirmed finding; ExecutorRunner already supplies the active storage path.
+- Ask: Is functionality unnecessarily coupled to its specific use case when it could be isolated and made reusable without introducing unnecessary complexity?
+    - Result: No additional confirmed finding; no SH helper or UI component is needed.
+- Ask: Does an existing mechanism already solve the problem we are attempting to solve?
+    - Result: Yes; the existing parser, Registry, Interpreter, Shell and Executor mechanisms provide the required path.
+- Ask: Does any component contain logic that belongs to another component?
+    - Result: No additional confirmed finding.
+- Ask: Do implementations violate the guarantees of their shared abstraction or require special handling by their consumers?
+    - Result: No additional confirmed finding.
+- Ask: Are there findings?
+    - Result: Yes; Catwoman confirmed the historical-document scope issue and the need to clarify sequential SH parameter validation in the current runtime contract.
+- Execute: [workflow]/Wayne/Catwoman.md with the findings.
+    - Result: Both findings were checked against the current architecture and task requirements.
+
+#### Wayne/Catwoman.md
+
+- Read: [operating]/changes.md if present.
+    - Result: Read both previous PlanReview corrections and preserved them.
+- For each supplied finding:
+    - Do: Investigate supporting evidence.
+        - Result: AgentRecovery.md labels its contents as preserved historical design; AgentRuntime.md contains the current recovery contract. The design validates SH parameters inside Shell during sequential dispatch.
+    - Do: Identify requirements that justify the existing design.
+        - Result: The specification requires existing recovery guarantees and requires invalid SH parameters to prevent only the affected command from launching without undoing or replaying earlier commands.
+    - Do: Evaluate simpler alternatives.
+        - Result: Keep the current architecture; remove the historical document from the modification list and clarify the existing sequential-validation boundary.
+    - Do: Verify that the alternative preserves required behavior.
+        - Result: The specification, SH ownership and prior owner-approved simplifications remain unchanged.
+    - Ask: Is the finding confirmed?
+        - Result: Yes for both findings.
+    - Do: Recommend a change.
+        - Result: Apply the two documentation-only corrections.
+- Return: Confirmed findings and recommended changes.
+    - Result: Returned both corrections to PlanReview.
+
+#### Documents/Changes.md
+
+- Ask: Did the agreed requirements change?
+    - Result: No.
+- Ask: Did the technical design change?
+    - Result: Yes; the design now excludes a historical document from current edits and states the sequential parameter-validation boundary explicitly.
+- Do: Replace [operating]/design.md with the updated design.
+    - Result: Updated design.md on sh-command-parameters.
+- Do: Append an entry to [operating]/changes.md.
+    - Result: Recorded both corrections under PlanReview step 4.
+
+#### Owner/Approval.md
+
+- Do: Present the results of the current role to the owner.
+    - Result: Presented two confirmed documentation corrections and confirmed that prior corrections remain valid.
+- Execute: [workflow]/Owner/GrillMe.md with approval as the required owner decision.
+    - Result: No further technical decision is required; owner approval is pending.
+- Ask: Does the owner approve the results?
+    - Result: Pending.
+
+#### Outside workflow
+
+- Inspect the local repository status and revision using the supplied SH results.
+    - Result: The local checkout is main at 1895d378 with an existing uncommitted instructions.yaml modification; no local files were changed.
+- Verify Codegraph availability using the supplied SH results.
+    - Result: The Codegraph CLI is installed and its help output is available. This step used targeted source retrieval; no Codegraph search command was executed in this PlanReview.
+- Inspect the task branch against main.
+    - Result: The branch was eight commits ahead and zero behind before these review corrections; only task documents were changed.
+- Check independent-agent handoff capability.
+    - Result: No agent-creation tool is exposed in this session; the next-role handoff must be presented to the owner after approval.
