@@ -50,6 +50,8 @@ jobs:
         run: |
           dotnet run --project tests/Mezhs.Integration.Contracts.Probe/Mezhs.Integration.Contracts.Probe.csproj -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pwsh -NoProfile -File tests/chatgpt-account-protocol-flow.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pwsh -NoProfile -File tests/browser-admission-wait.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pwsh -NoProfile -File tests/agent-admission-projection.ps1
