@@ -8,7 +8,7 @@ Loopback does not make external event content trusted. A future WhatsApp/Jira/re
 
 Agent shell commands always run from the configured `workspace`. Caller-provided environment variables are denied unless the selected policy explicitly allows their names; `MEZHS_*` variables are reserved for runtime execution context.
 
-See [credential procedures](../routine/credentials.md) and [isolated testing](../routine/isolated-instance.md).
+See [credential procedures](../routine/Credentials.md) and [isolated testing](../routine/IsolatedInstance.md).
 
 ## Security design record
 

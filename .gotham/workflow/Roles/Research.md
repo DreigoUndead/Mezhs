@@ -15,4 +15,15 @@
 
 - Execute: [project]/.gotham/Cleanup.md
 
+- Ask: Was the answer found in project documentation?
+    - No:
+        - Read: [workflow]/Documents/Guidelines.md
+        - Ask: Should this information be present in project documentation?
+            - Yes:
+                - Ask: Is Research executed as part of a change task?
+                    - Yes:
+                        - Do: Update or create the relevant documentation.
+                    - No:
+                        - Do: Include recommended documentation changes in the findings.
+
 - Return: Findings, supporting evidence and uncertainties.

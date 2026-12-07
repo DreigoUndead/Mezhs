@@ -1,6 +1,6 @@
 # Console framework
 
-See the [Agent tools reference](agent-tools.md) for currently documented tools.
+See the [Agent tools reference](AgentToolsAndCommandProtocol.md) for currently documented tools.
 
 ## Console design record
 

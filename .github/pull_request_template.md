@@ -1,5 +1,5 @@
 Use this template to record evidence. Follow [Workflow](https://github.com/DreigoUndead/Gotham/blob/main/workflow.md)
-for execution and approval rules and [MEŽS release procedure](../.docs/routine/release.md)
+for execution and approval rules and [MEŽS release procedure](../.docs/routine/Release.md)
 for release metadata rules.
 
 ## Change

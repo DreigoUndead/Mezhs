@@ -1,6 +1,6 @@
 # finalize
 
-- Read: [project]/.docs/routine/release.md
+- Read: [project]/.docs/routine/Release.md
 - Do: Fetch current remote main and release tags.
 
 - Ask: Has the approved task already been integrated into remote main?

@@ -13,7 +13,7 @@ When live tests require running a separate MEŽS instance:
 - Use separate Electron browser profiles.
 - Start with explicit test configuration paths, without
   changing the owner's active configuration.
-- Follow [MEŽS Credentials](credentials.md) for authenticated access.
+- Follow [MEŽS Credentials](Credentials.md) for authenticated access.
 - Stop test processes and remove temporary resources
   afterward.
 
