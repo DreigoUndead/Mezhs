@@ -296,6 +296,24 @@ internal static class WorkflowTests
 
     private static void TestRemoteDirectoryListing()
     {
+        var browserRoot = new Uri("https://github.com/DreigoUndead/Gotham/tree/gotham-console");
+        var rawRoot = WorkflowFiles.NormalizeGithubRoot(browserRoot);
+        if (rawRoot.AbsoluteUri != "https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console")
+            throw new Exception("GitHub tree root did not normalize to raw content.");
+        if (WorkflowFiles.GithubDirectoryUri(browserRoot, "environments").AbsoluteUri
+            != "https://api.github.com/repos/DreigoUndead/Gotham/contents/environments?ref=gotham-console")
+            throw new Exception("GitHub tree root did not resolve environment options.");
+
+        var projectRoot = WorkflowFiles.NormalizeGithubRoot(
+            new Uri("https://github.com/owner/repo/tree/workflow/v2/.gotham/workflow/"));
+        if (projectRoot.AbsoluteUri.TrimEnd('/')
+            != "https://raw.githubusercontent.com/owner/repo/workflow/v2/.gotham/workflow")
+            throw new Exception("GitHub tree root lost the revision or override path.");
+        if (WorkflowFiles.NormalizeGithubRoot(rawRoot) != rawRoot)
+            throw new Exception("Raw GitHub root changed during normalization.");
+        Reject(() => WorkflowFiles.NormalizeGithubRoot(
+            new Uri("https://github.com/owner/repo/blob/main/init.yaml")), "tree URL");
+
         var url = WorkflowFiles.GithubDirectoryUri(
             new Uri("https://raw.githubusercontent.com/owner/repo/refs/heads/workflow/v2"),
             "environments");
