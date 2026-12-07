@@ -14,3 +14,9 @@ Execution: exec_45dac9ca58dd43b1900d00de3681f443
 - Dispatch local metadata operations before provider context resolution. Reuse operation state and cancellation without provider stop or context retirement. Preserve all existing provider operation behavior.
 - Specify private-session network allowlist, page content policy, safe error mapping, and tests through real host cancellation endpoints.
 - Require enforceable resource limits and process-tree measurements; measurements alone do not prove a hard bound. Keep all existing mandatory gates.
+
+### 2026-12-07 — #5 — PlanReview
+
+Execution: exec_5aba141bdb4d4022a2cf9bcff81cc53f
+
+- Owner accepted option A: remove the global no-sandbox switch; retain sandbox: false for existing provider windows and popups; enable and verify the metadata renderer sandbox. Verify deployment compatibility on Windows and Linux. Do not weaken the sandbox or waive other gates.
