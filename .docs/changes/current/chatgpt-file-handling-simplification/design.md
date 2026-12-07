@@ -1,6 +1,6 @@
 # Design
 
-Status: Corrected by PlanReview #5 after owner acceptance of option A; independent re-review required before implementation approval. Owner approved Chromium as the design direction and accepted static genuine frontend call-site evidence plus isolated live omission evidence for the Design gate. The authenticated native composer trace remains incomplete. Resource bounds and Linux runtime behavior remain unverified. No implementation approval.
+Status: Independent PlanReview #6 passed; owner approved implementation on 2026-12-07. Owner approved Chromium as the design direction and accepted static genuine frontend call-site evidence plus isolated live omission evidence for the Design gate. The authenticated native composer trace remains incomplete. Resource bounds and Linux runtime behavior remain unverified and mandatory development gates. No implementation acceptance or release approval.
 
 Source baseline: main at `15cf6e87ccd152b244c71cf56b6b87787539ce18`. Reconcile the operating branch with main before development. Recheck the affected declarations after reconciliation.
 
