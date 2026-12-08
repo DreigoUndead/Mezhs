@@ -110,6 +110,15 @@ public sealed class ElectronBrowserTransport(string electronDirectory, BrowserHt
         InvokeCoreAsync<TResult>(operation, arguments, reportProgress,
             cancellationToken, null, false, reportEvent);
 
+    public bool SupportsOperationRetirement => true;
+
+    public Task<TResult> InvokeRetirableAsync<TResult>(
+        string operation, object? arguments, Action<JsonElement>? reportEvent,
+        Action<BrowserOperationProgress>? reportProgress, CancellationToken retirementToken,
+        CancellationToken cancellationToken = default) =>
+        InvokeCoreAsync<TResult>(operation, arguments, reportProgress, cancellationToken,
+            null, false, reportEvent, retirementToken: retirementToken);
+
     private async Task<TResult> InvokeCoreAsync<TResult>(
         string operation,
         object? arguments,
@@ -117,7 +126,8 @@ public sealed class ElectronBrowserTransport(string electronDirectory, BrowserHt
         CancellationToken cancellationToken,
         string? contextId,
         bool ephemeral,
-        Action<JsonElement>? reportEvent = null, string? historyMessageId = null)
+        Action<JsonElement>? reportEvent = null, string? historyMessageId = null,
+        CancellationToken retirementToken = default)
     {
         EnsureRunning();
         string? operationId = null;
@@ -189,6 +199,15 @@ public sealed class ElectronBrowserTransport(string electronDirectory, BrowserHt
             {
                 case "queued":
                 case "running":
+                    if (retirementToken.IsCancellationRequested)
+                    {
+                        var outcome = await RetireOperationAsync(started.OperationId, acknowledgedEvent,
+                            cancellationToken);
+                        if (outcome == "retired") throw new BrowserOperationRetiredException();
+                        if (outcome is "terminal" or "eventsPending") continue;
+                        throw new BrowserOperationRetirementFailedException(
+                            $"Browser operation retirement did not complete: {outcome}.");
+                    }
                     await Task.Delay(OperationPollInterval, cancellationToken);
                     continue;
 
@@ -217,9 +236,18 @@ public sealed class ElectronBrowserTransport(string electronDirectory, BrowserHt
             }
         }
         }
+        catch (BrowserOperationRetiredException) when (!cancellationToken.IsCancellationRequested) { throw; }
+        catch (BrowserOperationRetirementFailedException) { throw; }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            if (operationId is not null)
+            if (operationId is not null && retirementToken.CanBeCanceled && reportEvent is null)
+            {
+                // A recovery GET does not own provider generation. Its user
+                // cancellation must not stop or destroy the concurrent stream.
+                try { await RetireOperationAsync(operationId, 0, CancellationToken.None); }
+                catch (Exception) { /* User cancellation remains authoritative. */ }
+            }
+            else if (operationId is not null)
             {
                 // Stop while the operation still owns its browser context, before
                 // the existing local cancel endpoint destroys that context.
@@ -236,11 +264,42 @@ public sealed class ElectronBrowserTransport(string electronDirectory, BrowserHt
         }
         catch
         {
-            if (operationId is not null)
+            if (operationId is not null && retirementToken.CanBeCanceled && reportEvent is null)
+            {
+                var outcome = await RetireOperationAsync(operationId, 0, CancellationToken.None);
+                if (outcome is not ("retired" or "terminal"))
+                    throw new BrowserOperationRetirementFailedException(
+                        $"Recovery read cleanup did not complete: {outcome}.");
+            }
+            else if (operationId is not null)
                 await CancelOperationBestEffortAsync(operationId);
             throw;
         }
     }
+
+    private async Task<string> RetireOperationAsync(string operationId, long after,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromSeconds(5));
+            using var response = await _http.PostAsJsonAsync(
+                $"invoke/{Uri.EscapeDataString(operationId)}/retire", new { after }, JsonOptions, timeout.Token);
+            response.EnsureSuccessStatusCode();
+            var state = await response.Content.ReadFromJsonAsync<ProviderRetirementState>(
+                JsonOptions, timeout.Token);
+            return state?.Outcome ?? "missingOutcome";
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception error)
+        {
+            throw new BrowserOperationRetirementFailedException(
+                "Browser operation retirement cleanup could not be established.", error);
+        }
+    }
+
+    private sealed record ProviderRetirementState(string Outcome);
 
     private async Task CancelOperationBestEffortAsync(string operationId)
     {
@@ -341,6 +400,12 @@ public sealed class ElectronBrowserTransport(string electronDirectory, BrowserHt
             CancellationToken cancellationToken = default) =>
             owner.InvokeCoreAsync<TResult>(operation, arguments, reportProgress,
                 cancellationToken, chatId, ephemeral, reportEvent, historyMessageId);
+        public bool SupportsOperationRetirement => !ephemeral && owner.SupportsOperationRetirement;
+        public Task<TResult> InvokeRetirableAsync<TResult>(string operation, object? arguments,
+            Action<JsonElement>? reportEvent, Action<BrowserOperationProgress>? reportProgress,
+            CancellationToken retirementToken, CancellationToken cancellationToken = default) =>
+            owner.InvokeCoreAsync<TResult>(operation, arguments, reportProgress, cancellationToken,
+                chatId, ephemeral, reportEvent, historyMessageId, retirementToken);
         public Task ShowAsync(CancellationToken cancellationToken = default) => owner.ShowAsync(cancellationToken);
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }

@@ -21,6 +21,8 @@ using Mezhs.Integrations.ChatGpt;
 using Mezhs.Integrations.Browser;
 
 await TestNewChatMetadataAndCitations();
+await TestOpenStreamRecovery(false);
+await TestOpenStreamRecovery(true);
 await TestModelPreferenceCache();
 await TestOverlappingModelSelections();
 await TestStreamReply(false);
@@ -54,6 +56,21 @@ await TestSandboxOutputDownload();
 await TestSandboxOutputFailure();
 await TestUploadRejectsStaleSseProcessingEvent();
 Console.WriteLine("PASS: typed C# ChatGPT protocol - metadata, citations, restoration, no-replay, interruption, auth, files and SSE processing integrity");
+
+static async Task TestOpenStreamRecovery(bool rejectFirstObservation)
+{
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(75));
+    var host = new FakeHost { StallStream = true, RejectFirstObservation = rejectFirstObservation };
+    await using var integration = NewIntegration(host);
+    var result = await integration.PromptAsync(Chat(),
+        new PromptRequest(integration.CreateMessageId(), "recover open stream", "auto", []), timeout.Token);
+    Verify(result.MessageId == "assistant-final", "open stream recovered the wrong message");
+    Verify(result.Text.Contains("[Example](https://example.org)"), "recovery lost citation");
+    Verify(host.Posts == 1, "open-stream recovery replayed the POST");
+    Verify(host.Retirements == 1, "open-stream recovery did not retire exactly one operation");
+    Verify(host.RecoveryReads == (rejectFirstObservation ? 2 : 1),
+        "recovery read count or terminal evidence selection was incorrect");
+}
 
 static async Task TestNewChatMetadataAndCitations()
 {
@@ -520,7 +537,8 @@ sealed class FakeHost : IBrowserIntegrationHost
     public string StreamConversationId = "conv-1";
     public bool StreamReply, StreamAnalysis, HideStreamReplyViaPatch, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery;
     public Func<HttpTransportRequest, CancellationToken, Task>? BeforeStream;
-    public int Posts;
+    public bool StallStream, RejectFirstObservation;
+    public int Posts, Retirements, RecoveryReads;
     public List<HttpTransportRequest> Calls { get; } = [];
     public List<Transfer> Transfers { get; } = [];
     public string GetConnectionRoot(string _) => Path.GetTempPath();
@@ -536,6 +554,17 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
     }
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public string Name => "ProtocolFake";
+    public bool SupportsOperationRetirement => host.StallStream;
+    public async Task<TResult> InvokeRetirableAsync<TResult>(string operation,
+        object? arguments, Action<JsonElement>? reportEvent,
+        Action<BrowserOperationProgress>? reportProgress, CancellationToken retirementToken,
+        CancellationToken cancellationToken = default)
+    {
+        if (reportEvent is null)
+            return await InvokeAsync<TResult>(operation, arguments, cancellationToken);
+        return await InvokeStreamAsync<TResult>(operation, arguments, reportEvent,
+            reportProgress, cancellationToken, retirementToken);
+    }
     public Task InitializeAsync(BrowserTransportOptions _, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task ShowAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     public IChatBrowserTransport ForContext(string chatId, bool ephemeral, string historyMessageId)
@@ -566,10 +595,17 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         throw new Exception("Unexpected browser operation: " + operation);
     }
 
-    public async Task<TResult> InvokeWithEventsAsync<TResult>(string operation,
+    public Task<TResult> InvokeWithEventsAsync<TResult>(string operation,
         object? arguments, Action<JsonElement> reportEvent,
         Action<BrowserOperationProgress>? reportProgress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        InvokeStreamAsync<TResult>(operation, arguments, reportEvent, reportProgress,
+            cancellationToken, CancellationToken.None);
+
+    private async Task<TResult> InvokeStreamAsync<TResult>(string operation,
+        object? arguments, Action<JsonElement> reportEvent,
+        Action<BrowserOperationProgress>? reportProgress, CancellationToken cancellationToken,
+        CancellationToken retirementToken)
     {
         var req = (HttpTransportRequest)arguments!;
         host.Calls.Add(req);
@@ -642,6 +678,16 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         }
         if (host.InterruptAfterId)
             throw new InvalidOperationException("Stream interrupted after conversation id.");
+        if (host.StallStream)
+        {
+            // Without local retirement this never reaches EOF, even though
+            // the conversation GET has a final reply.
+            var retired = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var registration = retirementToken.Register(() => retired.TrySetResult());
+            await retired.Task.WaitAsync(cancellationToken);
+            host.Retirements++;
+            throw new BrowserOperationRetiredException();
+        }
         return await Result<TResult>(new HttpTransportResponse(200, "", "text/event-stream"));
     }
 
@@ -667,6 +713,7 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
             return new(200, """{"download_url":"https://test.blob.core.windows.net/out/file"}""");
         if (path == "/backend-api/conversation/conv-1")
         {
+            host.RecoveryReads++;
             if (host.RateLimitedRecovery)
                 return new(429, "", RetryAfterMs: 2000);
             return new(200, host.IncompleteRecovery ? """{"mapping":{}}""" : CompleteConversation(),
@@ -684,6 +731,7 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         object m1 = new {
             id = "assistant-final", author = new { role = "assistant" }, channel = "final",
             status = "finished_successfully",
+            end_turn = host.StallStream && !(host.RejectFirstObservation && host.RecoveryReads == 1),
             content = new { content_type = "text", parts = new [] { host.SandboxOutput
                 ? "[file](sandbox:/mnt/data/hello%20world.txt) [duplicate](sandbox:/mnt/data/hello%20world.txt) " +
                   "[traversal](sandbox:/mnt/data/%2E%2E/secret.txt) [other](sandbox:/etc/passwd) " +

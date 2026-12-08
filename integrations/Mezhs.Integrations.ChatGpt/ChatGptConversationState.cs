@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.Text;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -179,6 +180,11 @@ internal sealed class ChatGptStreamState(
     private readonly ChatGptStreamReply _reply = new(requestMessageId);
     private bool _thinking;
     private bool _responding;
+    public long ProgressVersion { get; private set; }
+    private readonly Dictionary<int, string> _lastProgress = [];
+    private int _progressChannel;
+    private string? _progressOperation;
+    private string? _progressPath;
 
     public void OnEvent(string data)
     {
@@ -193,7 +199,12 @@ internal sealed class ChatGptStreamState(
         using (document)
         {
         var value = document.RootElement;
-        if (ConversationId is null) ConversationId = FindConversationId(value);
+        if (ConversationId is null && FindConversationId(value) is { } id)
+        {
+            ConversationId = id;
+            ProgressVersion++;
+        }
+        ObserveProgress(value);
         _reply.Observe(value);
         execution.ObserveStream(value);
         if (ChatGptJson.String(value, "type") != "message_marker") return;
@@ -201,15 +212,64 @@ internal sealed class ChatGptStreamState(
         {
             case "cot_token" when !_thinking:
                 _thinking = true;
+                ProgressVersion++;
                 execution.ReasoningObserved = true;
                 progress?.Invoke(new("thinking", "ChatGPT reported reasoning activity."));
                 break;
             case "final_channel_token" when !_responding:
                 _responding = true;
+                ProgressVersion++;
                 progress?.Invoke(new("responding", "ChatGPT is generating the visible response."));
                 break;
         }
         }
+    }
+
+    private void ObserveProgress(JsonElement frame)
+    {
+        if (ChatGptJson.Get(frame, "c") is { ValueKind: JsonValueKind.Number } channel &&
+            channel.TryGetInt32(out var number))
+            _progressChannel = number;
+        var value = ChatGptJson.Get(frame, "v");
+        var message = ChatGptJson.Get(value, "message");
+        if (value.ValueKind == JsonValueKind.Undefined)
+            message = ChatGptJson.Get(frame, "message");
+        else
+        {
+            if (ChatGptJson.Get(frame, "p") is { ValueKind: JsonValueKind.String } path)
+                _progressPath = path.GetString();
+            _progressOperation = ChatGptJson.String(frame, "o") ?? _progressOperation;
+        }
+
+        // Repeated heartbeat/active markers are not new progress. Count message
+        // changes and provider append deltas, including repeated text tokens.
+        JsonElement evidence;
+        if (message.ValueKind == JsonValueKind.Object &&
+            ChatGptJson.String(message, "id") is not null)
+            evidence = message;
+        else if (value.ValueKind != JsonValueKind.Undefined && _progressPath is not null &&
+            (_progressPath.StartsWith("/message/", StringComparison.Ordinal) ||
+                (_progressPath == "" && _progressOperation == "patch")))
+        {
+            if (_progressOperation == "append" && value.ValueKind == JsonValueKind.String &&
+                value.GetString() is { Length: > 0 })
+            {
+                ProgressVersion++;
+                return;
+            }
+            evidence = value;
+        }
+        else return;
+
+        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            _progressPath + "\\n" + _progressOperation + "\\n" + evidence.GetRawText())));
+        if (_lastProgress.TryGetValue(_progressChannel, out var previous) && previous == key)
+            return;
+        // Bound observation state even if the provider emits arbitrary channel ids.
+        if (_lastProgress.Count >= 128 && !_lastProgress.ContainsKey(_progressChannel))
+            return;
+        _lastProgress[_progressChannel] = key;
+        ProgressVersion++;
     }
 
     public ChatGptConversationResult? TryGetReply()
@@ -360,9 +420,7 @@ internal sealed class ChatGptStreamReply(string requestMessageId)
         parts[0] = _text.ToString();
         var message = JsonSerializer.SerializeToElement(_message);
         return ParentId(message) == requestMessageId &&
-            ChatGptConversationState.IsVisibleFinal(message) &&
-            ChatGptJson.String(message, "status") == "finished_successfully" &&
-            ChatGptJson.True(message, "end_turn") ? message : default;
+            ChatGptConversationState.HasTerminalReply(message) ? message : default;
     }
 
     private static string? ParentId(JsonElement message) =>
@@ -377,9 +435,17 @@ internal sealed record ChatGptConversationResult(
 
 internal static class ChatGptConversationState
 {
-    internal static ChatGptConversationResult? Inspect(
-        JsonElement conversation, string requestMessageId, ChatGptExecution execution)
+    internal static (Func<ChatGptConversationResult>? Select, bool Active, string? ProgressKey) Inspect(
+        JsonElement conversation, string requestMessageId, string? expectedConversationId,
+        ChatGptExecution execution, bool openStream = false)
     {
+        var conversationId = ChatGptJson.String(conversation, "conversation_id");
+        var id = ChatGptJson.String(conversation, "id");
+        if (expectedConversationId is null ||
+            (conversationId is not null && conversationId != expectedConversationId) ||
+            (id is not null && id != expectedConversationId) ||
+            (openStream && conversationId is null && id is null))
+            return (null, false, null);
         var mapping = ChatGptJson.Get(conversation, "mapping");
         var current = ChatGptJson.String(conversation, "current_node");
         var nodeId = current;
@@ -393,24 +459,64 @@ internal static class ChatGptConversationState
             var message = ChatGptJson.Get(node, "message");
             if (message.ValueKind == JsonValueKind.Object)
             {
+                var role = ChatGptJson.String(ChatGptJson.Get(message, "author"), "role");
                 if (ChatGptJson.String(message, "id") == requestMessageId)
                 {
-                    foundRequest = true;
+                    foundRequest = role == "user";
                     messages.Add(message);
                     break;
                 }
+                // Never cross a later user turn to reach the submitted request.
+                if (role == "user") break;
                 messages.Add(message);
             }
             nodeId = ChatGptJson.String(node, "parent");
         }
 
         if (!foundRequest)
-            return null;
+            return (null, false, null);
         var replies = messages.Take(messages.Count - 1).ToArray();
-        var assistant = replies.FirstOrDefault(IsVisibleFinal);
-        if (assistant.ValueKind != JsonValueKind.Object)
-            return null;
+        var active = replies.Any(m => ChatGptJson.String(m, "status") == "in_progress");
+        var key = openStream ? ConversationProgressKey(messages) : null;
+        var assistant = openStream
+            ? replies.FirstOrDefault(IsVisibleAssistant)
+            : replies.FirstOrDefault(IsVisibleFinal);
+        if (assistant.ValueKind != JsonValueKind.Object || !IsVisibleFinal(assistant) ||
+            (openStream && (active || !HasTerminalReply(assistant))))
+            return (null, active, key);
 
+        // A recovery observation must not mutate stream execution state. Only
+        // the selected result merges metadata and maps the final reply.
+        return (() => SelectReply(conversation, messages, replies, assistant, execution), active, key);
+    }
+
+    private static string ConversationProgressKey(IReadOnlyList<JsonElement> messages)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var message in messages)
+        {
+            foreach (var field in new[] { "id", "status", "channel", "recipient", "end_turn", "content" })
+            {
+                var value = ChatGptJson.Get(message, field);
+                if (value.ValueKind != JsonValueKind.Undefined)
+                    hash.AppendData(Encoding.UTF8.GetBytes(value.GetRawText() + "\\n"));
+            }
+            var metadata = ChatGptJson.Get(message, "metadata");
+            foreach (var field in new[] { "reasoning_status", "reasoning_start_time", "reasoning_end_time",
+                "tool_name", "tool_invoked" })
+            {
+                var value = ChatGptJson.Get(metadata, field);
+                if (value.ValueKind != JsonValueKind.Undefined)
+                    hash.AppendData(Encoding.UTF8.GetBytes(value.GetRawText() + "\\n"));
+            }
+        }
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    private static ChatGptConversationResult SelectReply(JsonElement conversation,
+        IReadOnlyList<JsonElement> messages, IReadOnlyList<JsonElement> replies,
+        JsonElement assistant, ChatGptExecution execution)
+    {
         var analysis = string.Join("\n\n", replies.Where(m =>
             ChatGptJson.String(ChatGptJson.Get(m, "author"), "role") == "assistant" &&
             ChatGptJson.String(m, "channel") == "analysis")
@@ -460,6 +566,11 @@ internal static class ChatGptConversationState
         var recipient = ChatGptJson.String(message, "recipient");
         return recipient is null || recipient.Equals("all", StringComparison.OrdinalIgnoreCase);
     }
+
+    internal static bool HasTerminalReply(JsonElement message) =>
+        IsVisibleFinal(message) &&
+        ChatGptJson.String(message, "status") == "finished_successfully" &&
+        ChatGptJson.True(message, "end_turn");
 
     internal static bool IsVisibleFinal(JsonElement message)
     {

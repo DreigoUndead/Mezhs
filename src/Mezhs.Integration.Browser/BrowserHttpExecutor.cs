@@ -11,21 +11,33 @@ public sealed class BrowserHttpExecutor(IChatBrowserTransport transport)
 {
     private readonly IntegrationHttpClient _http = new(
         async (request, report, token) =>
-            await transport.InvokeWithProgressAsync<HttpTransportResponse>(
-                "typedHttp", request,
-                progress => report?.Invoke(new HttpTransferProgress(progress.State, progress.Detail)),
-                token),
+            await (request.RetirementToken.CanBeCanceled
+                ? transport.InvokeRetirableAsync<HttpTransportResponse>(
+                    "typedHttp", request, null,
+                    progress => report?.Invoke(new HttpTransferProgress(progress.State, progress.Detail)),
+                    request.RetirementToken, token)
+                : transport.InvokeWithProgressAsync<HttpTransportResponse>(
+                    "typedHttp", request,
+                    progress => report?.Invoke(new HttpTransferProgress(progress.State, progress.Detail)),
+                    token)),
         async (request, onEvent, report, token) =>
-            await transport.InvokeWithEventsAsync<HttpTransportResponse>(
-                "typedHttp", request,
-                value =>
-                {
-                    if (value.ValueKind != System.Text.Json.JsonValueKind.String)
-                        throw new InvalidOperationException("Browser stream event was not a string.");
-                    onEvent(value.GetString() ?? "");
-                },
-                progress => report?.Invoke(new HttpTransferProgress(progress.State, progress.Detail)),
-                token));
+        {
+            void Event(System.Text.Json.JsonElement value)
+            {
+                if (value.ValueKind != System.Text.Json.JsonValueKind.String)
+                    throw new InvalidOperationException("Browser stream event was not a string.");
+                onEvent(value.GetString() ?? "");
+            }
+            void Progress(BrowserOperationProgress progress) =>
+                report?.Invoke(new HttpTransferProgress(progress.State, progress.Detail));
+            return await (request.RetirementToken.CanBeCanceled
+                ? transport.InvokeRetirableAsync<HttpTransportResponse>(
+                    "typedHttp", request, Event, Progress, request.RetirementToken, token)
+                : transport.InvokeWithEventsAsync<HttpTransportResponse>(
+                    "typedHttp", request, Event, Progress, token));
+        });
+
+    public bool SupportsOperationRetirement => transport.SupportsOperationRetirement;
 
     public Task<BrowserBinaryTransferResult> TransferAsync(
         BrowserBinaryTransferRequest request,
@@ -64,14 +76,15 @@ public sealed class BrowserHttpExecutor(IChatBrowserTransport transport)
         Action<string> onEvent,
         string? turnMessageId = null,
         Action<BrowserOperationProgress>? reportProgress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        CancellationToken retirementToken = default)
     {
         try
         {
             return await _http.CallStreamAsync(endpoint, request, onEvent,
                 turnMessageId,
                 progress => reportProgress?.Invoke(new BrowserOperationProgress(
-                    progress.State, progress.Detail)), cancellationToken);
+                    progress.State, progress.Detail)), cancellationToken, retirementToken);
         }
         catch (IntegrationHttpException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
         {
@@ -83,13 +96,14 @@ public sealed class BrowserHttpExecutor(IChatBrowserTransport transport)
         HttpEndpoint<TRequest, TResponse> endpoint,
         TRequest? request,
         Action<BrowserOperationProgress>? reportProgress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        CancellationToken retirementToken = default)
     {
         try
         {
             return await _http.CallAsync(endpoint, request,
                 progress => reportProgress?.Invoke(new BrowserOperationProgress(
-                    progress.State, progress.Detail)), cancellationToken);
+                    progress.State, progress.Detail)), cancellationToken, retirementToken);
         }
         catch (IntegrationHttpException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
         {

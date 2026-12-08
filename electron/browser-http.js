@@ -145,6 +145,29 @@ class StreamFramer {
   }
 }
 
+// Abort a pending reader even when the response body does not react to fetch abort.
+function bindReaderAbort(reader, signal) {
+  let cancellation;
+  const cancel = () => cancellation ??= Promise.resolve()
+    .then(() => reader.cancel());
+  // Observe the promise immediately, then await the same cleanup in finally.
+  const onAbort = () => { void cancel().catch(() => {}); };
+  signal?.addEventListener("abort", onAbort, { once: true });
+  if (signal?.aborted) onAbort();
+  return async completed => {
+    signal?.removeEventListener("abort", onAbort);
+    try {
+      if (!completed || cancellation) await cancel();
+    } catch (error) {
+      // A fetch abort may already have errored the body. An independent
+      // cleanup error must not be reported as a successful retirement.
+      if (signal?.aborted && error?.name !== "AbortError")
+        throw Object.assign(new Error("Browser HTTP reader retirement failed."),
+          { code: "stream_delivery_failed", reason: "reader_cleanup_failed" });
+    } finally { reader.releaseLock(); }
+  };
+}
+
 async function executeBrowserHttp({ window, session, args, signal, reportProgress, reportEvent,
   providerFetch, annotateResponse }, policy) {
   if (!policy || typeof policy.fetch !== "function" || !policy.origin ||
@@ -225,22 +248,19 @@ async function executeBrowserHttp({ window, session, args, signal, reportProgres
     const framer = new StreamFramer(request.accept, value => reportEvent(value));
     if (response.body?.getReader) {
       const reader = response.body.getReader();
+      const releaseReader = bindReaderAbort(reader, signal);
       let completed = false;
       try {
         while (true) {
           signal?.throwIfAborted();
           const { value, done } = await reader.read();
+          signal?.throwIfAborted();
           if (done) { completed = true; break; }
           await framer.write(value);
         }
         await framer.write(new Uint8Array(0), true);
       } finally {
-        if (!completed) {
-          try { await reader.cancel(); }
-          catch { /* Preserve original failure. */ }
-        }
-
-        reader.releaseLock();
+        await releaseReader(completed);
       }
     } else {
       // response.text() would buffer the entire response before any limit
@@ -255,11 +275,13 @@ async function executeBrowserHttp({ window, session, args, signal, reportProgres
   let size = 0;
   if (response.body?.getReader) {
     const reader = response.body.getReader();
+    const releaseReader = bindReaderAbort(reader, signal);
     let completed = false;
     try {
       while (true) {
         signal?.throwIfAborted();
         const { value, done } = await reader.read();
+        signal?.throwIfAborted();
         if (done) { completed = true; break; }
         size += value.byteLength;
         if (size > MAX_RESPONSE_BYTES)
@@ -269,12 +291,7 @@ async function executeBrowserHttp({ window, session, args, signal, reportProgres
       }
       chunks.push(decoder.decode());
     } finally {
-      if (!completed) {
-        try { await reader.cancel(); }
-        catch { /* Preserve original failure. */ }
-      }
-
-      reader.releaseLock();
+      await releaseReader(completed);
     }
   } else if (response.body != null) {
     // No bounded reader means response.text() would buffer unbounded data.

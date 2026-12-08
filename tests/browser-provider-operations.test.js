@@ -145,3 +145,16 @@ test("account native modules do not use DOM composer or debugger submission", ()
   assert.match(entry.slice(guestOnly), /document\.querySelector/,
     "Unrelated guest composer must remain present");
 });
+
+
+test("local retirement does not call provider stop or discard an authenticated context", () => {
+  const electron = fs.readFileSync(path.join(root, "electron/main.js"), "utf8");
+  const start = electron.indexOf("async function retireProviderOperation(");
+  const end = electron.indexOf("function cancelProviderOperation(", start);
+  assert.ok(start >= 0 && end > start);
+  const retirement = electron.slice(start, end);
+  assert.match(retirement, /state\.abortController\.abort\(\)/);
+  assert.match(retirement, /state\.settled\.then/);
+  assert.match(retirement, /after !== state\.eventSequence/);
+  assert.doesNotMatch(retirement, /stopProviderOperation|discardContext|closeContext|cancelProviderOperation/);
+});
