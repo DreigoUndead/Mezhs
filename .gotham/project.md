@@ -3,6 +3,7 @@
 - Use [Codegraph](../.agents/codegraph/) to find code relationships and assess impact.
   Query the graph and return only relevant results.
   Do not load the complete graph into the agent context.
+  If Codegraph is unavailable or a query fails, use targeted source inspection instead.
   GitHub Actions generates and verifies the graph on all branches.
   Do not review generated graph changes.
   In a merge conflict, retain the target branch version of the graph.
