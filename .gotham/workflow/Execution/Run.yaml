@@ -1,0 +1,4 @@
+- Execute: "[workflow]/Execution/Run.sh"
+  Arguments: ["[project]", "[branch]"]
+  Set: "instance"
+- Return: "instance"

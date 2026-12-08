@@ -1,0 +1,2 @@
+- Execute: "[workflow]/Execution/Cleanup.sh"
+  Arguments: ["[project]", "[arguments]"]
