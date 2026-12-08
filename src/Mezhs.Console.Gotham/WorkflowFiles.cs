@@ -80,6 +80,7 @@ internal static class WorkflowFiles
                 _ = GithubDirectoryUri(uri, "environments");
 
             Read("[root]/workflow/init.yaml", _ => [root]);
+            Read("[root]/workflow/global.yaml", _ => [root]);
         });
 
     internal static string ValidateProjectWorkflowRoot(string value) =>

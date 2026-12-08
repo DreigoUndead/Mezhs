@@ -47,7 +47,7 @@ internal static class WorkflowTests
                       - Do: Child procedure returned.
                   - If: answer = true
                     Yes:
-                      - If: childOnly = #undefined
+                      - If: "childOnly = #undefined"
                         Yes:
                           - Do: "Parent: [parent]; child variable is absent."
                   - Ask: Repeat?
@@ -185,7 +185,7 @@ internal static class WorkflowTests
               - Execute: "[workflow]/[entryPoint]"
             """);
         File.WriteAllText(Path.Combine(overrides, "script-test.yaml"), """
-            - If: required = #undefined
+            - If: "required = #undefined"
               Yes:
                 - Print: Required value is absent.
             - Execute: "[workflow]/capture.sh"

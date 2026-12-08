@@ -17,7 +17,7 @@ intended branch, tag or commit. GitHub tree URLs are normalized to raw content
 URLs before validation, directory discovery and file resolution. Gotham then
 loads [workflow]/global.yaml, which establishes shared handlers and execution availability before executing [workflow]/[entryPoint]. The default entry point is init.yaml.
 The external workflow must be converted to YAML before it can be used.
-The Gotham root is required and must contain readable workflow/init.yaml.
+The Gotham root is required and must contain readable workflow/init.yaml and workflow/global.yaml.
 The project override directory is optional: enter an
 empty value to omit it. A supplied override must be accessible, but may be
 empty. Raw GitHub directory URLs are checked through the public contents API;

@@ -21,8 +21,7 @@ powershell.exe -NoProfile -NonInteractive -Command '
     try {
         $status = & $start -Branch $env:GOTHAM_BRANCH | Out-String | ConvertFrom-Json
         $id = $status.instanceId
-        $deadline = [DateTime]::UtcNow.AddMinutes(20)
-        while ($status.state -eq "Starting" -and [DateTime]::UtcNow -lt $deadline) {
+        while ($status.state -eq "Starting") {
             $status = & $start -InstanceId $id | Out-String | ConvertFrom-Json
         }
         [Console]::Error.WriteLine(($status | ConvertTo-Json -Depth 5 -Compress))
