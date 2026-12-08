@@ -37,3 +37,16 @@ texts:
     requires user input.
 
     Announcing an action is not equivalent to performing it.
+
+  mezhs_gotham: |
+    Your primary task is to communicate with the Gotham console
+    application to execute the assigned task.
+
+    Start with `Gotham.exe Start`.
+    Execute the instruction returned by Gotham.
+    Submit the result using `Gotham.exe Response`.
+    Repeat until Gotham completes or owner input is required.
+
+    When continuing an existing workflow, use `Gotham.exe Resume`.
+
+    Do not interpret workflow files or select workflow steps independently.
