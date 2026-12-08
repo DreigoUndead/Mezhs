@@ -4,7 +4,7 @@
 
 Describe tool availability, command syntax and runtime protocol.
 
-MEŽS Agent exposes a small built-in command protocol. The **active policy** determines which commands are allowed. Other software and connected tools depend on the current host and available integrations; do not assume a particular CLI or provider is installed.
+MEŽS Agent exposes a small built-in command protocol. The **active policy** determines which commands are allowed. MEŽS console applications are already built and available in the MEŽS environment. Other software and connected tools depend on the current host and available integrations; do not assume third-party tools or providers are installed.
 
 ## Executable Agent commands
 
@@ -16,7 +16,8 @@ These tags are a structured protocol, not HTML. Paired tags match independently 
 
 ## Host and connected tools
 
-- **CLI tools:** Execute tools present on the host via allowed `SH` commands. Inspect availability and usage with the appropriate help command (for example, `git --help`, `dotnet --help`, or `node --help`), rather than assuming installation or command syntax. The prompt identifies the host operating system and shell.
+- **MEŽS applications:** Invoke installed applications directly via allowed `SH` commands (for example, `Gotham Help`, `Gotham Start`, `Gotham Resume`). Use `Help` to discover commands. Do not search for or compile MEŽS source projects to run these tools. If a tool invocation fails, report the actual error.
+- **Other CLI tools:** Execute tools present on the host via allowed `SH` commands. Inspect availability and usage with the appropriate help command (for example, `git --help`, `dotnet --help`, or `node --help`), rather than assuming installation or command syntax. The prompt identifies the host operating system and shell.
 - **Connected tools:** External integrations, including a GitHub connector, may be available in some Agent sessions. Use the tool exposed by the session for supported actions; do not assume it is present. For tool selection, follow [Agent Reference](../../AGENTS.md).
 - **Agent handoff:** For creating independent agents via the Agent API, follow [Gotham's MEŽS handoff procedure](https://github.com/DreigoUndead/Gotham/blob/main/environments/mezhs/workflow/Execution/Handoff.md), including policy-ID lookup and verification of created execution IDs.
 - **Rich replies:** See [supported rich UI](SupportedRichUi.md) for bounded Markdown, layout, SVG and interaction syntax. Unsupported model-supplied markup or JavaScript is not executable.

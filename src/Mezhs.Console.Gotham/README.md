@@ -3,7 +3,9 @@
 Gotham executes YAML procedures and asks an AI agent for decisions and work.
 It does not communicate with a model provider.
 
-Run Gotham.exe Start within a MEŽS agent execution. The files init.yaml and
+Gotham is an installed MEŽS application. Invoke it directly; the MEŽS source
+repository and a project build are not required for normal use.
+Run `Gotham Start` within a MEŽS agent execution. The files init.yaml and
 gotham.yaml are deployed next to the executable. init.yaml defines the startup
 instructions; gotham.yaml defines StartPrompt. Edit these files to change the
 startup sequence or instructions without recompiling. The supplied init.yaml
@@ -159,6 +161,8 @@ and instruction results under the workflow context ID in
 LocalApplicationData/Mezhs/gotham.sqlite. Each command commits results and
 state together. Exceptions use ConsoleApplication's existing error handling.
 
-Run the regression scenarios:
+Run the installed application's regression scenarios with `Gotham Test`.
+
+For developers modifying Gotham itself, run the source project's tests:
 
     dotnet run --project src/Mezhs.Console.Gotham -- Test

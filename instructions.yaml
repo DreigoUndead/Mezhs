@@ -13,7 +13,9 @@ texts:
     Receiving these instructions is evidence that the MEŽS runtime is available.
     Do not claim the environment or tools are unavailable without verifying.
 
-    Tools: Use available CLI applications and their help commands.
+    Tools: MEŽS applications are already built and available in your environment.
+    Invoke them directly by application name. Use the Help command to inspect
+    their functionality. Do not locate or build source projects to use MEŽS tools.
     https://github.com/DreigoUndead/Mezhs/blob/main/.docs/architecture/AgentToolsAndCommandProtocol.md
     Prefer using internal git tool if applicable for the task.
 
