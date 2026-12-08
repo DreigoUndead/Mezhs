@@ -60,22 +60,6 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
     private void Report(BrowserOperationProgress progress) =>
         chat.ReportActivity?.Invoke(new(progress.State, progress.Detail, progress.Analysis));
 
-    public override string? PreferenceKey => selection.Model == "auto" ? null :
-        ChatGptModelSelection.Id(selection.Model, selection.ThinkingEffort);
-
-    public override BrowserCall<JsonElement>? Preference
-    {
-        get
-        {
-            if (selection.Model == "auto") return null;
-            Report(new("preparing", "Applying ChatGPT model selection."));
-            return new(new(HttpMethod.Patch, "/backend-api/settings/user_last_used_model_config?model_slug=" +
-                Uri.EscapeDataString(selection.Model) + (selection.ThinkingEffort is null ? "" :
-                    "&thinking_effort=" + Uri.EscapeDataString(selection.ThinkingEffort)), Interpret: _ => default,
-                NativeArgs: accountMarker is null ? null : new { AccountMarker = accountMarker }));
-        }
-    }
-
     public override bool IsUnavailable(IntegrationHttpException error) =>
         error.StatusCode == HttpStatusCode.NotFound && error.ProviderCode == "conversation_inaccessible";
 
@@ -87,7 +71,7 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
 
     public override BrowserCall<JsonElement>? Initialize => !isNew || projectId is null ? null : new(
         new(HttpMethod.Post, "/backend-api/conversation/init", Accept: "*/*", NativeHook: "chatgptWeb",
-            NativeArgs: new { ClientSessionId = sessionId }),
+            NativeArgs: new { ClientSessionId = sessionId, AccountMarker = accountMarker }),
         new JsonObject {
             ["gizmo_id"] = projectId, ["requested_default_model"] = null, ["conversation_id"] = null,
             ["timezone"] = Timezone(), ["timezone_offset_min"] = OffsetMinutes(), ["conversation_origin"] = null
@@ -102,7 +86,7 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
             var payload = BuildPayload(chat, request, isNew, projectId, selection, uploads);
             Report(new("preparing", "Preparing ChatGPT turn and security requirements."));
             return new(new(HttpMethod.Post, "/backend-api/f/conversation", HttpResultFormat.ServerSentEvents,
-                NativeHook: "chatgptTurn", NativeArgs: new { ClientSessionId = sessionId, Prepare = BuildPreparePayload(payload) }), payload);
+                NativeHook: "chatgptTurn", NativeArgs: new { ClientSessionId = sessionId, AccountMarker = accountMarker, Prepare = BuildPreparePayload(payload) }), payload);
         }
     }
 

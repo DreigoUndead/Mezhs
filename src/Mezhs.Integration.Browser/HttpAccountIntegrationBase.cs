@@ -46,14 +46,6 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
                 await http.CallAsync(call.Definition, call.Request, cancellationToken: cancellationToken);
         }
 
-        var preferenceScope = (Connection.Limits?.MaxParallel ?? 1) == 1 ? accountMarker : null;
-        await ApplyCachedModelPreferenceAsync(preferenceScope, turn.PreferenceKey,
-            async token =>
-            {
-                var preference = turn.Preference ?? throw new InvalidOperationException("Missing model preference endpoint.");
-                await http.CallAsync(preference.Definition, preference.Request, cancellationToken: token);
-            },
-            cancellationToken);
         await turn.UploadAsync(http, cancellationToken);
         await Call(turn.Initialize);
         var send = turn.Send;

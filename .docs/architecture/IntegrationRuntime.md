@@ -10,7 +10,7 @@ One Electron main process belongs to each browser connection. An account connect
 
 `BrowserAccountSession` uses a short shared-host state lock and a separate per-account login gate; only one interactive login starts for concurrently waiting chats, and existing sends can cancel while login waits. Closing the login window ends that attempt without replaying a provider request. It does not serialize full model turns. It preserves `transport.idleMinutes` warm-host shutdown and tracks currently active sends. An Agent root execution temporarily retains its selected connection's browser context through model → shell/wait → model cycles without consuming a model-send permit during shell work; terminal execution releases that connection's retention best effort. Overlapping Agent finalization preserves a context retained by another execution. Successful ordinary account-chat windows remain warm for subsequent turns, with up to eight idle contexts per account connection. Each expires independently after transport.idleMinutes, and the least recently used idle context is retired when the cache fills. Active and Agent-retained contexts are excluded from eviction. Failed or cancelled contexts retire after their final active use; the final Agent owner releases its context. Setting idleMinutes to zero disables ordinary context caching and continues to disable host idle shutdown. Guest contexts remain ephemeral. The shared Electron host remains subject to its configured idle shutdown.
 
-Model selection and effort are passed with each ChatGPT turn. The existing provider-specific account-level `setModelPreference` mutation has **not** been removed: concurrent different-model/effort behavior still requires live-provider verification. Do not add a global model lock or claim independent served-model selection until that verification is available.
+Model selection and effort are passed with each ChatGPT preparation and turn. MEŽS no longer mutates the account-level last-used model preference. Live provider verification of this change is pending.
 
 ## Typed runtime contracts
 
@@ -63,16 +63,17 @@ explicitly. Headers-only GET probes are available when an endpoint needs only th
 Shared signed binary transfer enforces destination/header validation, credential
 separation, redirect rejection and bounded upload/download streaming.
 
-`HttpAccountIntegrationBase<TEndpoints>` executes endpoint-defined account turns, including shared model catalog and preference caches, stream completion, and endpoint-selected reconciliation. ChatGPT Account models and projects use typed HTTP and C# normalization. ChatGPT completes eligible turns from the stream and uses one exact-turn conversation read when reconciliation or project verification is necessary. Grok retains its native browser operations.
+`HttpAccountIntegrationBase<TEndpoints>` executes endpoint-defined account turns, including the shared model catalog cache, stream completion, and endpoint-selected reconciliation. ChatGPT Account models and projects use typed HTTP and C# normalization. ChatGPT completes eligible turns from the stream and uses one exact-turn conversation read when reconciliation or project verification is necessary. Grok retains its native browser operations.
 ChatGPT Account prompt preparation, submission mapping, stream interpretation, reply
 ancestry, citation handling, file processing and final conversation recovery
 are implemented in C#. The provider-specific JavaScript that remains owns
 authenticated browser fetch, request-local native Sentinel/conduit preparation
 and required browser-page security hooks. Uncertain prompt submissions are
-never automatically replayed. The existing provider-level model preference
-PATCH remains in place. Isolated concurrent distinct-model requests returned
-the requested model IDs and independent replies. Reported model IDs do not
-independently establish the model used by the provider.
+never automatically replayed. Isolated concurrent distinct-model requests
+previously returned the requested model IDs and independent replies with the
+account preference PATCH still present. Equivalent live verification without
+the PATCH is pending. Reported model IDs do not independently establish the
+model used by the provider.
 
 ## Provider request history
 
@@ -98,6 +99,6 @@ This section describes current integration behavior.
 - ChatGPT Guest, Gemini Guest and Grok Account retain existing DOM behavior pending a separately scoped provider-protocol refactor.
 - `IntegrationHttpClient` supplies typed GET/POST/PATCH endpoint execution through composition. `ApiIntegrationBase` exposes the ordinary HTTP adapter; `BrowserHttpExecutor` uses the existing authenticated Electron transport. Endpoint definitions own native-hook metadata for both ordinary and streaming calls. Bounded SSE/NDJSON events are delivered incrementally to C#; headers-only GET avoids buffering conversation bodies. Provider-owned authorization and signed transfer boundaries remain in Electron. Mutations dispatch once; uncertain submissions are not replayed.
 - `BrowserAccountIntegrationBase` owns authorized account operations and local-history restoration through the shared integration recovery entry point. `HttpAccountIntegrationBase<TEndpoints>` adds typed model discovery, optional account-marker catalog caching, endpoint-driven submission, and stream-first completion and endpoint-selected reconciliation (single read or polling). Turn definitions are operation-local. ChatGPT defines protocol mappings, native preparation arguments, projects, files, exact-turn correlation and served-model interpretation in C#. Native Grok operations use the same account session base without the HTTP sequence. No Gemini account implementation is introduced.
-- ChatGPT Account uses stream-first completion for eligible turns and one exact-turn conversation read for reconciliation or project verification. An explicitly rejected continuation can restore local history in a new conversation; uncertain submissions are never replayed. Shared model catalog and model preference caches are scoped to the authorized account; preference reuse requires serialized sends.
+- ChatGPT Account uses stream-first completion for eligible turns and one exact-turn conversation read for reconciliation or project verification. An explicitly rejected continuation can restore local history in a new conversation; uncertain submissions are never replayed. The shared model catalog cache is scoped to the authorized account.
 
 This file records observed implementation behavior, not independent review or final release approval.
