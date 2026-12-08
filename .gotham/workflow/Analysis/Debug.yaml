@@ -8,6 +8,7 @@
       No:
         - Execute: "[workflow]/Owner/Escalate.yaml"
 - Do: "Identify expected and observed behavior."
+  Options: ["Complete", "Already established", "Fail"]
 - Ask: "Does the investigation require a running application instance that is not already available?"
   Options: ["Yes","No","Unknown"]
   Yes:
@@ -15,11 +16,13 @@
       Set: "instance"
 - Do: "Reproduce the problem using available tests or runtime execution."
 - Do: "Trace the affected data and control flow."
+  Options: ["Complete", "Already established", "Fail"]
 - Do: "Identify and verify the root cause."
 - Ask: "Is the cause established?"
-  Options: ["Yes","No","Unknown"]
+  Options: ["Yes", "No"]
   No:
     - Execute: "[workflow]/Owner/Escalate.yaml"
 - Do: "Identify other occurrences of the same root cause."
+  Options: ["Complete", "Already established", "Fail"]
 - Execute: "[project]/.gotham/Cleanup.yaml"
   Arguments: "[instance]"

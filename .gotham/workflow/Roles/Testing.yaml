@@ -13,6 +13,7 @@
   Options: ["Yes","No","Unknown"]
   Yes:
     - Do: "Identify scenarios covering the acceptance criteria and affected existing functionality."
+      Options: ["Complete", "Already established", "Fail"]
     - Execute: "[project]/.gotham/Run.yaml"
       Set: "instance"
     - Do: "Execute the scenarios using the running application."
