@@ -10,7 +10,6 @@ internal static class WorkflowTests
 {
     public static string Run()
     {
-        TestAgentIdentity();
         TestRemoteDirectoryListing();
         var directory = Path.Combine(Path.GetTempPath(), "gotham-" + Guid.NewGuid().ToString("N"));
         var workflow = Path.Combine(directory, "workflow");
@@ -145,6 +144,7 @@ internal static class WorkflowTests
             query.CommandText = "SELECT COUNT(*) FROM results WHERE execution_id = 'agent' AND action = 'Print' AND outcome = 'Complete';";
             if (Convert.ToInt32(query.ExecuteScalar()) != 3)
                 throw new Exception("Print instructions were not recorded.");
+            TestAgentIdentity(directory, database);
             TestIndependentAdvancement(directory, database);
             TestInteractive(directory, database);
             TestInteractiveProject(directory);
@@ -153,7 +153,7 @@ internal static class WorkflowTests
             TestRootValidation(directory, database);
             TestWorkflowExport(directory, database);
             TestRestartAndEntryPoint(directory, database);
-            return "PASS: persisted responses, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End, independent advancement, interactive session, bootstrap root validation, workflow export, restart confirmation, entry points.";
+            return "PASS: persisted responses, stable chat context, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End, independent advancement, interactive session, bootstrap root validation, workflow export, restart confirmation, entry points.";
         }
         finally
         {
@@ -537,27 +537,58 @@ internal static class WorkflowTests
             throw new Exception("Remote directory options did not select directories.");
     }
 
-    private static void TestAgentIdentity()
+    private static void TestAgentIdentity(string directory, string database)
     {
+        var chatName = MezhsExecutionContext.ChatIdVariable;
         var parentName = MezhsExecutionContext.ParentExecutionIdVariable;
         var executionName = MezhsExecutionContext.ExecutionIdVariable;
+        var previousChat = Environment.GetEnvironmentVariable(chatName);
         var previousParent = Environment.GetEnvironmentVariable(parentName);
         var previousExecution = Environment.GetEnvironmentVariable(executionName);
         try
         {
+            Environment.SetEnvironmentVariable(chatName, "chat-one");
             Environment.SetEnvironmentVariable(parentName, "agent-one");
             Environment.SetEnvironmentVariable(executionName, "101");
-            if (GothamApplication.ExecutionId != "agent-one")
-                throw new Exception("Gotham did not use the agent execution ID.");
+            if (GothamApplication.ContextId != "chat-one")
+                throw new Exception("Gotham did not use the chat ID.");
+            new WorkflowStore(database).Start(GothamApplication.ContextId, directory);
+            var pending = new WorkflowStore(database).Response(GothamApplication.ContextId, directory, null);
+            Contains(pending, "workflow override directory");
+
             Environment.SetEnvironmentVariable(executionName, "102");
-            if (GothamApplication.ExecutionId != "agent-one")
-                throw new Exception("Shell command changed the Gotham execution ID.");
+            if (GothamApplication.ContextId != "chat-one")
+                throw new Exception("Shell command changed the Gotham context ID.");
             Environment.SetEnvironmentVariable(parentName, "agent-two");
-            if (GothamApplication.ExecutionId != "agent-two")
-                throw new Exception("Independent agent identity was not preserved.");
+            Environment.SetEnvironmentVariable(executionName, "103");
+            if (GothamApplication.ContextId != "chat-one")
+                throw new Exception("New agent execution changed the Gotham context ID.");
+            if (new WorkflowStore(database).Resume(GothamApplication.ContextId) != pending)
+                throw new Exception("New agent execution did not resume the pending instruction.");
+            Contains(new WorkflowStore(database).Start(GothamApplication.ContextId, directory),
+                "Do you really want to restart");
+            if (new WorkflowStore(database).Response(GothamApplication.ContextId, "2", null) != pending)
+                throw new Exception("Declining restart changed the pending instruction.");
+
+            Environment.SetEnvironmentVariable(chatName, "chat-two");
+            if (GothamApplication.ContextId != "chat-two")
+                throw new Exception("Independent chat identity was not preserved.");
+            Contains(new WorkflowStore(database).Start(GothamApplication.ContextId, directory),
+                "Gotham repository root");
+            Environment.SetEnvironmentVariable(chatName, "chat-one");
+            if (new WorkflowStore(database).Resume(GothamApplication.ContextId) != pending)
+                throw new Exception("Independent chat changed the original workflow.");
+
+            Environment.SetEnvironmentVariable(chatName, null);
+            if (GothamApplication.ContextId != "agent-two")
+                throw new Exception("Missing chat ID did not fall back to the parent execution ID.");
+            Environment.SetEnvironmentVariable(parentName, null);
+            if (GothamApplication.ContextId != "103")
+                throw new Exception("Missing parent ID did not fall back to the execution ID.");
         }
         finally
         {
+            Environment.SetEnvironmentVariable(chatName, previousChat);
             Environment.SetEnvironmentVariable(parentName, previousParent);
             Environment.SetEnvironmentVariable(executionName, previousExecution);
         }

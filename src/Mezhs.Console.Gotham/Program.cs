@@ -9,9 +9,10 @@ namespace Mezhs.Console.Gotham
 {
     internal sealed class GothamApplication : ConsoleApplication
     {
-        internal static string ExecutionId => MezhsExecutionContext.ParentExecutionId
+        internal static string ContextId => MezhsExecutionContext.ChatId
+            ?? MezhsExecutionContext.ParentExecutionId
             ?? MezhsExecutionContext.ExecutionId
-            ?? throw new InvalidOperationException("Gotham requires a MEŽS execution ID.");
+            ?? throw new InvalidOperationException("Gotham requires a MEŽS context ID.");
 
         private static WorkflowStore Store => new(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -53,15 +54,15 @@ namespace Mezhs.Console.Gotham
         }
 
         [Command(Description = "Start a workflow at the specified relative entry point, or request restart confirmation.")]
-        public string Start(string entryPoint = "init.yaml") => Store.Start(ExecutionId,
+        public string Start(string entryPoint = "init.yaml") => Store.Start(ContextId,
             MezhsExecutionContext.Workspace ?? Environment.CurrentDirectory, entryPoint: entryPoint);
 
         [Command(Description = "Show the current pending workflow instruction without requesting a restart.")]
-        public string Resume() => Store.Resume(ExecutionId);
+        public string Resume() => Store.Resume(ContextId);
 
         [Command(Description = "Answer the current instruction. Select an option by number or provide the requested value. For Do, include the result description.")]
         public string Response(string response, string? result = null) =>
-            Store.Response(ExecutionId, response, result);
+            Store.Response(ContextId, response, result);
 
         [Command(Description = "Run Gotham interpreter regression tests.")]
         public override string Test() => WorkflowTests.Run();

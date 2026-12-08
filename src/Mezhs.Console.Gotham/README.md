@@ -22,10 +22,12 @@ empty. Raw GitHub directory URLs are checked through the public contents API;
 other HTTP override roots must return a successful HTTP response. Invalid
 roots leave the current question pending.
 
-The application obtains the parent execution ID and project workspace from
-MezhsExecutionContext. MEŽS gives every shell command its own execution ID;
-the parent identifies the agent. Direct calls without a parent use the
-execution ID. Each agent has its own context. A repeated Start asks whether to restart.
+The application obtains the chat ID and project workspace from
+MezhsExecutionContext. Each MEŽS chat has one workflow context that persists
+across agent and shell executions. Calls without a chat ID use the parent
+execution ID, or the execution ID if there is no parent. Existing workflow
+states saved under execution IDs are not migrated automatically.
+A repeated Start asks whether to restart.
 Answer 1 to begin a new run under that context, retaining earlier SQLite
 results, or 2 to resume the previous pending question unchanged. A pending
 confirmation survives separate command invocations. Resume redisplays the
@@ -55,7 +57,7 @@ entry point or press Enter to use init.yaml. Agent command mode retains the
 explicit optional override root question for remote and custom override paths.
 The same YAML
 workflow is executed and the same SQLite store persists the session under a
-new execution ID. Enter option numbers or free-text values directly in the
+new session ID. Enter option numbers or free-text values directly in the
 window. For Do, enter the outcome followed by a result description. No Start
 or Response commands are required. When advancement fails, the error is displayed
 and the pending question and options are shown again. Failed advancements do not
@@ -153,7 +155,7 @@ that run after the last export. Example:
       Details: "Environment: [environment]"
 
 SQLite stores the procedure stack, current pending instruction, last output,
-and instruction results under the MEŽS execution ID in
+and instruction results under the workflow context ID in
 LocalApplicationData/Mezhs/gotham.sqlite. Each command commits results and
 state together. Exceptions use ConsoleApplication's existing error handling.
 
