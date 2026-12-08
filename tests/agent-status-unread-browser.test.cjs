@@ -91,6 +91,10 @@ window.fetch = async (input, init = {}) => {
     if (query.get("includeAssets") === "true") return response({ requests: [{ ...entry, route: "browser asset" }], gaps: [] });
     return response({ requests: [entry], nextBefore: 2, gaps: [] });
   }
+  if (pathname === "/v1/executions" && init.method === "POST") {
+    (window.composerSubmissions ||= []).push(JSON.parse(init.body));
+    throw new Error("Test submission rejected");
+  }
   if (pathname === "/v1/agent-chats") return response(window.fixtureChats);
   if (pathname === "/v1/chats/chat-b" && init.method === "PATCH") {
     const target = window.fixtureChats.find(item => item.chatId === "chat-b");
@@ -187,6 +191,20 @@ async function run() {
     await until(() => document.querySelectorAll("article.message").length === 45, "long transcript");
     const editor = document.querySelector('textarea[aria-label="Message"]');
     requireCondition(editor && !editor.disabled, "Agent composer is not editable");
+    const composer = editor.closest("form");
+    editor.blur();
+    composer.querySelector(".composer-actions span").click();
+    requireCondition(document.activeElement === editor, "Agent composer hint did not focus textarea");
+    editor.blur(); composer.click();
+    requireCondition(document.activeElement === editor, "Blank Agent composer did not focus textarea");
+    const sideSelect = composer.querySelector("select:not(:disabled)");
+    requireCondition(sideSelect, "Agent composer side control missing");
+    sideSelect.focus(); sideSelect.click();
+    requireCondition(document.activeElement === sideSelect, "Agent side control lost focus");
+    editor.disabled = true; composer.click();
+    requireCondition(document.activeElement !== editor, "Disabled Agent textarea received focus");
+    editor.disabled = false;
+    checked.push("agent-composer-focus");
     const firstRenderCount = window.__transcriptRenderCount || 0;
     const firstAppRenderCount = window.__agentAppRenderCount || 0;
     requireCondition(firstRenderCount > 0 && firstAppRenderCount > 0, "Render probes did not mount");
@@ -199,6 +217,8 @@ async function run() {
     requireCondition(window.__agentAppRenderCount === firstAppRenderCount,
       "Typing re-rendered the Agent app " + (window.__agentAppRenderCount - firstAppRenderCount) + " times");
     checked.push("draft-does-not-render-app");
+    editor.focus(); editor.setSelectionRange(1, 4); editor.click();
+    requireCondition(editor.selectionStart === 1 && editor.selectionEnd === 4 && editor.value === "abcdefgh", "Agent textarea click changed selection or draft");
     const draftRenderCount = window.__transcriptRenderCount;
     requireCondition(draftRenderCount - firstRenderCount <= 2,
       "Draft updates re-rendered the full transcript " + (draftRenderCount - firstRenderCount) + " times");
@@ -299,6 +319,17 @@ async function run() {
     await sleep(100);
     requireCondition(draftEditor.value === "unsent prompt", "Integration change lost draft");
     checked.push("draft-survives-target-change");
+    const shifted = new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true });
+    draftEditor.dispatchEvent(shifted);
+    requireCondition(!shifted.defaultPrevented && !window.composerSubmissions?.length, "Agent Shift+Enter was intercepted");
+    draftEditor.closest("form").querySelector("button.send").click();
+    await until(() => window.composerSubmissions?.length === 1 && draftEditor.value === "unsent prompt", "Agent send and rejected-draft recovery");
+    requireCondition(window.composerSubmissions[0].input === "unsent prompt", "Agent send content changed");
+    await until(() => !document.querySelector(".composer textarea").disabled && !document.querySelector(".composer button.send").disabled, "Agent composer ready after rejection");
+    document.querySelector(".composer textarea").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await until(() => window.composerSubmissions?.length === 2 && draftEditor.value === "unsent prompt", "Agent Enter and rejected-draft recovery");
+    requireCondition(window.composerSubmissions[1].input === "unsent prompt", "Agent keyboard content changed");
+    checked.push("agent-composer-send-and-keyboard");
     window.confirm = () => { throw new Error("Unexpected delete confirmation"); };
     document.querySelector('button[aria-label="Manage agents"]').click();
     await until(() => document.querySelector('button[aria-label="Delete Agent A"]'), "delete agent control");

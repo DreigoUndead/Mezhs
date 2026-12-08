@@ -2,7 +2,7 @@ import { readChatRenameValue } from "./chatRename";
 import { FormEvent, KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Check, Pencil, Plus, Settings, Trash2, X } from "lucide-react";
 import { apiJson, apiJsonOrEmpty, useApiAvailability } from "./api";
-import { modelActivityLabel, returnedModelMismatch } from "./ChatSurface";
+import { focusComposerTextarea, modelActivityLabel, returnedModelMismatch } from "./ChatSurface";
 import { ErrorBox } from "./ErrorBox";
 import { ConversationViewport } from "./ConversationViewport";
 import { useConversationPending } from './useConversationPending';
@@ -1143,7 +1143,7 @@ useEffect(() => () => providerRegistry.current.dispose(), []);
 
         <footer className="composer-wrap">
           {notice && <div className="notice"><span>{notice}</span><button onClick={() => setNotice(null)} aria-label="Dismiss">x</button></div>}
-          <form className="composer" onSubmit={(event) => void submit(event)}>
+          <form className="composer" onSubmit={(event) => void submit(event)} onClick={focusComposerTextarea}>
             {pendingFiles.length > 0 && (
               <div className="pending-files">
                 {pendingFiles.map((item) => (
