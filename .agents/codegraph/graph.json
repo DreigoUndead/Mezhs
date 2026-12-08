@@ -31,6 +31,7 @@
     "AGENTS.md",
     "CHANGELOG.md",
     "Directory.Build.props",
+    "Directory.Build.targets",
     "Mezhs.sln",
     "README.md",
     "VERSION",
@@ -503,7 +504,7 @@
       "from": 18,
       "to": {
         "type": "file",
-        "path": 32
+        "path": 33
       },
       "raw": "../../README.md"
     },
@@ -551,7 +552,7 @@
       "from": 23,
       "to": {
         "type": "file",
-        "path": 33
+        "path": 34
       },
       "raw": "../../VERSION"
     },
@@ -692,7 +693,7 @@
       "raw": ".docs/changes/implemented/integration-request-history/steps.md"
     },
     {
-      "from": 32,
+      "from": 33,
       "to": {
         "type": "external",
         "name": ".docs/architecture/"
@@ -700,7 +701,7 @@
       "raw": ".docs/architecture/"
     },
     {
-      "from": 32,
+      "from": 33,
       "to": {
         "type": "external",
         "name": "VERSION"
@@ -708,7 +709,7 @@
       "raw": "VERSION"
     },
     {
-      "from": 32,
+      "from": 33,
       "to": {
         "type": "external",
         "name": "https://dotnet.microsoft.com/download/dotnet/10.0"
@@ -716,7 +717,7 @@
       "raw": "https://dotnet.microsoft.com/download/dotnet/10.0"
     },
     {
-      "from": 32,
+      "from": 33,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Gotham/blob/main/workflow.md"
@@ -724,7 +725,7 @@
       "raw": "https://github.com/DreigoUndead/Gotham/blob/main/workflow.md"
     },
     {
-      "from": 32,
+      "from": 33,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Gotham/blob/main/workflow/Wayne/Batman.md"
@@ -732,7 +733,7 @@
       "raw": "https://github.com/DreigoUndead/Gotham/blob/main/workflow/Wayne/Batman.md"
     },
     {
-      "from": 32,
+      "from": 33,
       "to": {
         "type": "external",
         "name": "https://nodejs.org/"
@@ -740,7 +741,7 @@
       "raw": "https://nodejs.org/"
     },
     {
-      "from": 32,
+      "from": 33,
       "to": {
         "type": "file",
         "path": 11
@@ -748,7 +749,7 @@
       "raw": ".docs/architecture/Overall.md"
     },
     {
-      "from": 32,
+      "from": 33,
       "to": {
         "type": "file",
         "path": 2
@@ -756,7 +757,7 @@
       "raw": ".docs/architecture/AgentRuntime.md"
     },
     {
-      "from": 32,
+      "from": 33,
       "to": {
         "type": "file",
         "path": 27
@@ -764,7 +765,7 @@
       "raw": ".gotham/project.md"
     },
     {
-      "from": 32,
+      "from": 33,
       "to": {
         "type": "file",
         "path": 28
@@ -772,7 +773,7 @@
       "raw": "AGENTS.md"
     },
     {
-      "from": 32,
+      "from": 33,
       "to": {
         "type": "file",
         "path": 29
@@ -780,31 +781,31 @@
       "raw": "CHANGELOG.md"
     },
     {
-      "from": 32,
+      "from": 33,
       "to": {
         "type": "file",
-        "path": 34
+        "path": 35
       },
       "raw": "agent.yaml"
     },
     {
-      "from": 32,
+      "from": 33,
       "to": {
         "type": "file",
-        "path": 44
+        "path": 45
       },
       "raw": "instructions.yaml"
     },
     {
-      "from": 32,
+      "from": 33,
       "to": {
         "type": "file",
-        "path": 67
+        "path": 68
       },
       "raw": "mezhs.yaml"
     },
     {
-      "from": 32,
+      "from": 33,
       "to": {
         "type": "file",
         "path": 8
@@ -812,7 +813,7 @@
       "raw": ".docs/architecture/ExecutorRuntime.md"
     },
     {
-      "from": 37,
+      "from": 38,
       "to": {
         "type": "external",
         "name": "electron"
@@ -820,7 +821,7 @@
       "raw": "electron"
     },
     {
-      "from": 37,
+      "from": 38,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -828,15 +829,15 @@
       "raw": "node:path"
     },
     {
-      "from": 37,
+      "from": 38,
       "to": {
         "type": "file",
-        "path": 36
+        "path": 37
       },
       "raw": "./browser-identity"
     },
     {
-      "from": 38,
+      "from": 39,
       "to": {
         "type": "external",
         "name": "node:crypto"
@@ -844,7 +845,7 @@
       "raw": "node:crypto"
     },
     {
-      "from": 38,
+      "from": 39,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -852,7 +853,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 38,
+      "from": 39,
       "to": {
         "type": "external",
         "name": "node:fs/promises"
@@ -860,7 +861,7 @@
       "raw": "node:fs/promises"
     },
     {
-      "from": 38,
+      "from": 39,
       "to": {
         "type": "external",
         "name": "node:os"
@@ -868,7 +869,7 @@
       "raw": "node:os"
     },
     {
-      "from": 38,
+      "from": 39,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -876,7 +877,7 @@
       "raw": "node:path"
     },
     {
-      "from": 38,
+      "from": 39,
       "to": {
         "type": "external",
         "name": "node:stream"
@@ -884,7 +885,7 @@
       "raw": "node:stream"
     },
     {
-      "from": 40,
+      "from": 41,
       "to": {
         "type": "external",
         "name": "electron"
@@ -892,7 +893,7 @@
       "raw": "electron"
     },
     {
-      "from": 40,
+      "from": 41,
       "to": {
         "type": "external",
         "name": "node:crypto"
@@ -900,7 +901,7 @@
       "raw": "node:crypto"
     },
     {
-      "from": 40,
+      "from": 41,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -908,7 +909,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 40,
+      "from": 41,
       "to": {
         "type": "external",
         "name": "node:http"
@@ -916,7 +917,7 @@
       "raw": "node:http"
     },
     {
-      "from": 40,
+      "from": 41,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -924,47 +925,47 @@
       "raw": "node:path"
     },
     {
-      "from": 40,
-      "to": {
-        "type": "file",
-        "path": 35
-      },
-      "raw": "./browser-http"
-    },
-    {
-      "from": 40,
+      "from": 41,
       "to": {
         "type": "file",
         "path": 36
       },
+      "raw": "./browser-http"
+    },
+    {
+      "from": 41,
+      "to": {
+        "type": "file",
+        "path": 37
+      },
       "raw": "./browser-identity"
     },
     {
-      "from": 40,
-      "to": {
-        "type": "file",
-        "path": 38
-      },
-      "raw": "./browser-transfer"
-    },
-    {
-      "from": 40,
+      "from": 41,
       "to": {
         "type": "file",
         "path": 39
       },
+      "raw": "./browser-transfer"
+    },
+    {
+      "from": 41,
+      "to": {
+        "type": "file",
+        "path": 40
+      },
       "raw": "./diagnostics"
     },
     {
-      "from": 40,
+      "from": 41,
       "to": {
         "type": "file",
-        "path": 43
+        "path": 44
       },
       "raw": "./session-network-history"
     },
     {
-      "from": 43,
+      "from": 44,
       "to": {
         "type": "external",
         "name": "node:crypto"
@@ -972,7 +973,7 @@
       "raw": "node:crypto"
     },
     {
-      "from": 45,
+      "from": 46,
       "to": {
         "type": "external",
         "name": "Mezhs.Browser"
@@ -980,7 +981,7 @@
       "raw": "Mezhs.Browser"
     },
     {
-      "from": 45,
+      "from": 46,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations.Browser"
@@ -988,7 +989,7 @@
       "raw": "Mezhs.Integrations.Browser"
     },
     {
-      "from": 45,
+      "from": 46,
       "to": {
         "type": "external",
         "name": "System.Buffers.Binary"
@@ -996,7 +997,7 @@
       "raw": "System.Buffers.Binary"
     },
     {
-      "from": 45,
+      "from": 46,
       "to": {
         "type": "external",
         "name": "System.Net.Http"
@@ -1004,7 +1005,7 @@
       "raw": "System.Net.Http"
     },
     {
-      "from": 45,
+      "from": 46,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -1012,7 +1013,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 45,
+      "from": 46,
       "to": {
         "type": "external",
         "name": "System.Text.Json.Nodes"
@@ -1020,7 +1021,7 @@
       "raw": "System.Text.Json.Nodes"
     },
     {
-      "from": 45,
+      "from": 46,
       "to": {
         "type": "external",
         "name": "System.Text.RegularExpressions"
@@ -1028,7 +1029,7 @@
       "raw": "System.Text.RegularExpressions"
     },
     {
-      "from": 46,
+      "from": 47,
       "to": {
         "type": "external",
         "name": "Mezhs.Browser"
@@ -1036,7 +1037,7 @@
       "raw": "Mezhs.Browser"
     },
     {
-      "from": 46,
+      "from": 47,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations.Browser"
@@ -1044,7 +1045,7 @@
       "raw": "Mezhs.Integrations.Browser"
     },
     {
-      "from": 46,
+      "from": 47,
       "to": {
         "type": "external",
         "name": "System.Net"
@@ -1052,7 +1053,7 @@
       "raw": "System.Net"
     },
     {
-      "from": 46,
+      "from": 47,
       "to": {
         "type": "external",
         "name": "System.Net.Http"
@@ -1060,7 +1061,7 @@
       "raw": "System.Net.Http"
     },
     {
-      "from": 46,
+      "from": 47,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -1068,7 +1069,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 46,
+      "from": 47,
       "to": {
         "type": "external",
         "name": "System.Text.Json.Nodes"
@@ -1076,7 +1077,7 @@
       "raw": "System.Text.Json.Nodes"
     },
     {
-      "from": 47,
+      "from": 48,
       "to": {
         "type": "external",
         "name": "Mezhs.Browser"
@@ -1084,7 +1085,7 @@
       "raw": "Mezhs.Browser"
     },
     {
-      "from": 47,
+      "from": 48,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations.Browser"
@@ -1092,7 +1093,7 @@
       "raw": "Mezhs.Integrations.Browser"
     },
     {
-      "from": 47,
+      "from": 48,
       "to": {
         "type": "external",
         "name": "System.Net.Http"
@@ -1100,7 +1101,7 @@
       "raw": "System.Net.Http"
     },
     {
-      "from": 47,
+      "from": 48,
       "to": {
         "type": "external",
         "name": "System.Text"
@@ -1108,7 +1109,7 @@
       "raw": "System.Text"
     },
     {
-      "from": 47,
+      "from": 48,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -1116,7 +1117,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 47,
+      "from": 48,
       "to": {
         "type": "external",
         "name": "System.Text.Json.Nodes"
@@ -1124,7 +1125,7 @@
       "raw": "System.Text.Json.Nodes"
     },
     {
-      "from": 47,
+      "from": 48,
       "to": {
         "type": "external",
         "name": "System.Text.RegularExpressions"
@@ -1132,7 +1133,7 @@
       "raw": "System.Text.RegularExpressions"
     },
     {
-      "from": 48,
+      "from": 49,
       "to": {
         "type": "external",
         "name": "Mezhs.Browser"
@@ -1140,7 +1141,7 @@
       "raw": "Mezhs.Browser"
     },
     {
-      "from": 48,
+      "from": 49,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations.Browser"
@@ -1148,7 +1149,7 @@
       "raw": "Mezhs.Integrations.Browser"
     },
     {
-      "from": 48,
+      "from": 49,
       "to": {
         "type": "external",
         "name": "System.Reflection"
@@ -1156,7 +1157,7 @@
       "raw": "System.Reflection"
     },
     {
-      "from": 49,
+      "from": 50,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations.Browser"
@@ -1164,7 +1165,7 @@
       "raw": "Mezhs.Integrations.Browser"
     },
     {
-      "from": 49,
+      "from": 50,
       "to": {
         "type": "external",
         "name": "System.Net.Http"
@@ -1172,7 +1173,7 @@
       "raw": "System.Net.Http"
     },
     {
-      "from": 49,
+      "from": 50,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -1180,7 +1181,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 49,
+      "from": 50,
       "to": {
         "type": "external",
         "name": "System.Text.Json.Serialization"
@@ -1188,7 +1189,7 @@
       "raw": "System.Text.Json.Serialization"
     },
     {
-      "from": 52,
+      "from": 53,
       "to": {
         "type": "external",
         "name": "node:crypto"
@@ -1196,31 +1197,31 @@
       "raw": "node:crypto"
     },
     {
-      "from": 53,
+      "from": 54,
       "to": {
         "type": "file",
-        "path": 52
+        "path": 53
       },
       "raw": "./account-transport.js"
-    },
-    {
-      "from": 53,
-      "to": {
-        "type": "file",
-        "path": 54
-      },
-      "raw": "./guest.js"
     },
     {
       "from": 54,
       "to": {
         "type": "file",
-        "path": 52
+        "path": 55
+      },
+      "raw": "./guest.js"
+    },
+    {
+      "from": 55,
+      "to": {
+        "type": "file",
+        "path": 53
       },
       "raw": "./account-transport.js"
     },
     {
-      "from": 56,
+      "from": 57,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations.Browser"
@@ -1228,7 +1229,7 @@
       "raw": "Mezhs.Integrations.Browser"
     },
     {
-      "from": 56,
+      "from": 57,
       "to": {
         "type": "external",
         "name": "System.Reflection"
@@ -1236,7 +1237,7 @@
       "raw": "System.Reflection"
     },
     {
-      "from": 60,
+      "from": 61,
       "to": {
         "type": "external",
         "name": "Mezhs.Browser"
@@ -1244,7 +1245,7 @@
       "raw": "Mezhs.Browser"
     },
     {
-      "from": 60,
+      "from": 61,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations.Browser"
@@ -1252,7 +1253,7 @@
       "raw": "Mezhs.Integrations.Browser"
     },
     {
-      "from": 60,
+      "from": 61,
       "to": {
         "type": "external",
         "name": "System.Reflection"
@@ -1260,7 +1261,7 @@
       "raw": "System.Reflection"
     },
     {
-      "from": 66,
+      "from": 67,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -1268,7 +1269,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 68,
+      "from": 69,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.Client"
@@ -1276,7 +1277,7 @@
       "raw": "Mezhs.Api.Client"
     },
     {
-      "from": 68,
+      "from": 69,
       "to": {
         "type": "external",
         "name": "System.Net.Http.Json"
@@ -1284,7 +1285,7 @@
       "raw": "System.Net.Http.Json"
     },
     {
-      "from": 70,
+      "from": 71,
       "to": {
         "type": "external",
         "name": "Mezhs.Executor"
@@ -1292,7 +1293,7 @@
       "raw": "Mezhs.Executor"
     },
     {
-      "from": 70,
+      "from": 71,
       "to": {
         "type": "external",
         "name": "Microsoft.AspNetCore.Diagnostics"
@@ -1300,7 +1301,7 @@
       "raw": "Microsoft.AspNetCore.Diagnostics"
     },
     {
-      "from": 71,
+      "from": 72,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts.RichUi"
@@ -1308,7 +1309,7 @@
       "raw": "Mezhs.Api.Contracts.RichUi"
     },
     {
-      "from": 71,
+      "from": 72,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.RichUi"
@@ -1316,7 +1317,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 71,
+      "from": 72,
       "to": {
         "type": "external",
         "name": "System.Text"
@@ -1324,15 +1325,7 @@
       "raw": "System.Text"
     },
     {
-      "from": 72,
-      "to": {
-        "type": "file",
-        "path": 78
-      },
-      "raw": "Mezhs.Agent.Models"
-    },
-    {
-      "from": 72,
+      "from": 73,
       "to": {
         "type": "file",
         "path": 79
@@ -1340,15 +1333,15 @@
       "raw": "Mezhs.Agent.Models"
     },
     {
-      "from": 72,
+      "from": 73,
       "to": {
         "type": "file",
-        "path": 81
+        "path": 80
       },
-      "raw": "Mezhs.Agent.Policy"
+      "raw": "Mezhs.Agent.Models"
     },
     {
-      "from": 72,
+      "from": 73,
       "to": {
         "type": "file",
         "path": 82
@@ -1356,7 +1349,7 @@
       "raw": "Mezhs.Agent.Policy"
     },
     {
-      "from": 72,
+      "from": 73,
       "to": {
         "type": "file",
         "path": 83
@@ -1364,7 +1357,7 @@
       "raw": "Mezhs.Agent.Policy"
     },
     {
-      "from": 72,
+      "from": 73,
       "to": {
         "type": "file",
         "path": 84
@@ -1374,13 +1367,21 @@
     {
       "from": 73,
       "to": {
+        "type": "file",
+        "path": 85
+      },
+      "raw": "Mezhs.Agent.Policy"
+    },
+    {
+      "from": 74,
+      "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts.RichUi"
       },
       "raw": "Mezhs.Api.Contracts.RichUi"
     },
     {
-      "from": 73,
+      "from": 74,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.RichUi"
@@ -1388,7 +1389,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 74,
+      "from": 75,
       "to": {
         "type": "external",
         "name": "Mezhs.Executor"
@@ -1396,7 +1397,7 @@
       "raw": "Mezhs.Executor"
     },
     {
-      "from": 74,
+      "from": 75,
       "to": {
         "type": "external",
         "name": "System.Globalization"
@@ -1404,15 +1405,7 @@
       "raw": "System.Globalization"
     },
     {
-      "from": 74,
-      "to": {
-        "type": "file",
-        "path": 75
-      },
-      "raw": "Mezhs.Agent.Configuration"
-    },
-    {
-      "from": 74,
+      "from": 75,
       "to": {
         "type": "file",
         "path": 76
@@ -1422,13 +1415,21 @@
     {
       "from": 75,
       "to": {
+        "type": "file",
+        "path": 77
+      },
+      "raw": "Mezhs.Agent.Configuration"
+    },
+    {
+      "from": 76,
+      "to": {
         "type": "external",
         "name": "Mezhs.Configuration"
       },
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 75,
+      "from": 76,
       "to": {
         "type": "external",
         "name": "Mezhs.Configuration.Configuration"
@@ -1436,7 +1437,7 @@
       "raw": "Mezhs.Configuration.Configuration"
     },
     {
-      "from": 75,
+      "from": 76,
       "to": {
         "type": "external",
         "name": "System.Collections.ObjectModel"
@@ -1444,7 +1445,7 @@
       "raw": "System.Collections.ObjectModel"
     },
     {
-      "from": 75,
+      "from": 76,
       "to": {
         "type": "external",
         "name": "System.Runtime.CompilerServices"
@@ -1452,15 +1453,7 @@
       "raw": "System.Runtime.CompilerServices"
     },
     {
-      "from": 75,
-      "to": {
-        "type": "file",
-        "path": 81
-      },
-      "raw": "Mezhs.Agent.Policy"
-    },
-    {
-      "from": 75,
+      "from": 76,
       "to": {
         "type": "file",
         "path": 82
@@ -1468,7 +1461,7 @@
       "raw": "Mezhs.Agent.Policy"
     },
     {
-      "from": 75,
+      "from": 76,
       "to": {
         "type": "file",
         "path": 83
@@ -1476,7 +1469,7 @@
       "raw": "Mezhs.Agent.Policy"
     },
     {
-      "from": 75,
+      "from": 76,
       "to": {
         "type": "file",
         "path": 84
@@ -1486,13 +1479,21 @@
     {
       "from": 76,
       "to": {
+        "type": "file",
+        "path": 85
+      },
+      "raw": "Mezhs.Agent.Policy"
+    },
+    {
+      "from": 77,
+      "to": {
         "type": "external",
         "name": "Mezhs.Configuration"
       },
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 76,
+      "from": 77,
       "to": {
         "type": "external",
         "name": "Mezhs.Configuration.Configuration"
@@ -1500,7 +1501,7 @@
       "raw": "Mezhs.Configuration.Configuration"
     },
     {
-      "from": 76,
+      "from": 77,
       "to": {
         "type": "external",
         "name": "System.Collections.ObjectModel"
@@ -1508,7 +1509,7 @@
       "raw": "System.Collections.ObjectModel"
     },
     {
-      "from": 76,
+      "from": 77,
       "to": {
         "type": "external",
         "name": "System.Text.RegularExpressions"
@@ -1516,7 +1517,7 @@
       "raw": "System.Text.RegularExpressions"
     },
     {
-      "from": 78,
+      "from": 79,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts"
@@ -1524,7 +1525,7 @@
       "raw": "Mezhs.Api.Contracts"
     },
     {
-      "from": 78,
+      "from": 79,
       "to": {
         "type": "external",
         "name": "Mezhs.Executor.Execution"
@@ -1532,7 +1533,7 @@
       "raw": "Mezhs.Executor.Execution"
     },
     {
-      "from": 78,
+      "from": 79,
       "to": {
         "type": "external",
         "name": "System.Globalization"
@@ -1540,15 +1541,7 @@
       "raw": "System.Globalization"
     },
     {
-      "from": 78,
-      "to": {
-        "type": "file",
-        "path": 71
-      },
-      "raw": "Mezhs.Agent.Commands"
-    },
-    {
-      "from": 78,
+      "from": 79,
       "to": {
         "type": "file",
         "path": 72
@@ -1556,7 +1549,7 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 78,
+      "from": 79,
       "to": {
         "type": "file",
         "path": 73
@@ -1564,7 +1557,7 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 78,
+      "from": 79,
       "to": {
         "type": "file",
         "path": 74
@@ -1574,13 +1567,21 @@
     {
       "from": 79,
       "to": {
+        "type": "file",
+        "path": 75
+      },
+      "raw": "Mezhs.Agent.Commands"
+    },
+    {
+      "from": 80,
+      "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts"
       },
       "raw": "Mezhs.Api.Contracts"
     },
     {
-      "from": 79,
+      "from": 80,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts.RichUi"
@@ -1588,7 +1589,7 @@
       "raw": "Mezhs.Api.Contracts.RichUi"
     },
     {
-      "from": 79,
+      "from": 80,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -1596,7 +1597,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 79,
+      "from": 80,
       "to": {
         "type": "external",
         "name": "System.Text.Json.Serialization"
@@ -1604,7 +1605,7 @@
       "raw": "System.Text.Json.Serialization"
     },
     {
-      "from": 80,
+      "from": 81,
       "to": {
         "type": "external",
         "name": "Mezhs.Sqlite"
@@ -1612,7 +1613,7 @@
       "raw": "Mezhs.Sqlite"
     },
     {
-      "from": 80,
+      "from": 81,
       "to": {
         "type": "external",
         "name": "Microsoft.Data.Sqlite"
@@ -1620,7 +1621,7 @@
       "raw": "Microsoft.Data.Sqlite"
     },
     {
-      "from": 80,
+      "from": 81,
       "to": {
         "type": "external",
         "name": "System.Globalization"
@@ -1628,7 +1629,7 @@
       "raw": "System.Globalization"
     },
     {
-      "from": 80,
+      "from": 81,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -1636,15 +1637,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 80,
-      "to": {
-        "type": "file",
-        "path": 75
-      },
-      "raw": "Mezhs.Agent.Configuration"
-    },
-    {
-      "from": 80,
+      "from": 81,
       "to": {
         "type": "file",
         "path": 76
@@ -1652,15 +1645,15 @@
       "raw": "Mezhs.Agent.Configuration"
     },
     {
-      "from": 80,
+      "from": 81,
       "to": {
         "type": "file",
-        "path": 78
+        "path": 77
       },
-      "raw": "Mezhs.Agent.Models"
+      "raw": "Mezhs.Agent.Configuration"
     },
     {
-      "from": 80,
+      "from": 81,
       "to": {
         "type": "file",
         "path": 79
@@ -1671,12 +1664,12 @@
       "from": 81,
       "to": {
         "type": "file",
-        "path": 71
+        "path": 80
       },
-      "raw": "Mezhs.Agent.Commands"
+      "raw": "Mezhs.Agent.Models"
     },
     {
-      "from": 81,
+      "from": 82,
       "to": {
         "type": "file",
         "path": 72
@@ -1684,7 +1677,7 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 81,
+      "from": 82,
       "to": {
         "type": "file",
         "path": 73
@@ -1692,7 +1685,7 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 81,
+      "from": 82,
       "to": {
         "type": "file",
         "path": 74
@@ -1700,15 +1693,15 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 81,
+      "from": 82,
       "to": {
         "type": "file",
-        "path": 78
+        "path": 75
       },
-      "raw": "Mezhs.Agent.Models"
+      "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 81,
+      "from": 82,
       "to": {
         "type": "file",
         "path": 79
@@ -1717,6 +1710,14 @@
     },
     {
       "from": 82,
+      "to": {
+        "type": "file",
+        "path": 80
+      },
+      "raw": "Mezhs.Agent.Models"
+    },
+    {
+      "from": 83,
       "to": {
         "type": "external",
         "name": "System.Text.RegularExpressions"
@@ -1724,7 +1725,7 @@
       "raw": "System.Text.RegularExpressions"
     },
     {
-      "from": 82,
+      "from": 83,
       "to": {
         "type": "external",
         "name": "YamlDotNet.Serialization"
@@ -1732,7 +1733,7 @@
       "raw": "YamlDotNet.Serialization"
     },
     {
-      "from": 82,
+      "from": 83,
       "to": {
         "type": "external",
         "name": "YamlDotNet.Serialization.NamingConventions"
@@ -1740,78 +1741,6 @@
       "raw": "YamlDotNet.Serialization.NamingConventions"
     },
     {
-      "from": 82,
-      "to": {
-        "type": "file",
-        "path": 71
-      },
-      "raw": "Mezhs.Agent.Commands"
-    },
-    {
-      "from": 82,
-      "to": {
-        "type": "file",
-        "path": 72
-      },
-      "raw": "Mezhs.Agent.Commands"
-    },
-    {
-      "from": 82,
-      "to": {
-        "type": "file",
-        "path": 73
-      },
-      "raw": "Mezhs.Agent.Commands"
-    },
-    {
-      "from": 82,
-      "to": {
-        "type": "file",
-        "path": 74
-      },
-      "raw": "Mezhs.Agent.Commands"
-    },
-    {
-      "from": 82,
-      "to": {
-        "type": "file",
-        "path": 78
-      },
-      "raw": "Mezhs.Agent.Models"
-    },
-    {
-      "from": 82,
-      "to": {
-        "type": "file",
-        "path": 79
-      },
-      "raw": "Mezhs.Agent.Models"
-    },
-    {
-      "from": 83,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Executor"
-      },
-      "raw": "Mezhs.Executor"
-    },
-    {
-      "from": 83,
-      "to": {
-        "type": "external",
-        "name": "System.Globalization"
-      },
-      "raw": "System.Globalization"
-    },
-    {
-      "from": 83,
-      "to": {
-        "type": "file",
-        "path": 71
-      },
-      "raw": "Mezhs.Agent.Commands"
-    },
-    {
       "from": 83,
       "to": {
         "type": "file",
@@ -1839,9 +1768,9 @@
       "from": 83,
       "to": {
         "type": "file",
-        "path": 78
+        "path": 75
       },
-      "raw": "Mezhs.Agent.Models"
+      "raw": "Mezhs.Agent.Commands"
     },
     {
       "from": 83,
@@ -1857,10 +1786,82 @@
         "type": "file",
         "path": 80
       },
-      "raw": "Mezhs.Agent.Persistence"
+      "raw": "Mezhs.Agent.Models"
     },
     {
       "from": 84,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Executor"
+      },
+      "raw": "Mezhs.Executor"
+    },
+    {
+      "from": 84,
+      "to": {
+        "type": "external",
+        "name": "System.Globalization"
+      },
+      "raw": "System.Globalization"
+    },
+    {
+      "from": 84,
+      "to": {
+        "type": "file",
+        "path": 72
+      },
+      "raw": "Mezhs.Agent.Commands"
+    },
+    {
+      "from": 84,
+      "to": {
+        "type": "file",
+        "path": 73
+      },
+      "raw": "Mezhs.Agent.Commands"
+    },
+    {
+      "from": 84,
+      "to": {
+        "type": "file",
+        "path": 74
+      },
+      "raw": "Mezhs.Agent.Commands"
+    },
+    {
+      "from": 84,
+      "to": {
+        "type": "file",
+        "path": 75
+      },
+      "raw": "Mezhs.Agent.Commands"
+    },
+    {
+      "from": 84,
+      "to": {
+        "type": "file",
+        "path": 79
+      },
+      "raw": "Mezhs.Agent.Models"
+    },
+    {
+      "from": 84,
+      "to": {
+        "type": "file",
+        "path": 80
+      },
+      "raw": "Mezhs.Agent.Models"
+    },
+    {
+      "from": 84,
+      "to": {
+        "type": "file",
+        "path": 81
+      },
+      "raw": "Mezhs.Agent.Persistence"
+    },
+    {
+      "from": 85,
       "to": {
         "type": "external",
         "name": "Mezhs.Configuration.Configuration"
@@ -1868,7 +1869,7 @@
       "raw": "Mezhs.Configuration.Configuration"
     },
     {
-      "from": 84,
+      "from": 85,
       "to": {
         "type": "external",
         "name": "System.Runtime.CompilerServices"
@@ -1876,15 +1877,7 @@
       "raw": "System.Runtime.CompilerServices"
     },
     {
-      "from": 84,
-      "to": {
-        "type": "file",
-        "path": 71
-      },
-      "raw": "Mezhs.Agent.Commands"
-    },
-    {
-      "from": 84,
+      "from": 85,
       "to": {
         "type": "file",
         "path": 72
@@ -1892,7 +1885,7 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 84,
+      "from": 85,
       "to": {
         "type": "file",
         "path": 73
@@ -1900,7 +1893,7 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 84,
+      "from": 85,
       "to": {
         "type": "file",
         "path": 74
@@ -1908,15 +1901,15 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 84,
+      "from": 85,
       "to": {
         "type": "file",
         "path": 75
       },
-      "raw": "Mezhs.Agent.Configuration"
+      "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 84,
+      "from": 85,
       "to": {
         "type": "file",
         "path": 76
@@ -1925,6 +1918,14 @@
     },
     {
       "from": 85,
+      "to": {
+        "type": "file",
+        "path": 77
+      },
+      "raw": "Mezhs.Agent.Configuration"
+    },
+    {
+      "from": 86,
       "to": {
         "type": "external",
         "name": "Mezhs"
@@ -1932,7 +1933,7 @@
       "raw": "Mezhs"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts"
@@ -1940,7 +1941,7 @@
       "raw": "Mezhs.Api.Contracts"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts.RichUi"
@@ -1948,7 +1949,7 @@
       "raw": "Mezhs.Api.Contracts.RichUi"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.RichUi"
@@ -1956,7 +1957,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "external",
         "name": "Mezhs.Configuration"
@@ -1964,7 +1965,7 @@
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "external",
         "name": "Mezhs.Executor"
@@ -1972,7 +1973,7 @@
       "raw": "Mezhs.Executor"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "external",
         "name": "Mezhs.Services"
@@ -1980,7 +1981,7 @@
       "raw": "Mezhs.Services"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "external",
         "name": "System.Globalization"
@@ -1988,7 +1989,7 @@
       "raw": "System.Globalization"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "external",
         "name": "System.Text"
@@ -1996,23 +1997,15 @@
       "raw": "System.Text"
     },
     {
-      "from": 85,
-      "to": {
-        "type": "file",
-        "path": 70
-      },
-      "raw": "Mezhs.Agent"
-    },
-    {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 71
       },
-      "raw": "Mezhs.Agent.Commands"
+      "raw": "Mezhs.Agent"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 72
@@ -2020,7 +2013,7 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 73
@@ -2028,7 +2021,7 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 74
@@ -2036,15 +2029,15 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 75
       },
-      "raw": "Mezhs.Agent.Configuration"
+      "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 76
@@ -2052,15 +2045,15 @@
       "raw": "Mezhs.Agent.Configuration"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
-        "path": 78
+        "path": 77
       },
-      "raw": "Mezhs.Agent.Models"
+      "raw": "Mezhs.Agent.Configuration"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 79
@@ -2068,23 +2061,23 @@
       "raw": "Mezhs.Agent.Models"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 80
       },
-      "raw": "Mezhs.Agent.Persistence"
+      "raw": "Mezhs.Agent.Models"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 81
       },
-      "raw": "Mezhs.Agent.Policy"
+      "raw": "Mezhs.Agent.Persistence"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 82
@@ -2092,7 +2085,7 @@
       "raw": "Mezhs.Agent.Policy"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 83
@@ -2100,7 +2093,7 @@
       "raw": "Mezhs.Agent.Policy"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 84
@@ -2108,15 +2101,15 @@
       "raw": "Mezhs.Agent.Policy"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
-        "path": 86
+        "path": 85
       },
-      "raw": "Mezhs.Agent.Services"
+      "raw": "Mezhs.Agent.Policy"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 87
@@ -2124,7 +2117,7 @@
       "raw": "Mezhs.Agent.Services"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 88
@@ -2132,7 +2125,7 @@
       "raw": "Mezhs.Agent.Services"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 89
@@ -2140,7 +2133,7 @@
       "raw": "Mezhs.Agent.Services"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 90
@@ -2148,7 +2141,7 @@
       "raw": "Mezhs.Agent.Services"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 91
@@ -2156,7 +2149,7 @@
       "raw": "Mezhs.Agent.Services"
     },
     {
-      "from": 85,
+      "from": 86,
       "to": {
         "type": "file",
         "path": 92
@@ -2166,13 +2159,21 @@
     {
       "from": 86,
       "to": {
+        "type": "file",
+        "path": 93
+      },
+      "raw": "Mezhs.Agent.Services"
+    },
+    {
+      "from": 87,
+      "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts"
       },
       "raw": "Mezhs.Api.Contracts"
     },
     {
-      "from": 86,
+      "from": 87,
       "to": {
         "type": "external",
         "name": "Mezhs.Services"
@@ -2180,7 +2181,7 @@
       "raw": "Mezhs.Services"
     },
     {
-      "from": 86,
+      "from": 87,
       "to": {
         "type": "external",
         "name": "Microsoft.AspNetCore.StaticFiles"
@@ -2188,15 +2189,7 @@
       "raw": "Microsoft.AspNetCore.StaticFiles"
     },
     {
-      "from": 86,
-      "to": {
-        "type": "file",
-        "path": 71
-      },
-      "raw": "Mezhs.Agent.Commands"
-    },
-    {
-      "from": 86,
+      "from": 87,
       "to": {
         "type": "file",
         "path": 72
@@ -2204,7 +2197,7 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 86,
+      "from": 87,
       "to": {
         "type": "file",
         "path": 73
@@ -2212,7 +2205,7 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 86,
+      "from": 87,
       "to": {
         "type": "file",
         "path": 74
@@ -2220,15 +2213,15 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 86,
+      "from": 87,
       "to": {
         "type": "file",
         "path": 75
       },
-      "raw": "Mezhs.Agent.Configuration"
+      "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 86,
+      "from": 87,
       "to": {
         "type": "file",
         "path": 76
@@ -2236,15 +2229,15 @@
       "raw": "Mezhs.Agent.Configuration"
     },
     {
-      "from": 86,
+      "from": 87,
       "to": {
         "type": "file",
-        "path": 78
+        "path": 77
       },
-      "raw": "Mezhs.Agent.Models"
+      "raw": "Mezhs.Agent.Configuration"
     },
     {
-      "from": 86,
+      "from": 87,
       "to": {
         "type": "file",
         "path": 79
@@ -2252,15 +2245,23 @@
       "raw": "Mezhs.Agent.Models"
     },
     {
-      "from": 86,
+      "from": 87,
       "to": {
         "type": "file",
         "path": 80
       },
-      "raw": "Mezhs.Agent.Persistence"
+      "raw": "Mezhs.Agent.Models"
     },
     {
       "from": 87,
+      "to": {
+        "type": "file",
+        "path": 81
+      },
+      "raw": "Mezhs.Agent.Persistence"
+    },
+    {
+      "from": 88,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts"
@@ -2268,7 +2269,7 @@
       "raw": "Mezhs.Api.Contracts"
     },
     {
-      "from": 87,
+      "from": 88,
       "to": {
         "type": "external",
         "name": "Mezhs.Executor"
@@ -2276,7 +2277,7 @@
       "raw": "Mezhs.Executor"
     },
     {
-      "from": 87,
+      "from": 88,
       "to": {
         "type": "external",
         "name": "Mezhs.Services"
@@ -2284,7 +2285,7 @@
       "raw": "Mezhs.Services"
     },
     {
-      "from": 87,
+      "from": 88,
       "to": {
         "type": "external",
         "name": "System.Globalization"
@@ -2292,7 +2293,7 @@
       "raw": "System.Globalization"
     },
     {
-      "from": 87,
+      "from": 88,
       "to": {
         "type": "external",
         "name": "System.Text"
@@ -2300,15 +2301,7 @@
       "raw": "System.Text"
     },
     {
-      "from": 87,
-      "to": {
-        "type": "file",
-        "path": 78
-      },
-      "raw": "Mezhs.Agent.Models"
-    },
-    {
-      "from": 87,
+      "from": 88,
       "to": {
         "type": "file",
         "path": 79
@@ -2316,66 +2309,10 @@
       "raw": "Mezhs.Agent.Models"
     },
     {
-      "from": 87,
+      "from": 88,
       "to": {
         "type": "file",
         "path": 80
-      },
-      "raw": "Mezhs.Agent.Persistence"
-    },
-    {
-      "from": 88,
-      "to": {
-        "type": "external",
-        "name": "System.Text.Json"
-      },
-      "raw": "System.Text.Json"
-    },
-    {
-      "from": 88,
-      "to": {
-        "type": "file",
-        "path": 71
-      },
-      "raw": "Mezhs.Agent.Commands"
-    },
-    {
-      "from": 88,
-      "to": {
-        "type": "file",
-        "path": 72
-      },
-      "raw": "Mezhs.Agent.Commands"
-    },
-    {
-      "from": 88,
-      "to": {
-        "type": "file",
-        "path": 73
-      },
-      "raw": "Mezhs.Agent.Commands"
-    },
-    {
-      "from": 88,
-      "to": {
-        "type": "file",
-        "path": 74
-      },
-      "raw": "Mezhs.Agent.Commands"
-    },
-    {
-      "from": 88,
-      "to": {
-        "type": "file",
-        "path": 78
-      },
-      "raw": "Mezhs.Agent.Models"
-    },
-    {
-      "from": 88,
-      "to": {
-        "type": "file",
-        "path": 79
       },
       "raw": "Mezhs.Agent.Models"
     },
@@ -2385,10 +2322,66 @@
         "type": "file",
         "path": 81
       },
-      "raw": "Mezhs.Agent.Policy"
+      "raw": "Mezhs.Agent.Persistence"
     },
     {
-      "from": 88,
+      "from": 89,
+      "to": {
+        "type": "external",
+        "name": "System.Text.Json"
+      },
+      "raw": "System.Text.Json"
+    },
+    {
+      "from": 89,
+      "to": {
+        "type": "file",
+        "path": 72
+      },
+      "raw": "Mezhs.Agent.Commands"
+    },
+    {
+      "from": 89,
+      "to": {
+        "type": "file",
+        "path": 73
+      },
+      "raw": "Mezhs.Agent.Commands"
+    },
+    {
+      "from": 89,
+      "to": {
+        "type": "file",
+        "path": 74
+      },
+      "raw": "Mezhs.Agent.Commands"
+    },
+    {
+      "from": 89,
+      "to": {
+        "type": "file",
+        "path": 75
+      },
+      "raw": "Mezhs.Agent.Commands"
+    },
+    {
+      "from": 89,
+      "to": {
+        "type": "file",
+        "path": 79
+      },
+      "raw": "Mezhs.Agent.Models"
+    },
+    {
+      "from": 89,
+      "to": {
+        "type": "file",
+        "path": 80
+      },
+      "raw": "Mezhs.Agent.Models"
+    },
+    {
+      "from": 89,
       "to": {
         "type": "file",
         "path": 82
@@ -2396,7 +2389,7 @@
       "raw": "Mezhs.Agent.Policy"
     },
     {
-      "from": 88,
+      "from": 89,
       "to": {
         "type": "file",
         "path": 83
@@ -2404,7 +2397,7 @@
       "raw": "Mezhs.Agent.Policy"
     },
     {
-      "from": 88,
+      "from": 89,
       "to": {
         "type": "file",
         "path": 84
@@ -2414,21 +2407,29 @@
     {
       "from": 89,
       "to": {
+        "type": "file",
+        "path": 85
+      },
+      "raw": "Mezhs.Agent.Policy"
+    },
+    {
+      "from": 90,
+      "to": {
         "type": "external",
         "name": "Mezhs.Executor"
       },
       "raw": "Mezhs.Executor"
     },
     {
-      "from": 89,
+      "from": 90,
       "to": {
         "type": "file",
-        "path": 80
+        "path": 81
       },
       "raw": "Mezhs.Agent.Persistence"
     },
     {
-      "from": 90,
+      "from": 91,
       "to": {
         "type": "external",
         "name": "Mezhs.Services"
@@ -2436,15 +2437,7 @@
       "raw": "Mezhs.Services"
     },
     {
-      "from": 90,
-      "to": {
-        "type": "file",
-        "path": 75
-      },
-      "raw": "Mezhs.Agent.Configuration"
-    },
-    {
-      "from": 90,
+      "from": 91,
       "to": {
         "type": "file",
         "path": 76
@@ -2452,15 +2445,15 @@
       "raw": "Mezhs.Agent.Configuration"
     },
     {
-      "from": 90,
+      "from": 91,
       "to": {
         "type": "file",
-        "path": 78
+        "path": 77
       },
-      "raw": "Mezhs.Agent.Models"
+      "raw": "Mezhs.Agent.Configuration"
     },
     {
-      "from": 90,
+      "from": 91,
       "to": {
         "type": "file",
         "path": 79
@@ -2468,15 +2461,23 @@
       "raw": "Mezhs.Agent.Models"
     },
     {
-      "from": 90,
+      "from": 91,
       "to": {
         "type": "file",
         "path": 80
       },
-      "raw": "Mezhs.Agent.Persistence"
+      "raw": "Mezhs.Agent.Models"
     },
     {
       "from": 91,
+      "to": {
+        "type": "file",
+        "path": 81
+      },
+      "raw": "Mezhs.Agent.Persistence"
+    },
+    {
+      "from": 92,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts"
@@ -2484,7 +2485,7 @@
       "raw": "Mezhs.Api.Contracts"
     },
     {
-      "from": 91,
+      "from": 92,
       "to": {
         "type": "external",
         "name": "Mezhs.Executor"
@@ -2492,7 +2493,7 @@
       "raw": "Mezhs.Executor"
     },
     {
-      "from": 91,
+      "from": 92,
       "to": {
         "type": "external",
         "name": "Mezhs.Services"
@@ -2500,7 +2501,7 @@
       "raw": "Mezhs.Services"
     },
     {
-      "from": 91,
+      "from": 92,
       "to": {
         "type": "external",
         "name": "System.Collections.Concurrent"
@@ -2508,7 +2509,7 @@
       "raw": "System.Collections.Concurrent"
     },
     {
-      "from": 91,
+      "from": 92,
       "to": {
         "type": "external",
         "name": "System.Threading.Channels"
@@ -2516,15 +2517,7 @@
       "raw": "System.Threading.Channels"
     },
     {
-      "from": 91,
-      "to": {
-        "type": "file",
-        "path": 71
-      },
-      "raw": "Mezhs.Agent.Commands"
-    },
-    {
-      "from": 91,
+      "from": 92,
       "to": {
         "type": "file",
         "path": 72
@@ -2532,7 +2525,7 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 91,
+      "from": 92,
       "to": {
         "type": "file",
         "path": 73
@@ -2540,7 +2533,7 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 91,
+      "from": 92,
       "to": {
         "type": "file",
         "path": 74
@@ -2548,15 +2541,15 @@
       "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 91,
+      "from": 92,
       "to": {
         "type": "file",
-        "path": 78
+        "path": 75
       },
-      "raw": "Mezhs.Agent.Models"
+      "raw": "Mezhs.Agent.Commands"
     },
     {
-      "from": 91,
+      "from": 92,
       "to": {
         "type": "file",
         "path": 79
@@ -2564,23 +2557,23 @@
       "raw": "Mezhs.Agent.Models"
     },
     {
-      "from": 91,
+      "from": 92,
       "to": {
         "type": "file",
         "path": 80
       },
-      "raw": "Mezhs.Agent.Persistence"
+      "raw": "Mezhs.Agent.Models"
     },
     {
-      "from": 91,
+      "from": 92,
       "to": {
         "type": "file",
         "path": 81
       },
-      "raw": "Mezhs.Agent.Policy"
+      "raw": "Mezhs.Agent.Persistence"
     },
     {
-      "from": 91,
+      "from": 92,
       "to": {
         "type": "file",
         "path": 82
@@ -2588,7 +2581,7 @@
       "raw": "Mezhs.Agent.Policy"
     },
     {
-      "from": 91,
+      "from": 92,
       "to": {
         "type": "file",
         "path": 83
@@ -2596,7 +2589,7 @@
       "raw": "Mezhs.Agent.Policy"
     },
     {
-      "from": 91,
+      "from": 92,
       "to": {
         "type": "file",
         "path": 84
@@ -2607,12 +2600,12 @@
       "from": 92,
       "to": {
         "type": "file",
-        "path": 75
+        "path": 85
       },
-      "raw": "Mezhs.Agent.Configuration"
+      "raw": "Mezhs.Agent.Policy"
     },
     {
-      "from": 92,
+      "from": 93,
       "to": {
         "type": "file",
         "path": 76
@@ -2620,15 +2613,15 @@
       "raw": "Mezhs.Agent.Configuration"
     },
     {
-      "from": 92,
+      "from": 93,
       "to": {
         "type": "file",
-        "path": 78
+        "path": 77
       },
-      "raw": "Mezhs.Agent.Models"
+      "raw": "Mezhs.Agent.Configuration"
     },
     {
-      "from": 92,
+      "from": 93,
       "to": {
         "type": "file",
         "path": 79
@@ -2636,15 +2629,15 @@
       "raw": "Mezhs.Agent.Models"
     },
     {
-      "from": 92,
+      "from": 93,
       "to": {
         "type": "file",
-        "path": 81
+        "path": 80
       },
-      "raw": "Mezhs.Agent.Policy"
+      "raw": "Mezhs.Agent.Models"
     },
     {
-      "from": 92,
+      "from": 93,
       "to": {
         "type": "file",
         "path": 82
@@ -2652,7 +2645,7 @@
       "raw": "Mezhs.Agent.Policy"
     },
     {
-      "from": 92,
+      "from": 93,
       "to": {
         "type": "file",
         "path": 83
@@ -2660,7 +2653,7 @@
       "raw": "Mezhs.Agent.Policy"
     },
     {
-      "from": 92,
+      "from": 93,
       "to": {
         "type": "file",
         "path": 84
@@ -2668,7 +2661,15 @@
       "raw": "Mezhs.Agent.Policy"
     },
     {
-      "from": 94,
+      "from": 93,
+      "to": {
+        "type": "file",
+        "path": 85
+      },
+      "raw": "Mezhs.Agent.Policy"
+    },
+    {
+      "from": 95,
       "to": {
         "type": "external",
         "name": "System.Net.Http.Headers"
@@ -2676,7 +2677,7 @@
       "raw": "System.Net.Http.Headers"
     },
     {
-      "from": 95,
+      "from": 96,
       "to": {
         "type": "external",
         "name": "/src/main.tsx"
@@ -2684,7 +2685,7 @@
       "raw": "/src/main.tsx"
     },
     {
-      "from": 97,
+      "from": 98,
       "to": {
         "type": "external",
         "name": "@mezhs/web-lib"
@@ -2692,7 +2693,7 @@
       "raw": "@mezhs/web-lib"
     },
     {
-      "from": 97,
+      "from": 98,
       "to": {
         "type": "external",
         "name": "lucide-react"
@@ -2700,7 +2701,7 @@
       "raw": "lucide-react"
     },
     {
-      "from": 97,
+      "from": 98,
       "to": {
         "type": "external",
         "name": "react"
@@ -2708,15 +2709,15 @@
       "raw": "react"
     },
     {
-      "from": 97,
+      "from": 98,
       "to": {
         "type": "file",
-        "path": 98
+        "path": 99
       },
       "raw": "./RequestHistory"
     },
     {
-      "from": 98,
+      "from": 99,
       "to": {
         "type": "external",
         "name": "@mezhs/web-lib"
@@ -2724,7 +2725,7 @@
       "raw": "@mezhs/web-lib"
     },
     {
-      "from": 98,
+      "from": 99,
       "to": {
         "type": "external",
         "name": "react"
@@ -2732,7 +2733,7 @@
       "raw": "react"
     },
     {
-      "from": 100,
+      "from": 101,
       "to": {
         "type": "external",
         "name": "@mezhs/web-lib/styles.css"
@@ -2740,7 +2741,7 @@
       "raw": "@mezhs/web-lib/styles.css"
     },
     {
-      "from": 100,
+      "from": 101,
       "to": {
         "type": "external",
         "name": "react"
@@ -2748,7 +2749,7 @@
       "raw": "react"
     },
     {
-      "from": 100,
+      "from": 101,
       "to": {
         "type": "external",
         "name": "react-dom/client"
@@ -2756,23 +2757,23 @@
       "raw": "react-dom/client"
     },
     {
-      "from": 100,
+      "from": 101,
       "to": {
         "type": "file",
-        "path": 97
-      },
-      "raw": "./App"
-    },
-    {
-      "from": 100,
-      "to": {
-        "type": "file",
-        "path": 99
+        "path": 100
       },
       "raw": "./agent.css"
     },
     {
-      "from": 102,
+      "from": 101,
+      "to": {
+        "type": "file",
+        "path": 98
+      },
+      "raw": "./App"
+    },
+    {
+      "from": 103,
       "to": {
         "type": "external",
         "name": "@vitejs/plugin-react"
@@ -2780,7 +2781,7 @@
       "raw": "@vitejs/plugin-react"
     },
     {
-      "from": 102,
+      "from": 103,
       "to": {
         "type": "external",
         "name": "vite"
@@ -2788,7 +2789,7 @@
       "raw": "vite"
     },
     {
-      "from": 104,
+      "from": 105,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts"
@@ -2796,7 +2797,7 @@
       "raw": "Mezhs.Api.Contracts"
     },
     {
-      "from": 104,
+      "from": 105,
       "to": {
         "type": "external",
         "name": "System.Net"
@@ -2804,7 +2805,7 @@
       "raw": "System.Net"
     },
     {
-      "from": 104,
+      "from": 105,
       "to": {
         "type": "external",
         "name": "System.Net.Http.Json"
@@ -2812,22 +2813,6 @@
       "raw": "System.Net.Http.Json"
     },
     {
-      "from": 104,
-      "to": {
-        "type": "external",
-        "name": "System.Text.Json"
-      },
-      "raw": "System.Text.Json"
-    },
-    {
-      "from": 104,
-      "to": {
-        "type": "external",
-        "name": "System.Text.Json.Serialization"
-      },
-      "raw": "System.Text.Json.Serialization"
-    },
-    {
       "from": 105,
       "to": {
         "type": "external",
@@ -2844,15 +2829,31 @@
       "raw": "System.Text.Json.Serialization"
     },
     {
-      "from": 105,
+      "from": 106,
+      "to": {
+        "type": "external",
+        "name": "System.Text.Json"
+      },
+      "raw": "System.Text.Json"
+    },
+    {
+      "from": 106,
+      "to": {
+        "type": "external",
+        "name": "System.Text.Json.Serialization"
+      },
+      "raw": "System.Text.Json.Serialization"
+    },
+    {
+      "from": 106,
       "to": {
         "type": "file",
-        "path": 107
+        "path": 108
       },
       "raw": "Mezhs.Api.Contracts.RichUi"
     },
     {
-      "from": 108,
+      "from": 109,
       "to": {
         "type": "external",
         "name": "Microsoft.AspNetCore.Diagnostics"
@@ -2860,7 +2861,7 @@
       "raw": "Microsoft.AspNetCore.Diagnostics"
     },
     {
-      "from": 110,
+      "from": 111,
       "to": {
         "type": "external",
         "name": "System.Collections.ObjectModel"
@@ -2868,7 +2869,7 @@
       "raw": "System.Collections.ObjectModel"
     },
     {
-      "from": 110,
+      "from": 111,
       "to": {
         "type": "external",
         "name": "System.Globalization"
@@ -2876,7 +2877,7 @@
       "raw": "System.Globalization"
     },
     {
-      "from": 110,
+      "from": 111,
       "to": {
         "type": "external",
         "name": "System.Runtime.CompilerServices"
@@ -2884,7 +2885,7 @@
       "raw": "System.Runtime.CompilerServices"
     },
     {
-      "from": 110,
+      "from": 111,
       "to": {
         "type": "external",
         "name": "System.Text"
@@ -2892,7 +2893,7 @@
       "raw": "System.Text"
     },
     {
-      "from": 110,
+      "from": 111,
       "to": {
         "type": "external",
         "name": "YamlDotNet.RepresentationModel"
@@ -2900,7 +2901,7 @@
       "raw": "YamlDotNet.RepresentationModel"
     },
     {
-      "from": 110,
+      "from": 111,
       "to": {
         "type": "external",
         "name": "YamlDotNet.Serialization"
@@ -2908,7 +2909,7 @@
       "raw": "YamlDotNet.Serialization"
     },
     {
-      "from": 111,
+      "from": 112,
       "to": {
         "type": "external",
         "name": "System.Collections.ObjectModel"
@@ -2916,7 +2917,7 @@
       "raw": "System.Collections.ObjectModel"
     },
     {
-      "from": 111,
+      "from": 112,
       "to": {
         "type": "external",
         "name": "System.Text.RegularExpressions"
@@ -2924,7 +2925,7 @@
       "raw": "System.Text.RegularExpressions"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts"
@@ -2932,7 +2933,7 @@
       "raw": "Mezhs.Api.Contracts"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts.RichUi"
@@ -2940,7 +2941,7 @@
       "raw": "Mezhs.Api.Contracts.RichUi"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations"
@@ -2948,7 +2949,7 @@
       "raw": "Mezhs.Integrations"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "external",
         "name": "Microsoft.AspNetCore.Mvc"
@@ -2956,7 +2957,7 @@
       "raw": "Microsoft.AspNetCore.Mvc"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "external",
         "name": "System.Net"
@@ -2964,7 +2965,7 @@
       "raw": "System.Net"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -2972,7 +2973,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "external",
         "name": "System.Text.Json.Serialization"
@@ -2980,15 +2981,7 @@
       "raw": "System.Text.Json.Serialization"
     },
     {
-      "from": 114,
-      "to": {
-        "type": "file",
-        "path": 109
-      },
-      "raw": "Mezhs.Configuration"
-    },
-    {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 110
@@ -2996,7 +2989,7 @@
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 111
@@ -3004,7 +2997,7 @@
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 112
@@ -3012,23 +3005,23 @@
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
-        "path": 115
+        "path": 113
+      },
+      "raw": "Mezhs.Configuration"
+    },
+    {
+      "from": 115,
+      "to": {
+        "type": "file",
+        "path": 116
       },
       "raw": "Mezhs.Models"
     },
     {
-      "from": 114,
-      "to": {
-        "type": "file",
-        "path": 118
-      },
-      "raw": "Mezhs.Api.RichUi"
-    },
-    {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 119
@@ -3036,7 +3029,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 120
@@ -3044,7 +3037,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 121
@@ -3052,7 +3045,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 122
@@ -3060,7 +3053,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 123
@@ -3068,7 +3061,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 124
@@ -3076,15 +3069,15 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 125
       },
-      "raw": "Mezhs.Services"
+      "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 126
@@ -3092,7 +3085,7 @@
       "raw": "Mezhs.Services"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 127
@@ -3100,7 +3093,7 @@
       "raw": "Mezhs.Services"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 128
@@ -3108,7 +3101,7 @@
       "raw": "Mezhs.Services"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 129
@@ -3116,7 +3109,7 @@
       "raw": "Mezhs.Services"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 130
@@ -3124,7 +3117,7 @@
       "raw": "Mezhs.Services"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 131
@@ -3132,7 +3125,7 @@
       "raw": "Mezhs.Services"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 132
@@ -3140,7 +3133,7 @@
       "raw": "Mezhs.Services"
     },
     {
-      "from": 114,
+      "from": 115,
       "to": {
         "type": "file",
         "path": 133
@@ -3150,13 +3143,21 @@
     {
       "from": 115,
       "to": {
+        "type": "file",
+        "path": 134
+      },
+      "raw": "Mezhs.Services"
+    },
+    {
+      "from": 116,
+      "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts"
       },
       "raw": "Mezhs.Api.Contracts"
     },
     {
-      "from": 115,
+      "from": 116,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -3164,23 +3165,15 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 116,
-      "to": {
-        "type": "file",
-        "path": 108
-      },
-      "raw": "Mezhs"
-    },
-    {
-      "from": 116,
+      "from": 117,
       "to": {
         "type": "file",
         "path": 109
       },
-      "raw": "Mezhs.Configuration"
+      "raw": "Mezhs"
     },
     {
-      "from": 116,
+      "from": 117,
       "to": {
         "type": "file",
         "path": 110
@@ -3188,7 +3181,7 @@
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 116,
+      "from": 117,
       "to": {
         "type": "file",
         "path": 111
@@ -3196,7 +3189,7 @@
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 116,
+      "from": 117,
       "to": {
         "type": "file",
         "path": 112
@@ -3204,23 +3197,31 @@
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 116,
+      "from": 117,
       "to": {
         "type": "file",
-        "path": 114
+        "path": 113
+      },
+      "raw": "Mezhs.Configuration"
+    },
+    {
+      "from": 117,
+      "to": {
+        "type": "file",
+        "path": 115
       },
       "raw": "Mezhs"
     },
     {
-      "from": 116,
+      "from": 117,
       "to": {
         "type": "file",
-        "path": 117
+        "path": 118
       },
       "raw": "Mezhs"
     },
     {
-      "from": 118,
+      "from": 119,
       "to": {
         "type": "external",
         "name": "Markdig"
@@ -3228,7 +3229,7 @@
       "raw": "Markdig"
     },
     {
-      "from": 118,
+      "from": 119,
       "to": {
         "type": "external",
         "name": "Markdig.Syntax"
@@ -3236,7 +3237,7 @@
       "raw": "Markdig.Syntax"
     },
     {
-      "from": 118,
+      "from": 119,
       "to": {
         "type": "external",
         "name": "Markdig.Syntax.Inlines"
@@ -3244,7 +3245,7 @@
       "raw": "Markdig.Syntax.Inlines"
     },
     {
-      "from": 118,
+      "from": 119,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts.RichUi"
@@ -3252,7 +3253,7 @@
       "raw": "Mezhs.Api.Contracts.RichUi"
     },
     {
-      "from": 118,
+      "from": 119,
       "to": {
         "type": "external",
         "name": "System.Globalization"
@@ -3260,7 +3261,7 @@
       "raw": "System.Globalization"
     },
     {
-      "from": 118,
+      "from": 119,
       "to": {
         "type": "external",
         "name": "System.Text"
@@ -3268,7 +3269,7 @@
       "raw": "System.Text"
     },
     {
-      "from": 118,
+      "from": 119,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -3276,7 +3277,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 119,
+      "from": 120,
       "to": {
         "type": "external",
         "name": "Markdig"
@@ -3284,7 +3285,7 @@
       "raw": "Markdig"
     },
     {
-      "from": 119,
+      "from": 120,
       "to": {
         "type": "external",
         "name": "Markdig.Extensions.Tables"
@@ -3292,7 +3293,7 @@
       "raw": "Markdig.Extensions.Tables"
     },
     {
-      "from": 119,
+      "from": 120,
       "to": {
         "type": "external",
         "name": "Markdig.Extensions.TaskLists"
@@ -3300,7 +3301,7 @@
       "raw": "Markdig.Extensions.TaskLists"
     },
     {
-      "from": 119,
+      "from": 120,
       "to": {
         "type": "external",
         "name": "Markdig.Parsers"
@@ -3308,7 +3309,7 @@
       "raw": "Markdig.Parsers"
     },
     {
-      "from": 119,
+      "from": 120,
       "to": {
         "type": "external",
         "name": "Markdig.Syntax"
@@ -3316,20 +3317,12 @@
       "raw": "Markdig.Syntax"
     },
     {
-      "from": 119,
+      "from": 120,
       "to": {
         "type": "external",
         "name": "Markdig.Syntax.Inlines"
       },
       "raw": "Markdig.Syntax.Inlines"
-    },
-    {
-      "from": 119,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Api.Contracts.RichUi"
-      },
-      "raw": "Mezhs.Api.Contracts.RichUi"
     },
     {
       "from": 120,
@@ -3348,7 +3341,15 @@
       "raw": "Mezhs.Api.Contracts.RichUi"
     },
     {
-      "from": 121,
+      "from": 122,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Api.Contracts.RichUi"
+      },
+      "raw": "Mezhs.Api.Contracts.RichUi"
+    },
+    {
+      "from": 122,
       "to": {
         "type": "external",
         "name": "System.Text"
@@ -3356,20 +3357,12 @@
       "raw": "System.Text"
     },
     {
-      "from": 121,
+      "from": 122,
       "to": {
         "type": "external",
         "name": "System.Text.RegularExpressions"
       },
       "raw": "System.Text.RegularExpressions"
-    },
-    {
-      "from": 122,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Api.Contracts.RichUi"
-      },
-      "raw": "Mezhs.Api.Contracts.RichUi"
     },
     {
       "from": 123,
@@ -3380,7 +3373,15 @@
       "raw": "Mezhs.Api.Contracts.RichUi"
     },
     {
-      "from": 125,
+      "from": 124,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Api.Contracts.RichUi"
+      },
+      "raw": "Mezhs.Api.Contracts.RichUi"
+    },
+    {
+      "from": 126,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts"
@@ -3388,7 +3389,7 @@
       "raw": "Mezhs.Api.Contracts"
     },
     {
-      "from": 125,
+      "from": 126,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations"
@@ -3396,23 +3397,15 @@
       "raw": "Mezhs.Integrations"
     },
     {
-      "from": 125,
+      "from": 126,
       "to": {
         "type": "file",
-        "path": 115
+        "path": 116
       },
       "raw": "Mezhs.Models"
     },
     {
-      "from": 125,
-      "to": {
-        "type": "file",
-        "path": 118
-      },
-      "raw": "Mezhs.Api.RichUi"
-    },
-    {
-      "from": 125,
+      "from": 126,
       "to": {
         "type": "file",
         "path": 119
@@ -3420,7 +3413,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 125,
+      "from": 126,
       "to": {
         "type": "file",
         "path": 120
@@ -3428,7 +3421,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 125,
+      "from": 126,
       "to": {
         "type": "file",
         "path": 121
@@ -3436,7 +3429,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 125,
+      "from": 126,
       "to": {
         "type": "file",
         "path": 122
@@ -3444,7 +3437,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 125,
+      "from": 126,
       "to": {
         "type": "file",
         "path": 123
@@ -3452,7 +3445,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 125,
+      "from": 126,
       "to": {
         "type": "file",
         "path": 124
@@ -3462,13 +3455,21 @@
     {
       "from": 126,
       "to": {
+        "type": "file",
+        "path": 125
+      },
+      "raw": "Mezhs.Api.RichUi"
+    },
+    {
+      "from": 127,
+      "to": {
         "type": "external",
         "name": "Mezhs.Browser"
       },
       "raw": "Mezhs.Browser"
     },
     {
-      "from": 126,
+      "from": 127,
       "to": {
         "type": "external",
         "name": "Microsoft.Data.Sqlite"
@@ -3476,7 +3477,7 @@
       "raw": "Microsoft.Data.Sqlite"
     },
     {
-      "from": 126,
+      "from": 127,
       "to": {
         "type": "external",
         "name": "System.Diagnostics"
@@ -3484,7 +3485,7 @@
       "raw": "System.Diagnostics"
     },
     {
-      "from": 126,
+      "from": 127,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -3492,7 +3493,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 127,
+      "from": 128,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts"
@@ -3500,7 +3501,7 @@
       "raw": "Mezhs.Api.Contracts"
     },
     {
-      "from": 127,
+      "from": 128,
       "to": {
         "type": "external",
         "name": "Mezhs.Sqlite"
@@ -3508,7 +3509,7 @@
       "raw": "Mezhs.Sqlite"
     },
     {
-      "from": 127,
+      "from": 128,
       "to": {
         "type": "external",
         "name": "Microsoft.Data.Sqlite"
@@ -3516,7 +3517,7 @@
       "raw": "Microsoft.Data.Sqlite"
     },
     {
-      "from": 127,
+      "from": 128,
       "to": {
         "type": "external",
         "name": "System.Collections.Concurrent"
@@ -3524,7 +3525,7 @@
       "raw": "System.Collections.Concurrent"
     },
     {
-      "from": 127,
+      "from": 128,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -3532,7 +3533,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 127,
+      "from": 128,
       "to": {
         "type": "external",
         "name": "System.Text.Json.Serialization"
@@ -3540,23 +3541,15 @@
       "raw": "System.Text.Json.Serialization"
     },
     {
-      "from": 127,
-      "to": {
-        "type": "file",
-        "path": 108
-      },
-      "raw": "Mezhs"
-    },
-    {
-      "from": 127,
+      "from": 128,
       "to": {
         "type": "file",
         "path": 109
       },
-      "raw": "Mezhs.Configuration"
+      "raw": "Mezhs"
     },
     {
-      "from": 127,
+      "from": 128,
       "to": {
         "type": "file",
         "path": 110
@@ -3564,7 +3557,7 @@
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 127,
+      "from": 128,
       "to": {
         "type": "file",
         "path": 111
@@ -3572,7 +3565,7 @@
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 127,
+      "from": 128,
       "to": {
         "type": "file",
         "path": 112
@@ -3580,31 +3573,39 @@
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 127,
+      "from": 128,
       "to": {
         "type": "file",
-        "path": 114
+        "path": 113
       },
-      "raw": "Mezhs"
+      "raw": "Mezhs.Configuration"
     },
     {
-      "from": 127,
+      "from": 128,
       "to": {
         "type": "file",
         "path": 115
-      },
-      "raw": "Mezhs.Models"
-    },
-    {
-      "from": 127,
-      "to": {
-        "type": "file",
-        "path": 117
       },
       "raw": "Mezhs"
     },
     {
       "from": 128,
+      "to": {
+        "type": "file",
+        "path": 116
+      },
+      "raw": "Mezhs.Models"
+    },
+    {
+      "from": 128,
+      "to": {
+        "type": "file",
+        "path": 118
+      },
+      "raw": "Mezhs"
+    },
+    {
+      "from": 129,
       "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts"
@@ -3612,7 +3613,7 @@
       "raw": "Mezhs.Api.Contracts"
     },
     {
-      "from": 128,
+      "from": 129,
       "to": {
         "type": "external",
         "name": "System.Collections.Concurrent"
@@ -3620,7 +3621,7 @@
       "raw": "System.Collections.Concurrent"
     },
     {
-      "from": 128,
+      "from": 129,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -3628,7 +3629,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 128,
+      "from": 129,
       "to": {
         "type": "external",
         "name": "System.Text.Json.Serialization"
@@ -3636,23 +3637,15 @@
       "raw": "System.Text.Json.Serialization"
     },
     {
-      "from": 128,
-      "to": {
-        "type": "file",
-        "path": 108
-      },
-      "raw": "Mezhs"
-    },
-    {
-      "from": 128,
+      "from": 129,
       "to": {
         "type": "file",
         "path": 109
       },
-      "raw": "Mezhs.Configuration"
+      "raw": "Mezhs"
     },
     {
-      "from": 128,
+      "from": 129,
       "to": {
         "type": "file",
         "path": 110
@@ -3660,7 +3653,7 @@
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 128,
+      "from": 129,
       "to": {
         "type": "file",
         "path": 111
@@ -3668,7 +3661,7 @@
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 128,
+      "from": 129,
       "to": {
         "type": "file",
         "path": 112
@@ -3676,31 +3669,39 @@
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 128,
+      "from": 129,
       "to": {
         "type": "file",
-        "path": 114
+        "path": 113
       },
-      "raw": "Mezhs"
+      "raw": "Mezhs.Configuration"
     },
     {
-      "from": 128,
+      "from": 129,
       "to": {
         "type": "file",
         "path": 115
-      },
-      "raw": "Mezhs.Models"
-    },
-    {
-      "from": 128,
-      "to": {
-        "type": "file",
-        "path": 117
       },
       "raw": "Mezhs"
     },
     {
       "from": 129,
+      "to": {
+        "type": "file",
+        "path": 116
+      },
+      "raw": "Mezhs.Models"
+    },
+    {
+      "from": 129,
+      "to": {
+        "type": "file",
+        "path": 118
+      },
+      "raw": "Mezhs"
+    },
+    {
+      "from": 130,
       "to": {
         "type": "external",
         "name": "Mezhs.Browser"
@@ -3708,7 +3709,7 @@
       "raw": "Mezhs.Browser"
     },
     {
-      "from": 129,
+      "from": 130,
       "to": {
         "type": "external",
         "name": "Mezhs.Browser.Electron"
@@ -3716,7 +3717,7 @@
       "raw": "Mezhs.Browser.Electron"
     },
     {
-      "from": 129,
+      "from": 130,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations"
@@ -3724,7 +3725,7 @@
       "raw": "Mezhs.Integrations"
     },
     {
-      "from": 129,
+      "from": 130,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations.Browser"
@@ -3732,7 +3733,7 @@
       "raw": "Mezhs.Integrations.Browser"
     },
     {
-      "from": 129,
+      "from": 130,
       "to": {
         "type": "external",
         "name": "System.Threading.Channels"
@@ -3740,7 +3741,7 @@
       "raw": "System.Threading.Channels"
     },
     {
-      "from": 130,
+      "from": 131,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations"
@@ -3748,7 +3749,7 @@
       "raw": "Mezhs.Integrations"
     },
     {
-      "from": 130,
+      "from": 131,
       "to": {
         "type": "external",
         "name": "System.Reflection"
@@ -3756,7 +3757,7 @@
       "raw": "System.Reflection"
     },
     {
-      "from": 130,
+      "from": 131,
       "to": {
         "type": "external",
         "name": "System.Runtime.Loader"
@@ -3764,7 +3765,7 @@
       "raw": "System.Runtime.Loader"
     },
     {
-      "from": 130,
+      "from": 131,
       "to": {
         "type": "external",
         "name": "System.Security.Cryptography"
@@ -3772,23 +3773,15 @@
       "raw": "System.Security.Cryptography"
     },
     {
-      "from": 130,
-      "to": {
-        "type": "file",
-        "path": 108
-      },
-      "raw": "Mezhs"
-    },
-    {
-      "from": 130,
+      "from": 131,
       "to": {
         "type": "file",
         "path": 109
       },
-      "raw": "Mezhs.Configuration"
+      "raw": "Mezhs"
     },
     {
-      "from": 130,
+      "from": 131,
       "to": {
         "type": "file",
         "path": 110
@@ -3796,7 +3789,7 @@
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 130,
+      "from": 131,
       "to": {
         "type": "file",
         "path": 111
@@ -3804,7 +3797,7 @@
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 130,
+      "from": 131,
       "to": {
         "type": "file",
         "path": 112
@@ -3812,28 +3805,12 @@
       "raw": "Mezhs.Configuration"
     },
     {
-      "from": 130,
-      "to": {
-        "type": "file",
-        "path": 114
-      },
-      "raw": "Mezhs"
-    },
-    {
-      "from": 130,
-      "to": {
-        "type": "file",
-        "path": 117
-      },
-      "raw": "Mezhs"
-    },
-    {
       "from": 131,
       "to": {
-        "type": "external",
-        "name": "Mezhs.Api.Contracts"
+        "type": "file",
+        "path": 113
       },
-      "raw": "Mezhs.Api.Contracts"
+      "raw": "Mezhs.Configuration"
     },
     {
       "from": 131,
@@ -3841,7 +3818,7 @@
         "type": "file",
         "path": 115
       },
-      "raw": "Mezhs.Models"
+      "raw": "Mezhs"
     },
     {
       "from": 131,
@@ -3849,10 +3826,26 @@
         "type": "file",
         "path": 118
       },
-      "raw": "Mezhs.Api.RichUi"
+      "raw": "Mezhs"
     },
     {
-      "from": 131,
+      "from": 132,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Api.Contracts"
+      },
+      "raw": "Mezhs.Api.Contracts"
+    },
+    {
+      "from": 132,
+      "to": {
+        "type": "file",
+        "path": 116
+      },
+      "raw": "Mezhs.Models"
+    },
+    {
+      "from": 132,
       "to": {
         "type": "file",
         "path": 119
@@ -3860,7 +3853,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 131,
+      "from": 132,
       "to": {
         "type": "file",
         "path": 120
@@ -3868,7 +3861,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 131,
+      "from": 132,
       "to": {
         "type": "file",
         "path": 121
@@ -3876,7 +3869,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 131,
+      "from": 132,
       "to": {
         "type": "file",
         "path": 122
@@ -3884,7 +3877,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 131,
+      "from": 132,
       "to": {
         "type": "file",
         "path": 123
@@ -3892,7 +3885,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 131,
+      "from": 132,
       "to": {
         "type": "file",
         "path": 124
@@ -3902,13 +3895,21 @@
     {
       "from": 132,
       "to": {
+        "type": "file",
+        "path": 125
+      },
+      "raw": "Mezhs.Api.RichUi"
+    },
+    {
+      "from": 133,
+      "to": {
         "type": "external",
         "name": "Mezhs.Api.Contracts"
       },
       "raw": "Mezhs.Api.Contracts"
     },
     {
-      "from": 132,
+      "from": 133,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations"
@@ -3916,7 +3917,7 @@
       "raw": "Mezhs.Integrations"
     },
     {
-      "from": 132,
+      "from": 133,
       "to": {
         "type": "external",
         "name": "Microsoft.Extensions.Hosting"
@@ -3924,7 +3925,7 @@
       "raw": "Microsoft.Extensions.Hosting"
     },
     {
-      "from": 132,
+      "from": 133,
       "to": {
         "type": "external",
         "name": "System.Collections.Concurrent"
@@ -3932,7 +3933,7 @@
       "raw": "System.Collections.Concurrent"
     },
     {
-      "from": 132,
+      "from": 133,
       "to": {
         "type": "external",
         "name": "System.Threading.Channels"
@@ -3940,47 +3941,39 @@
       "raw": "System.Threading.Channels"
     },
     {
-      "from": 132,
+      "from": 133,
       "to": {
         "type": "file",
-        "path": 108
+        "path": 109
       },
       "raw": "Mezhs"
     },
     {
-      "from": 132,
-      "to": {
-        "type": "file",
-        "path": 114
-      },
-      "raw": "Mezhs"
-    },
-    {
-      "from": 132,
+      "from": 133,
       "to": {
         "type": "file",
         "path": 115
       },
-      "raw": "Mezhs.Models"
-    },
-    {
-      "from": 132,
-      "to": {
-        "type": "file",
-        "path": 117
-      },
       "raw": "Mezhs"
     },
     {
-      "from": 132,
+      "from": 133,
+      "to": {
+        "type": "file",
+        "path": 116
+      },
+      "raw": "Mezhs.Models"
+    },
+    {
+      "from": 133,
       "to": {
         "type": "file",
         "path": 118
       },
-      "raw": "Mezhs.Api.RichUi"
+      "raw": "Mezhs"
     },
     {
-      "from": 132,
+      "from": 133,
       "to": {
         "type": "file",
         "path": 119
@@ -3988,7 +3981,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 132,
+      "from": 133,
       "to": {
         "type": "file",
         "path": 120
@@ -3996,7 +3989,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 132,
+      "from": 133,
       "to": {
         "type": "file",
         "path": 121
@@ -4004,7 +3997,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 132,
+      "from": 133,
       "to": {
         "type": "file",
         "path": 122
@@ -4012,7 +4005,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 132,
+      "from": 133,
       "to": {
         "type": "file",
         "path": 123
@@ -4020,7 +4013,7 @@
       "raw": "Mezhs.Api.RichUi"
     },
     {
-      "from": 132,
+      "from": 133,
       "to": {
         "type": "file",
         "path": 124
@@ -4030,13 +4023,21 @@
     {
       "from": 133,
       "to": {
+        "type": "file",
+        "path": 125
+      },
+      "raw": "Mezhs.Api.RichUi"
+    },
+    {
+      "from": 134,
+      "to": {
         "type": "external",
         "name": "Mezhs.Browser"
       },
       "raw": "Mezhs.Browser"
     },
     {
-      "from": 133,
+      "from": 134,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations"
@@ -4044,7 +4045,7 @@
       "raw": "Mezhs.Integrations"
     },
     {
-      "from": 133,
+      "from": 134,
       "to": {
         "type": "external",
         "name": "System.Diagnostics"
@@ -4052,7 +4053,7 @@
       "raw": "System.Diagnostics"
     },
     {
-      "from": 134,
+      "from": 135,
       "to": {
         "type": "external",
         "name": "System.Globalization"
@@ -4060,7 +4061,7 @@
       "raw": "System.Globalization"
     },
     {
-      "from": 134,
+      "from": 135,
       "to": {
         "type": "external",
         "name": "System.Reflection"
@@ -4068,7 +4069,7 @@
       "raw": "System.Reflection"
     },
     {
-      "from": 134,
+      "from": 135,
       "to": {
         "type": "external",
         "name": "System.Runtime.CompilerServices"
@@ -4076,7 +4077,7 @@
       "raw": "System.Runtime.CompilerServices"
     },
     {
-      "from": 139,
+      "from": 140,
       "to": {
         "type": "external",
         "name": "Mezhs.Console"
@@ -4084,23 +4085,15 @@
       "raw": "Mezhs.Console"
     },
     {
-      "from": 139,
+      "from": 140,
       "to": {
         "type": "file",
-        "path": 139
+        "path": 140
       },
       "raw": "Mezhs.Console.Gotham"
     },
     {
-      "from": 139,
-      "to": {
-        "type": "file",
-        "path": 141
-      },
-      "raw": "Mezhs.Console.Gotham"
-    },
-    {
-      "from": 139,
+      "from": 140,
       "to": {
         "type": "file",
         "path": 142
@@ -4108,7 +4101,7 @@
       "raw": "Mezhs.Console.Gotham"
     },
     {
-      "from": 139,
+      "from": 140,
       "to": {
         "type": "file",
         "path": 143
@@ -4116,7 +4109,7 @@
       "raw": "Mezhs.Console.Gotham"
     },
     {
-      "from": 139,
+      "from": 140,
       "to": {
         "type": "file",
         "path": 144
@@ -4124,7 +4117,7 @@
       "raw": "Mezhs.Console.Gotham"
     },
     {
-      "from": 139,
+      "from": 140,
       "to": {
         "type": "file",
         "path": 145
@@ -4132,7 +4125,7 @@
       "raw": "Mezhs.Console.Gotham"
     },
     {
-      "from": 139,
+      "from": 140,
       "to": {
         "type": "file",
         "path": 146
@@ -4140,7 +4133,7 @@
       "raw": "Mezhs.Console.Gotham"
     },
     {
-      "from": 139,
+      "from": 140,
       "to": {
         "type": "file",
         "path": 147
@@ -4148,7 +4141,15 @@
       "raw": "Mezhs.Console.Gotham"
     },
     {
-      "from": 141,
+      "from": 140,
+      "to": {
+        "type": "file",
+        "path": 148
+      },
+      "raw": "Mezhs.Console.Gotham"
+    },
+    {
+      "from": 142,
       "to": {
         "type": "external",
         "name": "System.Globalization"
@@ -4156,7 +4157,7 @@
       "raw": "System.Globalization"
     },
     {
-      "from": 141,
+      "from": 142,
       "to": {
         "type": "external",
         "name": "System.Text.Json.Nodes"
@@ -4164,7 +4165,7 @@
       "raw": "System.Text.Json.Nodes"
     },
     {
-      "from": 141,
+      "from": 142,
       "to": {
         "type": "external",
         "name": "System.Text.RegularExpressions"
@@ -4172,36 +4173,12 @@
       "raw": "System.Text.RegularExpressions"
     },
     {
-      "from": 142,
+      "from": 143,
       "to": {
         "type": "external",
         "name": "System.Globalization"
       },
       "raw": "System.Globalization"
-    },
-    {
-      "from": 142,
-      "to": {
-        "type": "external",
-        "name": "System.Text"
-      },
-      "raw": "System.Text"
-    },
-    {
-      "from": 142,
-      "to": {
-        "type": "external",
-        "name": "System.Text.Json.Nodes"
-      },
-      "raw": "System.Text.Json.Nodes"
-    },
-    {
-      "from": 142,
-      "to": {
-        "type": "external",
-        "name": "YamlDotNet.Serialization"
-      },
-      "raw": "YamlDotNet.Serialization"
     },
     {
       "from": 143,
@@ -4212,15 +4189,7 @@
       "raw": "System.Text"
     },
     {
-      "from": 144,
-      "to": {
-        "type": "external",
-        "name": "System.Net"
-      },
-      "raw": "System.Net"
-    },
-    {
-      "from": 144,
+      "from": 143,
       "to": {
         "type": "external",
         "name": "System.Text.Json.Nodes"
@@ -4228,20 +4197,28 @@
       "raw": "System.Text.Json.Nodes"
     },
     {
-      "from": 144,
+      "from": 143,
       "to": {
         "type": "external",
-        "name": "System.Text.RegularExpressions"
+        "name": "YamlDotNet.Serialization"
       },
-      "raw": "System.Text.RegularExpressions"
+      "raw": "YamlDotNet.Serialization"
     },
     {
       "from": 144,
       "to": {
         "type": "external",
-        "name": "YamlDotNet.RepresentationModel"
+        "name": "System.Text"
       },
-      "raw": "YamlDotNet.RepresentationModel"
+      "raw": "System.Text"
+    },
+    {
+      "from": 145,
+      "to": {
+        "type": "external",
+        "name": "System.Net"
+      },
+      "raw": "System.Net"
     },
     {
       "from": 145,
@@ -4252,7 +4229,31 @@
       "raw": "System.Text.Json.Nodes"
     },
     {
+      "from": 145,
+      "to": {
+        "type": "external",
+        "name": "System.Text.RegularExpressions"
+      },
+      "raw": "System.Text.RegularExpressions"
+    },
+    {
+      "from": 145,
+      "to": {
+        "type": "external",
+        "name": "YamlDotNet.RepresentationModel"
+      },
+      "raw": "YamlDotNet.RepresentationModel"
+    },
+    {
       "from": 146,
+      "to": {
+        "type": "external",
+        "name": "System.Text.Json.Nodes"
+      },
+      "raw": "System.Text.Json.Nodes"
+    },
+    {
+      "from": 147,
       "to": {
         "type": "external",
         "name": "Mezhs.Sqlite"
@@ -4260,7 +4261,7 @@
       "raw": "Mezhs.Sqlite"
     },
     {
-      "from": 146,
+      "from": 147,
       "to": {
         "type": "external",
         "name": "Microsoft.Data.Sqlite"
@@ -4268,7 +4269,7 @@
       "raw": "Microsoft.Data.Sqlite"
     },
     {
-      "from": 146,
+      "from": 147,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -4276,7 +4277,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 147,
+      "from": 148,
       "to": {
         "type": "external",
         "name": "Mezhs.Console"
@@ -4284,7 +4285,7 @@
       "raw": "Mezhs.Console"
     },
     {
-      "from": 147,
+      "from": 148,
       "to": {
         "type": "external",
         "name": "Microsoft.Data.Sqlite"
@@ -4292,7 +4293,7 @@
       "raw": "Microsoft.Data.Sqlite"
     },
     {
-      "from": 147,
+      "from": 148,
       "to": {
         "type": "external",
         "name": "System.Net"
@@ -4300,7 +4301,7 @@
       "raw": "System.Net"
     },
     {
-      "from": 147,
+      "from": 148,
       "to": {
         "type": "external",
         "name": "System.Net.Sockets"
@@ -4308,7 +4309,7 @@
       "raw": "System.Net.Sockets"
     },
     {
-      "from": 147,
+      "from": 148,
       "to": {
         "type": "external",
         "name": "System.Text"
@@ -4316,7 +4317,7 @@
       "raw": "System.Text"
     },
     {
-      "from": 148,
+      "from": 149,
       "to": {
         "type": "external",
         "name": "System.Runtime.CompilerServices"
@@ -4324,31 +4325,7 @@
       "raw": "System.Runtime.CompilerServices"
     },
     {
-      "from": 149,
-      "to": {
-        "type": "external",
-        "name": "System.Reflection"
-      },
-      "raw": "System.Reflection"
-    },
-    {
-      "from": 152,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Common"
-      },
-      "raw": "Mezhs.Common"
-    },
-    {
-      "from": 152,
-      "to": {
-        "type": "external",
-        "name": "System.Collections"
-      },
-      "raw": "System.Collections"
-    },
-    {
-      "from": 152,
+      "from": 150,
       "to": {
         "type": "external",
         "name": "System.Reflection"
@@ -4357,6 +4334,30 @@
     },
     {
       "from": 153,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Common"
+      },
+      "raw": "Mezhs.Common"
+    },
+    {
+      "from": 153,
+      "to": {
+        "type": "external",
+        "name": "System.Collections"
+      },
+      "raw": "System.Collections"
+    },
+    {
+      "from": 153,
+      "to": {
+        "type": "external",
+        "name": "System.Reflection"
+      },
+      "raw": "System.Reflection"
+    },
+    {
+      "from": 154,
       "to": {
         "type": "external",
         "name": "System.Globalization"
@@ -4364,7 +4365,7 @@
       "raw": "System.Globalization"
     },
     {
-      "from": 153,
+      "from": 154,
       "to": {
         "type": "external",
         "name": "System.Reflection"
@@ -4372,7 +4373,7 @@
       "raw": "System.Reflection"
     },
     {
-      "from": 156,
+      "from": 157,
       "to": {
         "type": "external",
         "name": "Mezhs.Common"
@@ -4380,7 +4381,7 @@
       "raw": "Mezhs.Common"
     },
     {
-      "from": 156,
+      "from": 157,
       "to": {
         "type": "external",
         "name": "System.Collections"
@@ -4388,7 +4389,7 @@
       "raw": "System.Collections"
     },
     {
-      "from": 156,
+      "from": 157,
       "to": {
         "type": "external",
         "name": "System.Reflection"
@@ -4396,7 +4397,7 @@
       "raw": "System.Reflection"
     },
     {
-      "from": 156,
+      "from": 157,
       "to": {
         "type": "external",
         "name": "System.Text"
@@ -4404,7 +4405,7 @@
       "raw": "System.Text"
     },
     {
-      "from": 157,
+      "from": 158,
       "to": {
         "type": "external",
         "name": "Mezhs.Common"
@@ -4412,7 +4413,7 @@
       "raw": "Mezhs.Common"
     },
     {
-      "from": 157,
+      "from": 158,
       "to": {
         "type": "external",
         "name": "System.Collections"
@@ -4420,20 +4421,12 @@
       "raw": "System.Collections"
     },
     {
-      "from": 157,
+      "from": 158,
       "to": {
         "type": "external",
         "name": "System.Globalization"
       },
       "raw": "System.Globalization"
-    },
-    {
-      "from": 158,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Console"
-      },
-      "raw": "Mezhs.Console"
     },
     {
       "from": 159,
@@ -4455,12 +4448,20 @@
       "from": 161,
       "to": {
         "type": "external",
+        "name": "Mezhs.Console"
+      },
+      "raw": "Mezhs.Console"
+    },
+    {
+      "from": 162,
+      "to": {
+        "type": "external",
         "name": "System.Diagnostics"
       },
       "raw": "System.Diagnostics"
     },
     {
-      "from": 161,
+      "from": 162,
       "to": {
         "type": "external",
         "name": "System.Text"
@@ -4468,7 +4469,7 @@
       "raw": "System.Text"
     },
     {
-      "from": 162,
+      "from": 163,
       "to": {
         "type": "external",
         "name": "System.ComponentModel"
@@ -4476,7 +4477,7 @@
       "raw": "System.ComponentModel"
     },
     {
-      "from": 162,
+      "from": 163,
       "to": {
         "type": "external",
         "name": "System.Diagnostics"
@@ -4484,7 +4485,7 @@
       "raw": "System.Diagnostics"
     },
     {
-      "from": 162,
+      "from": 163,
       "to": {
         "type": "external",
         "name": "System.Text"
@@ -4492,7 +4493,7 @@
       "raw": "System.Text"
     },
     {
-      "from": 163,
+      "from": 164,
       "to": {
         "type": "external",
         "name": "System.Diagnostics"
@@ -4500,7 +4501,7 @@
       "raw": "System.Diagnostics"
     },
     {
-      "from": 163,
+      "from": 164,
       "to": {
         "type": "external",
         "name": "System.Reflection"
@@ -4508,7 +4509,7 @@
       "raw": "System.Reflection"
     },
     {
-      "from": 165,
+      "from": 166,
       "to": {
         "type": "external",
         "name": "Mezhs.Log.Sql"
@@ -4516,7 +4517,7 @@
       "raw": "Mezhs.Log.Sql"
     },
     {
-      "from": 165,
+      "from": 166,
       "to": {
         "type": "external",
         "name": "Microsoft.Data.Sqlite"
@@ -4524,7 +4525,7 @@
       "raw": "Microsoft.Data.Sqlite"
     },
     {
-      "from": 165,
+      "from": 166,
       "to": {
         "type": "external",
         "name": "System.Globalization"
@@ -4532,7 +4533,7 @@
       "raw": "System.Globalization"
     },
     {
-      "from": 165,
+      "from": 166,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -4540,15 +4541,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 167,
-      "to": {
-        "type": "file",
-        "path": 158
-      },
-      "raw": "Mezhs.Executor"
-    },
-    {
-      "from": 167,
+      "from": 168,
       "to": {
         "type": "file",
         "path": 159
@@ -4556,7 +4549,7 @@
       "raw": "Mezhs.Executor"
     },
     {
-      "from": 167,
+      "from": 168,
       "to": {
         "type": "file",
         "path": 160
@@ -4564,7 +4557,7 @@
       "raw": "Mezhs.Executor"
     },
     {
-      "from": 167,
+      "from": 168,
       "to": {
         "type": "file",
         "path": 161
@@ -4572,7 +4565,7 @@
       "raw": "Mezhs.Executor"
     },
     {
-      "from": 167,
+      "from": 168,
       "to": {
         "type": "file",
         "path": 162
@@ -4580,7 +4573,7 @@
       "raw": "Mezhs.Executor"
     },
     {
-      "from": 167,
+      "from": 168,
       "to": {
         "type": "file",
         "path": 163
@@ -4588,7 +4581,7 @@
       "raw": "Mezhs.Executor"
     },
     {
-      "from": 167,
+      "from": 168,
       "to": {
         "type": "file",
         "path": 164
@@ -4596,7 +4589,7 @@
       "raw": "Mezhs.Executor"
     },
     {
-      "from": 167,
+      "from": 168,
       "to": {
         "type": "file",
         "path": 165
@@ -4604,7 +4597,15 @@
       "raw": "Mezhs.Executor"
     },
     {
-      "from": 169,
+      "from": 168,
+      "to": {
+        "type": "file",
+        "path": 166
+      },
+      "raw": "Mezhs.Executor"
+    },
+    {
+      "from": 170,
       "to": {
         "type": "external",
         "name": "System.Net"
@@ -4612,7 +4613,7 @@
       "raw": "System.Net"
     },
     {
-      "from": 169,
+      "from": 170,
       "to": {
         "type": "external",
         "name": "System.Net.Http"
@@ -4620,7 +4621,7 @@
       "raw": "System.Net.Http"
     },
     {
-      "from": 169,
+      "from": 170,
       "to": {
         "type": "external",
         "name": "System.Text"
@@ -4628,7 +4629,7 @@
       "raw": "System.Text"
     },
     {
-      "from": 169,
+      "from": 170,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -4636,7 +4637,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 169,
+      "from": 170,
       "to": {
         "type": "external",
         "name": "System.Text.Json.Serialization"
@@ -4644,7 +4645,7 @@
       "raw": "System.Text.Json.Serialization"
     },
     {
-      "from": 170,
+      "from": 171,
       "to": {
         "type": "external",
         "name": "System.Net.Http"
@@ -4652,20 +4653,12 @@
       "raw": "System.Net.Http"
     },
     {
-      "from": 170,
+      "from": 171,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
       },
       "raw": "System.Text.Json"
-    },
-    {
-      "from": 172,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Browser"
-      },
-      "raw": "Mezhs.Browser"
     },
     {
       "from": 173,
@@ -4684,12 +4677,12 @@
       "raw": "Mezhs.Browser"
     },
     {
-      "from": 174,
+      "from": 175,
       "to": {
         "type": "external",
-        "name": "System.Text.Json"
+        "name": "Mezhs.Browser"
       },
-      "raw": "System.Text.Json"
+      "raw": "Mezhs.Browser"
     },
     {
       "from": 175,
@@ -4703,12 +4696,20 @@
       "from": 176,
       "to": {
         "type": "external",
+        "name": "System.Text.Json"
+      },
+      "raw": "System.Text.Json"
+    },
+    {
+      "from": 177,
+      "to": {
+        "type": "external",
         "name": "Mezhs.Browser"
       },
       "raw": "Mezhs.Browser"
     },
     {
-      "from": 176,
+      "from": 177,
       "to": {
         "type": "external",
         "name": "System.Net"
@@ -4716,7 +4717,7 @@
       "raw": "System.Net"
     },
     {
-      "from": 177,
+      "from": 178,
       "to": {
         "type": "external",
         "name": "Mezhs.Browser"
@@ -4724,7 +4725,7 @@
       "raw": "Mezhs.Browser"
     },
     {
-      "from": 177,
+      "from": 178,
       "to": {
         "type": "external",
         "name": "System.Diagnostics"
@@ -4732,7 +4733,7 @@
       "raw": "System.Diagnostics"
     },
     {
-      "from": 177,
+      "from": 178,
       "to": {
         "type": "external",
         "name": "System.Reflection"
@@ -4740,7 +4741,7 @@
       "raw": "System.Reflection"
     },
     {
-      "from": 177,
+      "from": 178,
       "to": {
         "type": "external",
         "name": "System.Security.Cryptography"
@@ -4748,28 +4749,12 @@
       "raw": "System.Security.Cryptography"
     },
     {
-      "from": 177,
+      "from": 178,
       "to": {
         "type": "external",
         "name": "System.Text"
       },
       "raw": "System.Text"
-    },
-    {
-      "from": 179,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Browser"
-      },
-      "raw": "Mezhs.Browser"
-    },
-    {
-      "from": 179,
-      "to": {
-        "type": "external",
-        "name": "System.Text.Json"
-      },
-      "raw": "System.Text.Json"
     },
     {
       "from": 180,
@@ -4780,7 +4765,23 @@
       "raw": "Mezhs.Browser"
     },
     {
-      "from": 182,
+      "from": 180,
+      "to": {
+        "type": "external",
+        "name": "System.Text.Json"
+      },
+      "raw": "System.Text.Json"
+    },
+    {
+      "from": 181,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Browser"
+      },
+      "raw": "Mezhs.Browser"
+    },
+    {
+      "from": 183,
       "to": {
         "type": "external",
         "name": "Mezhs.Console"
@@ -4788,14 +4789,6 @@
       "raw": "Mezhs.Console"
     },
     {
-      "from": 182,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Log.Shared"
-      },
-      "raw": "Mezhs.Log.Shared"
-    },
-    {
       "from": 183,
       "to": {
         "type": "external",
@@ -4804,7 +4797,15 @@
       "raw": "Mezhs.Log.Shared"
     },
     {
-      "from": 183,
+      "from": 184,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Log.Shared"
+      },
+      "raw": "Mezhs.Log.Shared"
+    },
+    {
+      "from": 184,
       "to": {
         "type": "external",
         "name": "System.Globalization"
@@ -4812,7 +4813,7 @@
       "raw": "System.Globalization"
     },
     {
-      "from": 183,
+      "from": 184,
       "to": {
         "type": "external",
         "name": "System.Text"
@@ -4820,7 +4821,7 @@
       "raw": "System.Text"
     },
     {
-      "from": 183,
+      "from": 184,
       "to": {
         "type": "external",
         "name": "System.Text.RegularExpressions"
@@ -4828,7 +4829,7 @@
       "raw": "System.Text.RegularExpressions"
     },
     {
-      "from": 186,
+      "from": 187,
       "to": {
         "type": "external",
         "name": "Mezhs.Log.Shared"
@@ -4836,15 +4837,7 @@
       "raw": "Mezhs.Log.Shared"
     },
     {
-      "from": 186,
-      "to": {
-        "type": "file",
-        "path": 182
-      },
-      "raw": "Mezhs.Log.Data"
-    },
-    {
-      "from": 186,
+      "from": 187,
       "to": {
         "type": "file",
         "path": 183
@@ -4852,7 +4845,7 @@
       "raw": "Mezhs.Log.Data"
     },
     {
-      "from": 186,
+      "from": 187,
       "to": {
         "type": "file",
         "path": 184
@@ -4862,13 +4855,21 @@
     {
       "from": 187,
       "to": {
+        "type": "file",
+        "path": 185
+      },
+      "raw": "Mezhs.Log.Data"
+    },
+    {
+      "from": 188,
+      "to": {
         "type": "external",
         "name": "Mezhs.Console"
       },
       "raw": "Mezhs.Console"
     },
     {
-      "from": 187,
+      "from": 188,
       "to": {
         "type": "external",
         "name": "System.Reflection"
@@ -4876,7 +4877,7 @@
       "raw": "System.Reflection"
     },
     {
-      "from": 190,
+      "from": 191,
       "to": {
         "type": "external",
         "name": "Mezhs.Console"
@@ -4884,7 +4885,7 @@
       "raw": "Mezhs.Console"
     },
     {
-      "from": 190,
+      "from": 191,
       "to": {
         "type": "external",
         "name": "Mezhs.Log.Shared"
@@ -4892,7 +4893,7 @@
       "raw": "Mezhs.Log.Shared"
     },
     {
-      "from": 190,
+      "from": 191,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -4900,7 +4901,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 190,
+      "from": 191,
       "to": {
         "type": "external",
         "name": "System.Text.RegularExpressions"
@@ -4908,7 +4909,7 @@
       "raw": "System.Text.RegularExpressions"
     },
     {
-      "from": 191,
+      "from": 192,
       "to": {
         "type": "external",
         "name": "Mezhs.Log.Shared"
@@ -4916,7 +4917,7 @@
       "raw": "Mezhs.Log.Shared"
     },
     {
-      "from": 191,
+      "from": 192,
       "to": {
         "type": "external",
         "name": "Mezhs.Sqlite"
@@ -4924,7 +4925,7 @@
       "raw": "Mezhs.Sqlite"
     },
     {
-      "from": 191,
+      "from": 192,
       "to": {
         "type": "external",
         "name": "Microsoft.Data.Sqlite"
@@ -4932,7 +4933,7 @@
       "raw": "Microsoft.Data.Sqlite"
     },
     {
-      "from": 191,
+      "from": 192,
       "to": {
         "type": "external",
         "name": "System.Globalization"
@@ -4940,7 +4941,7 @@
       "raw": "System.Globalization"
     },
     {
-      "from": 194,
+      "from": 195,
       "to": {
         "type": "external",
         "name": "Mezhs.Log.Shared"
@@ -4948,15 +4949,7 @@
       "raw": "Mezhs.Log.Shared"
     },
     {
-      "from": 194,
-      "to": {
-        "type": "file",
-        "path": 190
-      },
-      "raw": "Mezhs.Log.Sql"
-    },
-    {
-      "from": 194,
+      "from": 195,
       "to": {
         "type": "file",
         "path": 191
@@ -4964,15 +4957,23 @@
       "raw": "Mezhs.Log.Sql"
     },
     {
-      "from": 194,
+      "from": 195,
       "to": {
         "type": "file",
-        "path": 193
+        "path": 192
       },
       "raw": "Mezhs.Log.Sql"
     },
     {
-      "from": 196,
+      "from": 195,
+      "to": {
+        "type": "file",
+        "path": 194
+      },
+      "raw": "Mezhs.Log.Sql"
+    },
+    {
+      "from": 197,
       "to": {
         "type": "external",
         "name": "Microsoft.Data.Sqlite"
@@ -4980,7 +4981,7 @@
       "raw": "Microsoft.Data.Sqlite"
     },
     {
-      "from": 198,
+      "from": 199,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -4988,7 +4989,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 198,
+      "from": 199,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -4996,71 +4997,6 @@
       "raw": "node:path"
     },
     {
-      "from": 199,
-      "to": {
-        "type": "external",
-        "name": "react"
-      },
-      "raw": "react"
-    },
-    {
-      "from": 199,
-      "to": {
-        "type": "file",
-        "path": 201
-      },
-      "raw": "./ConversationViewport"
-    },
-    {
-      "from": 199,
-      "to": {
-        "type": "file",
-        "path": 202
-      },
-      "raw": "./ErrorBox"
-    },
-    {
-      "from": 199,
-      "to": {
-        "type": "file",
-        "path": 203
-      },
-      "raw": "./MarkdownContent"
-    },
-    {
-      "from": 199,
-      "to": {
-        "type": "file",
-        "path": 208
-      },
-      "raw": "./WarningBox"
-    },
-    {
-      "from": 199,
-      "to": {
-        "type": "file",
-        "path": 214
-      },
-      "raw": "./providers/contracts",
-      "typeOnly": true
-    },
-    {
-      "from": 199,
-      "to": {
-        "type": "file",
-        "path": 242
-      },
-      "raw": "./useAutoResizeTextArea"
-    },
-    {
-      "from": 199,
-      "to": {
-        "type": "file",
-        "path": 243
-      },
-      "raw": "./useConversationDrafts"
-    },
-    {
       "from": 200,
       "to": {
         "type": "external",
@@ -5072,171 +5008,131 @@
       "from": 200,
       "to": {
         "type": "file",
-        "path": 214
-      },
-      "raw": "./providers/contracts",
-      "typeOnly": true
-    },
-    {
-      "from": 201,
-      "to": {
-        "type": "external",
-        "name": "lucide-react"
-      },
-      "raw": "lucide-react"
-    },
-    {
-      "from": 201,
-      "to": {
-        "type": "external",
-        "name": "react"
-      },
-      "raw": "react"
-    },
-    {
-      "from": 203,
-      "to": {
-        "type": "file",
-        "path": 205
-      },
-      "raw": "./RichActionContext"
-    },
-    {
-      "from": 203,
-      "to": {
-        "type": "file",
-        "path": 206
-      },
-      "raw": "./RichDocumentView"
-    },
-    {
-      "from": 203,
-      "to": {
-        "type": "file",
-        "path": 207
-      },
-      "raw": "./RichMessageDataContext"
-    },
-    {
-      "from": 203,
-      "to": {
-        "type": "file",
-        "path": 212
-      },
-      "raw": "./markdown.css"
-    },
-    {
-      "from": 204,
-      "to": {
-        "type": "external",
-        "name": "lucide-react"
-      },
-      "raw": "lucide-react"
-    },
-    {
-      "from": 204,
-      "to": {
-        "type": "external",
-        "name": "react"
-      },
-      "raw": "react"
-    },
-    {
-      "from": 204,
-      "to": {
-        "type": "file",
-        "path": 199
-      },
-      "raw": "./ChatSurface"
-    },
-    {
-      "from": 204,
-      "to": {
-        "type": "file",
-        "path": 200
-      },
-      "raw": "./ConnectionModelPicker"
-    },
-    {
-      "from": 204,
-      "to": {
-        "type": "file",
-        "path": 201
+        "path": 202
       },
       "raw": "./ConversationViewport"
     },
     {
-      "from": 204,
-      "to": {
-        "type": "file",
-        "path": 202
-      },
-      "raw": "./ErrorBox"
-    },
-    {
-      "from": 204,
+      "from": 200,
       "to": {
         "type": "file",
         "path": 203
       },
+      "raw": "./ErrorBox"
+    },
+    {
+      "from": 200,
+      "to": {
+        "type": "file",
+        "path": 204
+      },
       "raw": "./MarkdownContent"
     },
     {
-      "from": 204,
+      "from": 200,
       "to": {
         "type": "file",
         "path": 209
       },
-      "raw": "./api"
+      "raw": "./WarningBox"
     },
     {
-      "from": 204,
+      "from": 200,
       "to": {
         "type": "file",
-        "path": 210
-      },
-      "raw": "./chatRename"
-    },
-    {
-      "from": 204,
-      "to": {
-        "type": "file",
-        "path": 214
+        "path": 215
       },
       "raw": "./providers/contracts",
       "typeOnly": true
     },
     {
-      "from": 204,
-      "to": {
-        "type": "file",
-        "path": 215
-      },
-      "raw": "./providers/registry"
-    },
-    {
-      "from": 204,
-      "to": {
-        "type": "file",
-        "path": 242
-      },
-      "raw": "./useAutoResizeTextArea"
-    },
-    {
-      "from": 204,
+      "from": 200,
       "to": {
         "type": "file",
         "path": 243
       },
+      "raw": "./useAutoResizeTextArea"
+    },
+    {
+      "from": 200,
+      "to": {
+        "type": "file",
+        "path": 244
+      },
       "raw": "./useConversationDrafts"
+    },
+    {
+      "from": 201,
+      "to": {
+        "type": "external",
+        "name": "react"
+      },
+      "raw": "react"
+    },
+    {
+      "from": 201,
+      "to": {
+        "type": "file",
+        "path": 215
+      },
+      "raw": "./providers/contracts",
+      "typeOnly": true
+    },
+    {
+      "from": 202,
+      "to": {
+        "type": "external",
+        "name": "lucide-react"
+      },
+      "raw": "lucide-react"
+    },
+    {
+      "from": 202,
+      "to": {
+        "type": "external",
+        "name": "react"
+      },
+      "raw": "react"
     },
     {
       "from": 204,
       "to": {
         "type": "file",
-        "path": 244
+        "path": 206
       },
-      "raw": "./useConversationPending"
+      "raw": "./RichActionContext"
+    },
+    {
+      "from": 204,
+      "to": {
+        "type": "file",
+        "path": 207
+      },
+      "raw": "./RichDocumentView"
+    },
+    {
+      "from": 204,
+      "to": {
+        "type": "file",
+        "path": 208
+      },
+      "raw": "./RichMessageDataContext"
+    },
+    {
+      "from": 204,
+      "to": {
+        "type": "file",
+        "path": 213
+      },
+      "raw": "./markdown.css"
+    },
+    {
+      "from": 205,
+      "to": {
+        "type": "external",
+        "name": "lucide-react"
+      },
+      "raw": "lucide-react"
     },
     {
       "from": 205,
@@ -5247,45 +5143,109 @@
       "raw": "react"
     },
     {
+      "from": 205,
+      "to": {
+        "type": "file",
+        "path": 200
+      },
+      "raw": "./ChatSurface"
+    },
+    {
+      "from": 205,
+      "to": {
+        "type": "file",
+        "path": 201
+      },
+      "raw": "./ConnectionModelPicker"
+    },
+    {
+      "from": 205,
+      "to": {
+        "type": "file",
+        "path": 202
+      },
+      "raw": "./ConversationViewport"
+    },
+    {
+      "from": 205,
+      "to": {
+        "type": "file",
+        "path": 203
+      },
+      "raw": "./ErrorBox"
+    },
+    {
+      "from": 205,
+      "to": {
+        "type": "file",
+        "path": 204
+      },
+      "raw": "./MarkdownContent"
+    },
+    {
+      "from": 205,
+      "to": {
+        "type": "file",
+        "path": 210
+      },
+      "raw": "./api"
+    },
+    {
+      "from": 205,
+      "to": {
+        "type": "file",
+        "path": 211
+      },
+      "raw": "./chatRename"
+    },
+    {
+      "from": 205,
+      "to": {
+        "type": "file",
+        "path": 215
+      },
+      "raw": "./providers/contracts",
+      "typeOnly": true
+    },
+    {
+      "from": 205,
+      "to": {
+        "type": "file",
+        "path": 216
+      },
+      "raw": "./providers/registry"
+    },
+    {
+      "from": 205,
+      "to": {
+        "type": "file",
+        "path": 243
+      },
+      "raw": "./useAutoResizeTextArea"
+    },
+    {
+      "from": 205,
+      "to": {
+        "type": "file",
+        "path": 244
+      },
+      "raw": "./useConversationDrafts"
+    },
+    {
+      "from": 205,
+      "to": {
+        "type": "file",
+        "path": 245
+      },
+      "raw": "./useConversationPending"
+    },
+    {
       "from": 206,
       "to": {
         "type": "external",
         "name": "react"
       },
       "raw": "react"
-    },
-    {
-      "from": 206,
-      "to": {
-        "type": "external",
-        "name": "react"
-      },
-      "raw": "react",
-      "typeOnly": true
-    },
-    {
-      "from": 206,
-      "to": {
-        "type": "file",
-        "path": 212
-      },
-      "raw": "./markdown.css"
-    },
-    {
-      "from": 206,
-      "to": {
-        "type": "file",
-        "path": 231
-      },
-      "raw": "./rich-elements/Question"
-    },
-    {
-      "from": 206,
-      "to": {
-        "type": "file",
-        "path": 234
-      },
-      "raw": "./rich-elements/Registry"
     },
     {
       "from": 207,
@@ -5296,289 +5256,7 @@
       "raw": "react"
     },
     {
-      "from": 209,
-      "to": {
-        "type": "external",
-        "name": "react"
-      },
-      "raw": "react"
-    },
-    {
-      "from": 211,
-      "to": {
-        "type": "file",
-        "path": 199
-      },
-      "raw": "./ChatSurface"
-    },
-    {
-      "from": 211,
-      "to": {
-        "type": "file",
-        "path": 199
-      },
-      "raw": "./ChatSurface",
-      "typeOnly": true
-    },
-    {
-      "from": 211,
-      "to": {
-        "type": "file",
-        "path": 200
-      },
-      "raw": "./ConnectionModelPicker"
-    },
-    {
-      "from": 211,
-      "to": {
-        "type": "file",
-        "path": 200
-      },
-      "raw": "./ConnectionModelPicker",
-      "typeOnly": true
-    },
-    {
-      "from": 211,
-      "to": {
-        "type": "file",
-        "path": 203
-      },
-      "raw": "./MarkdownContent"
-    },
-    {
-      "from": 211,
-      "to": {
-        "type": "file",
-        "path": 204
-      },
-      "raw": "./MezhsChatApp"
-    },
-    {
-      "from": 211,
-      "to": {
-        "type": "file",
-        "path": 204
-      },
-      "raw": "./MezhsChatApp",
-      "typeOnly": true
-    },
-    {
-      "from": 211,
-      "to": {
-        "type": "file",
-        "path": 209
-      },
-      "raw": "./api"
-    },
-    {
-      "from": 211,
-      "to": {
-        "type": "file",
-        "path": 209
-      },
-      "raw": "./api",
-      "typeOnly": true
-    },
-    {
-      "from": 211,
-      "to": {
-        "type": "file",
-        "path": 210
-      },
-      "raw": "./chatRename"
-    },
-    {
-      "from": 211,
-      "to": {
-        "type": "file",
-        "path": 213
-      },
-      "raw": "./providers/apiChatProvider"
-    },
-    {
-      "from": 211,
-      "to": {
-        "type": "file",
-        "path": 214
-      },
-      "raw": "./providers/contracts"
-    },
-    {
-      "from": 211,
-      "to": {
-        "type": "file",
-        "path": 215
-      },
-      "raw": "./providers/registry"
-    },
-    {
-      "from": 211,
-      "to": {
-        "type": "file",
-        "path": 243
-      },
-      "raw": "./useConversationDrafts"
-    },
-    {
-      "from": 211,
-      "to": {
-        "type": "file",
-        "path": 243
-      },
-      "raw": "./useConversationDrafts",
-      "typeOnly": true
-    },
-    {
-      "from": 211,
-      "to": {
-        "type": "file",
-        "path": 244
-      },
-      "raw": "./useConversationPending"
-    },
-    {
-      "from": 213,
-      "to": {
-        "type": "file",
-        "path": 209
-      },
-      "raw": "../api"
-    },
-    {
-      "from": 213,
-      "to": {
-        "type": "file",
-        "path": 214
-      },
-      "raw": "./contracts"
-    },
-    {
-      "from": 214,
-      "to": {
-        "type": "file",
-        "path": 206
-      },
-      "raw": "../RichDocumentView",
-      "typeOnly": true
-    },
-    {
-      "from": 215,
-      "to": {
-        "type": "file",
-        "path": 213
-      },
-      "raw": "./apiChatProvider"
-    },
-    {
-      "from": 215,
-      "to": {
-        "type": "file",
-        "path": 214
-      },
-      "raw": "./contracts"
-    },
-    {
-      "from": 216,
-      "to": {
-        "type": "file",
-        "path": 225
-      },
-      "raw": "./Element",
-      "typeOnly": true
-    },
-    {
-      "from": 216,
-      "to": {
-        "type": "file",
-        "path": 232
-      },
-      "raw": "./Registration"
-    },
-    {
-      "from": 216,
-      "to": {
-        "type": "file",
-        "path": 236
-      },
-      "raw": "./Style"
-    },
-    {
-      "from": 217,
-      "to": {
-        "type": "file",
-        "path": 225
-      },
-      "raw": "./Element",
-      "typeOnly": true
-    },
-    {
-      "from": 217,
-      "to": {
-        "type": "file",
-        "path": 232
-      },
-      "raw": "./Registration"
-    },
-    {
-      "from": 217,
-      "to": {
-        "type": "file",
-        "path": 236
-      },
-      "raw": "./Style"
-    },
-    {
-      "from": 218,
-      "to": {
-        "type": "file",
-        "path": 225
-      },
-      "raw": "./Element",
-      "typeOnly": true
-    },
-    {
-      "from": 218,
-      "to": {
-        "type": "file",
-        "path": 232
-      },
-      "raw": "./Registration"
-    },
-    {
-      "from": 219,
-      "to": {
-        "type": "file",
-        "path": 220
-      },
-      "raw": "./ChartView"
-    },
-    {
-      "from": 219,
-      "to": {
-        "type": "file",
-        "path": 225
-      },
-      "raw": "./Element",
-      "typeOnly": true
-    },
-    {
-      "from": 219,
-      "to": {
-        "type": "file",
-        "path": 232
-      },
-      "raw": "./Registration"
-    },
-    {
-      "from": 219,
-      "to": {
-        "type": "file",
-        "path": 236
-      },
-      "raw": "./Style"
-    },
-    {
-      "from": 220,
+      "from": 207,
       "to": {
         "type": "external",
         "name": "react"
@@ -5587,7 +5265,31 @@
       "typeOnly": true
     },
     {
-      "from": 221,
+      "from": 207,
+      "to": {
+        "type": "file",
+        "path": 213
+      },
+      "raw": "./markdown.css"
+    },
+    {
+      "from": 207,
+      "to": {
+        "type": "file",
+        "path": 232
+      },
+      "raw": "./rich-elements/Question"
+    },
+    {
+      "from": 207,
+      "to": {
+        "type": "file",
+        "path": 235
+      },
+      "raw": "./rich-elements/Registry"
+    },
+    {
+      "from": 208,
       "to": {
         "type": "external",
         "name": "react"
@@ -5595,37 +5297,295 @@
       "raw": "react"
     },
     {
-      "from": 221,
+      "from": 210,
+      "to": {
+        "type": "external",
+        "name": "react"
+      },
+      "raw": "react"
+    },
+    {
+      "from": 212,
+      "to": {
+        "type": "file",
+        "path": 200
+      },
+      "raw": "./ChatSurface"
+    },
+    {
+      "from": 212,
+      "to": {
+        "type": "file",
+        "path": 200
+      },
+      "raw": "./ChatSurface",
+      "typeOnly": true
+    },
+    {
+      "from": 212,
+      "to": {
+        "type": "file",
+        "path": 201
+      },
+      "raw": "./ConnectionModelPicker"
+    },
+    {
+      "from": 212,
+      "to": {
+        "type": "file",
+        "path": 201
+      },
+      "raw": "./ConnectionModelPicker",
+      "typeOnly": true
+    },
+    {
+      "from": 212,
+      "to": {
+        "type": "file",
+        "path": 204
+      },
+      "raw": "./MarkdownContent"
+    },
+    {
+      "from": 212,
+      "to": {
+        "type": "file",
+        "path": 205
+      },
+      "raw": "./MezhsChatApp"
+    },
+    {
+      "from": 212,
+      "to": {
+        "type": "file",
+        "path": 205
+      },
+      "raw": "./MezhsChatApp",
+      "typeOnly": true
+    },
+    {
+      "from": 212,
+      "to": {
+        "type": "file",
+        "path": 210
+      },
+      "raw": "./api"
+    },
+    {
+      "from": 212,
+      "to": {
+        "type": "file",
+        "path": 210
+      },
+      "raw": "./api",
+      "typeOnly": true
+    },
+    {
+      "from": 212,
+      "to": {
+        "type": "file",
+        "path": 211
+      },
+      "raw": "./chatRename"
+    },
+    {
+      "from": 212,
+      "to": {
+        "type": "file",
+        "path": 214
+      },
+      "raw": "./providers/apiChatProvider"
+    },
+    {
+      "from": 212,
+      "to": {
+        "type": "file",
+        "path": 215
+      },
+      "raw": "./providers/contracts"
+    },
+    {
+      "from": 212,
+      "to": {
+        "type": "file",
+        "path": 216
+      },
+      "raw": "./providers/registry"
+    },
+    {
+      "from": 212,
+      "to": {
+        "type": "file",
+        "path": 244
+      },
+      "raw": "./useConversationDrafts"
+    },
+    {
+      "from": 212,
+      "to": {
+        "type": "file",
+        "path": 244
+      },
+      "raw": "./useConversationDrafts",
+      "typeOnly": true
+    },
+    {
+      "from": 212,
+      "to": {
+        "type": "file",
+        "path": 245
+      },
+      "raw": "./useConversationPending"
+    },
+    {
+      "from": 214,
+      "to": {
+        "type": "file",
+        "path": 210
+      },
+      "raw": "../api"
+    },
+    {
+      "from": 214,
+      "to": {
+        "type": "file",
+        "path": 215
+      },
+      "raw": "./contracts"
+    },
+    {
+      "from": 215,
       "to": {
         "type": "file",
         "path": 207
       },
-      "raw": "../RichMessageDataContext"
+      "raw": "../RichDocumentView",
+      "typeOnly": true
     },
     {
-      "from": 221,
+      "from": 216,
       "to": {
         "type": "file",
-        "path": 225
+        "path": 214
+      },
+      "raw": "./apiChatProvider"
+    },
+    {
+      "from": 216,
+      "to": {
+        "type": "file",
+        "path": 215
+      },
+      "raw": "./contracts"
+    },
+    {
+      "from": 217,
+      "to": {
+        "type": "file",
+        "path": 226
       },
       "raw": "./Element",
       "typeOnly": true
     },
     {
-      "from": 221,
+      "from": 217,
       "to": {
         "type": "file",
-        "path": 232
+        "path": 233
       },
       "raw": "./Registration"
     },
     {
-      "from": 221,
+      "from": 217,
       "to": {
         "type": "file",
-        "path": 236
+        "path": 237
       },
       "raw": "./Style"
+    },
+    {
+      "from": 218,
+      "to": {
+        "type": "file",
+        "path": 226
+      },
+      "raw": "./Element",
+      "typeOnly": true
+    },
+    {
+      "from": 218,
+      "to": {
+        "type": "file",
+        "path": 233
+      },
+      "raw": "./Registration"
+    },
+    {
+      "from": 218,
+      "to": {
+        "type": "file",
+        "path": 237
+      },
+      "raw": "./Style"
+    },
+    {
+      "from": 219,
+      "to": {
+        "type": "file",
+        "path": 226
+      },
+      "raw": "./Element",
+      "typeOnly": true
+    },
+    {
+      "from": 219,
+      "to": {
+        "type": "file",
+        "path": 233
+      },
+      "raw": "./Registration"
+    },
+    {
+      "from": 220,
+      "to": {
+        "type": "file",
+        "path": 221
+      },
+      "raw": "./ChartView"
+    },
+    {
+      "from": 220,
+      "to": {
+        "type": "file",
+        "path": 226
+      },
+      "raw": "./Element",
+      "typeOnly": true
+    },
+    {
+      "from": 220,
+      "to": {
+        "type": "file",
+        "path": 233
+      },
+      "raw": "./Registration"
+    },
+    {
+      "from": 220,
+      "to": {
+        "type": "file",
+        "path": 237
+      },
+      "raw": "./Style"
+    },
+    {
+      "from": 221,
+      "to": {
+        "type": "external",
+        "name": "react"
+      },
+      "raw": "react",
+      "typeOnly": true
     },
     {
       "from": 222,
@@ -5639,40 +5599,56 @@
       "from": 222,
       "to": {
         "type": "file",
-        "path": 232
+        "path": 208
       },
-      "raw": "./Registration"
+      "raw": "../RichMessageDataContext"
     },
     {
-      "from": 223,
+      "from": 222,
       "to": {
         "type": "file",
-        "path": 225
+        "path": 226
       },
       "raw": "./Element",
       "typeOnly": true
     },
     {
-      "from": 223,
+      "from": 222,
       "to": {
         "type": "file",
-        "path": 232
+        "path": 233
       },
       "raw": "./Registration"
     },
     {
-      "from": 223,
+      "from": 222,
       "to": {
         "type": "file",
-        "path": 236
+        "path": 237
       },
       "raw": "./Style"
     },
     {
+      "from": 223,
+      "to": {
+        "type": "external",
+        "name": "react"
+      },
+      "raw": "react"
+    },
+    {
+      "from": 223,
+      "to": {
+        "type": "file",
+        "path": 233
+      },
+      "raw": "./Registration"
+    },
+    {
       "from": 224,
       "to": {
         "type": "file",
-        "path": 225
+        "path": 226
       },
       "raw": "./Element",
       "typeOnly": true
@@ -5681,7 +5657,7 @@
       "from": 224,
       "to": {
         "type": "file",
-        "path": 232
+        "path": 233
       },
       "raw": "./Registration"
     },
@@ -5689,13 +5665,38 @@
       "from": 224,
       "to": {
         "type": "file",
-        "path": 236
+        "path": 237
       },
       "raw": "./Style"
     },
     {
       "from": 225,
       "to": {
+        "type": "file",
+        "path": 226
+      },
+      "raw": "./Element",
+      "typeOnly": true
+    },
+    {
+      "from": 225,
+      "to": {
+        "type": "file",
+        "path": 233
+      },
+      "raw": "./Registration"
+    },
+    {
+      "from": 225,
+      "to": {
+        "type": "file",
+        "path": 237
+      },
+      "raw": "./Style"
+    },
+    {
+      "from": 226,
+      "to": {
         "type": "external",
         "name": "react"
       },
@@ -5703,57 +5704,57 @@
       "typeOnly": true
     },
     {
-      "from": 226,
+      "from": 227,
       "to": {
         "type": "file",
-        "path": 232
+        "path": 233
       },
       "raw": "./Registration"
     },
     {
-      "from": 227,
+      "from": 228,
       "to": {
         "type": "file",
-        "path": 225
+        "path": 226
       },
       "raw": "./Element",
       "typeOnly": true
     },
     {
-      "from": 227,
+      "from": 228,
       "to": {
         "type": "file",
-        "path": 232
+        "path": 233
       },
       "raw": "./Registration"
     },
     {
-      "from": 227,
+      "from": 228,
       "to": {
         "type": "file",
-        "path": 236
+        "path": 237
       },
       "raw": "./Style"
     },
     {
-      "from": 228,
+      "from": 229,
       "to": {
         "type": "file",
-        "path": 225
+        "path": 226
       },
       "raw": "./Element",
       "typeOnly": true
     },
     {
-      "from": 228,
+      "from": 229,
       "to": {
         "type": "file",
-        "path": 232
+        "path": 233
       },
       "raw": "./Registration"
     },
     {
-      "from": 229,
+      "from": 230,
       "to": {
         "type": "external",
         "name": "lucide-react"
@@ -5761,35 +5762,10 @@
       "raw": "lucide-react"
     },
     {
-      "from": 229,
-      "to": {
-        "type": "file",
-        "path": 225
-      },
-      "raw": "./Element",
-      "typeOnly": true
-    },
-    {
-      "from": 229,
-      "to": {
-        "type": "file",
-        "path": 232
-      },
-      "raw": "./Registration"
-    },
-    {
-      "from": 229,
-      "to": {
-        "type": "file",
-        "path": 236
-      },
-      "raw": "./Style"
-    },
-    {
       "from": 230,
       "to": {
         "type": "file",
-        "path": 225
+        "path": 226
       },
       "raw": "./Element",
       "typeOnly": true
@@ -5798,7 +5774,7 @@
       "from": 230,
       "to": {
         "type": "file",
-        "path": 232
+        "path": 233
       },
       "raw": "./Registration"
     },
@@ -5806,12 +5782,37 @@
       "from": 230,
       "to": {
         "type": "file",
-        "path": 236
+        "path": 237
       },
       "raw": "./Style"
     },
     {
       "from": 231,
+      "to": {
+        "type": "file",
+        "path": 226
+      },
+      "raw": "./Element",
+      "typeOnly": true
+    },
+    {
+      "from": 231,
+      "to": {
+        "type": "file",
+        "path": 233
+      },
+      "raw": "./Registration"
+    },
+    {
+      "from": 231,
+      "to": {
+        "type": "file",
+        "path": 237
+      },
+      "raw": "./Style"
+    },
+    {
+      "from": 232,
       "to": {
         "type": "external",
         "name": "react"
@@ -5819,7 +5820,7 @@
       "raw": "react"
     },
     {
-      "from": 231,
+      "from": 232,
       "to": {
         "type": "external",
         "name": "react"
@@ -5828,32 +5829,32 @@
       "typeOnly": true
     },
     {
-      "from": 231,
+      "from": 232,
       "to": {
         "type": "file",
-        "path": 205
+        "path": 206
       },
       "raw": "../RichActionContext"
     },
     {
-      "from": 231,
+      "from": 232,
       "to": {
         "type": "file",
-        "path": 206
+        "path": 207
       },
       "raw": "../RichDocumentView",
       "typeOnly": true
     },
     {
-      "from": 231,
+      "from": 232,
       "to": {
         "type": "file",
-        "path": 217
+        "path": 218
       },
       "raw": "./Box"
     },
     {
-      "from": 232,
+      "from": 233,
       "to": {
         "type": "external",
         "name": "react"
@@ -5861,86 +5862,13 @@
       "raw": "react"
     },
     {
-      "from": 232,
+      "from": 233,
       "to": {
         "type": "external",
         "name": "react"
       },
       "raw": "react",
       "typeOnly": true
-    },
-    {
-      "from": 232,
-      "to": {
-        "type": "file",
-        "path": 225
-      },
-      "raw": "./Element",
-      "typeOnly": true
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 216
-      },
-      "raw": "./Badge"
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 217
-      },
-      "raw": "./Box"
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 218
-      },
-      "raw": "./Caption"
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 219
-      },
-      "raw": "./Chart"
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 221
-      },
-      "raw": "./Cite"
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 222
-      },
-      "raw": "./CodeBlock"
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 223
-      },
-      "raw": "./Col"
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 224
-      },
-      "raw": "./Divider"
     },
     {
       "from": 233,
@@ -5948,97 +5876,112 @@
         "type": "file",
         "path": 226
       },
-      "raw": "./Escape"
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 227
-      },
-      "raw": "./Grid"
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 228
-      },
-      "raw": "./GridItem"
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 229
-      },
-      "raw": "./Icon"
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 230
-      },
-      "raw": "./Link"
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 232
-      },
-      "raw": "./Registration",
+      "raw": "./Element",
       "typeOnly": true
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 235
-      },
-      "raw": "./Row"
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 237
-      },
-      "raw": "./Svg"
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 238
-      },
-      "raw": "./Text"
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 239
-      },
-      "raw": "./Title"
-    },
-    {
-      "from": 233,
-      "to": {
-        "type": "file",
-        "path": 240
-      },
-      "raw": "./WritingBlock"
     },
     {
       "from": 234,
       "to": {
         "type": "file",
-        "path": 232
+        "path": 217
       },
-      "raw": "./Registration",
-      "typeOnly": true
+      "raw": "./Badge"
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 218
+      },
+      "raw": "./Box"
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 219
+      },
+      "raw": "./Caption"
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 220
+      },
+      "raw": "./Chart"
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 222
+      },
+      "raw": "./Cite"
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 223
+      },
+      "raw": "./CodeBlock"
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 224
+      },
+      "raw": "./Col"
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 225
+      },
+      "raw": "./Divider"
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 227
+      },
+      "raw": "./Escape"
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 228
+      },
+      "raw": "./Grid"
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 229
+      },
+      "raw": "./GridItem"
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 230
+      },
+      "raw": "./Icon"
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 231
+      },
+      "raw": "./Link"
     },
     {
       "from": 234,
@@ -6046,58 +5989,90 @@
         "type": "file",
         "path": 233
       },
+      "raw": "./Registration",
+      "typeOnly": true
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 236
+      },
+      "raw": "./Row"
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 238
+      },
+      "raw": "./Svg"
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 239
+      },
+      "raw": "./Text"
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 240
+      },
+      "raw": "./Title"
+    },
+    {
+      "from": 234,
+      "to": {
+        "type": "file",
+        "path": 241
+      },
+      "raw": "./WritingBlock"
+    },
+    {
+      "from": 235,
+      "to": {
+        "type": "file",
+        "path": 233
+      },
+      "raw": "./Registration",
+      "typeOnly": true
+    },
+    {
+      "from": 235,
+      "to": {
+        "type": "file",
+        "path": 234
+      },
       "raw": "./Registry.generated"
     },
     {
-      "from": 235,
+      "from": 236,
       "to": {
         "type": "file",
-        "path": 225
+        "path": 226
       },
       "raw": "./Element",
       "typeOnly": true
     },
     {
-      "from": 235,
+      "from": 236,
       "to": {
         "type": "file",
-        "path": 232
+        "path": 233
       },
       "raw": "./Registration"
     },
     {
-      "from": 235,
+      "from": 236,
       "to": {
         "type": "file",
-        "path": 236
+        "path": 237
       },
       "raw": "./Style"
-    },
-    {
-      "from": 236,
-      "to": {
-        "type": "external",
-        "name": "react"
-      },
-      "raw": "react",
-      "typeOnly": true
-    },
-    {
-      "from": 236,
-      "to": {
-        "type": "file",
-        "path": 225
-      },
-      "raw": "./Element",
-      "typeOnly": true
-    },
-    {
-      "from": 237,
-      "to": {
-        "type": "external",
-        "name": "react"
-      },
-      "raw": "react"
     },
     {
       "from": 237,
@@ -6112,15 +6087,7 @@
       "from": 237,
       "to": {
         "type": "file",
-        "path": 232
-      },
-      "raw": "./Registration"
-    },
-    {
-      "from": 238,
-      "to": {
-        "type": "file",
-        "path": 225
+        "path": 226
       },
       "raw": "./Element",
       "typeOnly": true
@@ -6128,24 +6095,33 @@
     {
       "from": 238,
       "to": {
-        "type": "file",
-        "path": 232
+        "type": "external",
+        "name": "react"
       },
-      "raw": "./Registration"
+      "raw": "react"
+    },
+    {
+      "from": 238,
+      "to": {
+        "type": "external",
+        "name": "react"
+      },
+      "raw": "react",
+      "typeOnly": true
     },
     {
       "from": 238,
       "to": {
         "type": "file",
-        "path": 236
+        "path": 233
       },
-      "raw": "./Style"
+      "raw": "./Registration"
     },
     {
       "from": 239,
       "to": {
         "type": "file",
-        "path": 225
+        "path": 226
       },
       "raw": "./Element",
       "typeOnly": true
@@ -6154,7 +6130,7 @@
       "from": 239,
       "to": {
         "type": "file",
-        "path": 232
+        "path": 233
       },
       "raw": "./Registration"
     },
@@ -6162,33 +6138,50 @@
       "from": 239,
       "to": {
         "type": "file",
-        "path": 236
+        "path": 237
       },
       "raw": "./Style"
     },
     {
       "from": 240,
       "to": {
-        "type": "external",
-        "name": "react"
+        "type": "file",
+        "path": 226
       },
-      "raw": "react"
+      "raw": "./Element",
+      "typeOnly": true
     },
     {
       "from": 240,
       "to": {
         "type": "file",
-        "path": 232
+        "path": 233
       },
       "raw": "./Registration"
     },
     {
-      "from": 242,
+      "from": 240,
+      "to": {
+        "type": "file",
+        "path": 237
+      },
+      "raw": "./Style"
+    },
+    {
+      "from": 241,
       "to": {
         "type": "external",
         "name": "react"
       },
       "raw": "react"
+    },
+    {
+      "from": 241,
+      "to": {
+        "type": "file",
+        "path": 233
+      },
+      "raw": "./Registration"
     },
     {
       "from": 243,
@@ -6207,7 +6200,15 @@
       "raw": "react"
     },
     {
-      "from": 246,
+      "from": 245,
+      "to": {
+        "type": "external",
+        "name": "react"
+      },
+      "raw": "react"
+    },
+    {
+      "from": 247,
       "to": {
         "type": "external",
         "name": "/src/main.tsx"
@@ -6215,7 +6216,7 @@
       "raw": "/src/main.tsx"
     },
     {
-      "from": 249,
+      "from": 250,
       "to": {
         "type": "external",
         "name": "@mezhs/web-lib"
@@ -6223,7 +6224,7 @@
       "raw": "@mezhs/web-lib"
     },
     {
-      "from": 249,
+      "from": 250,
       "to": {
         "type": "external",
         "name": "react"
@@ -6231,7 +6232,7 @@
       "raw": "react"
     },
     {
-      "from": 250,
+      "from": 251,
       "to": {
         "type": "external",
         "name": "@mezhs/web-lib/styles.css"
@@ -6239,7 +6240,7 @@
       "raw": "@mezhs/web-lib/styles.css"
     },
     {
-      "from": 250,
+      "from": 251,
       "to": {
         "type": "external",
         "name": "react"
@@ -6247,7 +6248,7 @@
       "raw": "react"
     },
     {
-      "from": 250,
+      "from": 251,
       "to": {
         "type": "external",
         "name": "react-dom/client"
@@ -6255,15 +6256,15 @@
       "raw": "react-dom/client"
     },
     {
-      "from": 250,
+      "from": 251,
       "to": {
         "type": "file",
-        "path": 249
+        "path": 250
       },
       "raw": "./App"
     },
     {
-      "from": 252,
+      "from": 253,
       "to": {
         "type": "external",
         "name": "@vitejs/plugin-react"
@@ -6271,7 +6272,7 @@
       "raw": "@vitejs/plugin-react"
     },
     {
-      "from": 252,
+      "from": 253,
       "to": {
         "type": "external",
         "name": "vite"
@@ -6279,7 +6280,7 @@
       "raw": "vite"
     },
     {
-      "from": 259,
+      "from": 260,
       "to": {
         "type": "external",
         "name": "node:http"
@@ -6287,7 +6288,7 @@
       "raw": "node:http"
     },
     {
-      "from": 259,
+      "from": 260,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -6295,7 +6296,7 @@
       "raw": "node:path"
     },
     {
-      "from": 259,
+      "from": 260,
       "to": {
         "type": "external",
         "name": "node:url"
@@ -6303,7 +6304,7 @@
       "raw": "node:url"
     },
     {
-      "from": 259,
+      "from": 260,
       "to": {
         "type": "external",
         "name": "qrcode"
@@ -6311,23 +6312,23 @@
       "raw": "qrcode"
     },
     {
-      "from": 259,
+      "from": 260,
       "to": {
         "type": "file",
-        "path": 258
+        "path": 259
       },
       "raw": "./message-store.js"
     },
     {
-      "from": 259,
+      "from": 260,
       "to": {
         "type": "file",
-        "path": 260
+        "path": 261
       },
       "raw": "./whatsapp-account.js"
     },
     {
-      "from": 260,
+      "from": 261,
       "to": {
         "type": "external",
         "name": "@whiskeysockets/baileys"
@@ -6335,7 +6336,7 @@
       "raw": "@whiskeysockets/baileys"
     },
     {
-      "from": 260,
+      "from": 261,
       "to": {
         "type": "external",
         "name": "node:fs/promises"
@@ -6343,36 +6344,12 @@
       "raw": "node:fs/promises"
     },
     {
-      "from": 260,
+      "from": 261,
       "to": {
         "type": "external",
         "name": "node:path"
       },
       "raw": "node:path"
-    },
-    {
-      "from": 261,
-      "to": {
-        "type": "external",
-        "name": "node:assert/strict"
-      },
-      "raw": "node:assert/strict"
-    },
-    {
-      "from": 261,
-      "to": {
-        "type": "external",
-        "name": "node:test"
-      },
-      "raw": "node:test"
-    },
-    {
-      "from": 261,
-      "to": {
-        "type": "file",
-        "path": 258
-      },
-      "raw": "../src/message-store.js"
     },
     {
       "from": 262,
@@ -6386,33 +6363,9 @@
       "from": 262,
       "to": {
         "type": "external",
-        "name": "node:events"
-      },
-      "raw": "node:events"
-    },
-    {
-      "from": 262,
-      "to": {
-        "type": "external",
-        "name": "node:path"
-      },
-      "raw": "node:path"
-    },
-    {
-      "from": 262,
-      "to": {
-        "type": "external",
         "name": "node:test"
       },
       "raw": "node:test"
-    },
-    {
-      "from": 262,
-      "to": {
-        "type": "file",
-        "path": 258
-      },
-      "raw": "../src/message-store.js"
     },
     {
       "from": 262,
@@ -6420,15 +6373,7 @@
         "type": "file",
         "path": 259
       },
-      "raw": "../src/server.js"
-    },
-    {
-      "from": 262,
-      "to": {
-        "type": "file",
-        "path": 260
-      },
-      "raw": "../src/whatsapp-account.js"
+      "raw": "../src/message-store.js"
     },
     {
       "from": 263,
@@ -6450,22 +6395,6 @@
       "from": 263,
       "to": {
         "type": "external",
-        "name": "node:fs/promises"
-      },
-      "raw": "node:fs/promises"
-    },
-    {
-      "from": 263,
-      "to": {
-        "type": "external",
-        "name": "node:os"
-      },
-      "raw": "node:os"
-    },
-    {
-      "from": 263,
-      "to": {
-        "type": "external",
         "name": "node:path"
       },
       "raw": "node:path"
@@ -6482,7 +6411,7 @@
       "from": 263,
       "to": {
         "type": "file",
-        "path": 258
+        "path": 259
       },
       "raw": "../src/message-store.js"
     },
@@ -6492,18 +6421,82 @@
         "type": "file",
         "path": 260
       },
+      "raw": "../src/server.js"
+    },
+    {
+      "from": 263,
+      "to": {
+        "type": "file",
+        "path": 261
+      },
       "raw": "../src/whatsapp-account.js"
     },
     {
-      "from": 265,
+      "from": 264,
       "to": {
-        "type": "file",
-        "path": 267
+        "type": "external",
+        "name": "node:assert/strict"
       },
-      "raw": "Mezhs.WhatsApp"
+      "raw": "node:assert/strict"
     },
     {
-      "from": 265,
+      "from": 264,
+      "to": {
+        "type": "external",
+        "name": "node:events"
+      },
+      "raw": "node:events"
+    },
+    {
+      "from": 264,
+      "to": {
+        "type": "external",
+        "name": "node:fs/promises"
+      },
+      "raw": "node:fs/promises"
+    },
+    {
+      "from": 264,
+      "to": {
+        "type": "external",
+        "name": "node:os"
+      },
+      "raw": "node:os"
+    },
+    {
+      "from": 264,
+      "to": {
+        "type": "external",
+        "name": "node:path"
+      },
+      "raw": "node:path"
+    },
+    {
+      "from": 264,
+      "to": {
+        "type": "external",
+        "name": "node:test"
+      },
+      "raw": "node:test"
+    },
+    {
+      "from": 264,
+      "to": {
+        "type": "file",
+        "path": 259
+      },
+      "raw": "../src/message-store.js"
+    },
+    {
+      "from": 264,
+      "to": {
+        "type": "file",
+        "path": 261
+      },
+      "raw": "../src/whatsapp-account.js"
+    },
+    {
+      "from": 266,
       "to": {
         "type": "file",
         "path": 268
@@ -6511,7 +6504,7 @@
       "raw": "Mezhs.WhatsApp"
     },
     {
-      "from": 265,
+      "from": 266,
       "to": {
         "type": "file",
         "path": 269
@@ -6519,7 +6512,7 @@
       "raw": "Mezhs.WhatsApp"
     },
     {
-      "from": 265,
+      "from": 266,
       "to": {
         "type": "file",
         "path": 270
@@ -6527,36 +6520,12 @@
       "raw": "Mezhs.WhatsApp"
     },
     {
-      "from": 267,
+      "from": 266,
       "to": {
-        "type": "external",
-        "name": "System.Net"
+        "type": "file",
+        "path": 271
       },
-      "raw": "System.Net"
-    },
-    {
-      "from": 267,
-      "to": {
-        "type": "external",
-        "name": "System.Text"
-      },
-      "raw": "System.Text"
-    },
-    {
-      "from": 267,
-      "to": {
-        "type": "external",
-        "name": "System.Text.Json"
-      },
-      "raw": "System.Text.Json"
-    },
-    {
-      "from": 268,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Console"
-      },
-      "raw": "Mezhs.Console"
+      "raw": "Mezhs.WhatsApp"
     },
     {
       "from": 268,
@@ -6591,263 +6560,23 @@
       "raw": "Mezhs.Console"
     },
     {
-      "from": 271,
+      "from": 269,
       "to": {
         "type": "external",
-        "name": "System.Reflection"
+        "name": "System.Net"
       },
-      "raw": "System.Reflection"
+      "raw": "System.Net"
     },
     {
-      "from": 271,
-      "to": {
-        "type": "file",
-        "path": 168
-      },
-      "raw": "Mezhs.Integrations"
-    },
-    {
-      "from": 271,
-      "to": {
-        "type": "file",
-        "path": 169
-      },
-      "raw": "Mezhs.Integrations"
-    },
-    {
-      "from": 271,
-      "to": {
-        "type": "file",
-        "path": 170
-      },
-      "raw": "Mezhs.Integrations"
-    },
-    {
-      "from": 271,
-      "to": {
-        "type": "file",
-        "path": 172
-      },
-      "raw": "Mezhs.Integrations.Browser"
-    },
-    {
-      "from": 271,
-      "to": {
-        "type": "file",
-        "path": 173
-      },
-      "raw": "Mezhs.Integrations.Browser"
-    },
-    {
-      "from": 271,
-      "to": {
-        "type": "file",
-        "path": 174
-      },
-      "raw": "Mezhs.Integrations.Browser"
-    },
-    {
-      "from": 271,
-      "to": {
-        "type": "file",
-        "path": 175
-      },
-      "raw": "Mezhs.Integrations.Browser"
-    },
-    {
-      "from": 271,
-      "to": {
-        "type": "file",
-        "path": 176
-      },
-      "raw": "Mezhs.Integrations.Browser"
-    },
-    {
-      "from": 271,
-      "to": {
-        "type": "file",
-        "path": 177
-      },
-      "raw": "Mezhs.Integrations.Browser"
-    },
-    {
-      "from": 271,
-      "to": {
-        "type": "file",
-        "path": 179
-      },
-      "raw": "Mezhs.Integrations.Browser"
-    },
-    {
-      "from": 271,
-      "to": {
-        "type": "file",
-        "path": 180
-      },
-      "raw": "Mezhs.Integrations.Browser"
-    },
-    {
-      "from": 273,
+      "from": 269,
       "to": {
         "type": "external",
-        "name": "Mezhs.Browser"
+        "name": "System.Text"
       },
-      "raw": "Mezhs.Browser"
+      "raw": "System.Text"
     },
     {
-      "from": 273,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Integrations"
-      },
-      "raw": "Mezhs.Integrations"
-    },
-    {
-      "from": 273,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Integrations.Browser"
-      },
-      "raw": "Mezhs.Integrations.Browser"
-    },
-    {
-      "from": 273,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Integrations.ChatGpt"
-      },
-      "raw": "Mezhs.Integrations.ChatGpt"
-    },
-    {
-      "from": 273,
-      "to": {
-        "type": "external",
-        "name": "System.Diagnostics"
-      },
-      "raw": "System.Diagnostics"
-    },
-    {
-      "from": 273,
-      "to": {
-        "type": "external",
-        "name": "System.Reflection"
-      },
-      "raw": "System.Reflection"
-    },
-    {
-      "from": 275,
-      "to": {
-        "type": "file",
-        "path": 276
-      },
-      "raw": "./shared"
-    },
-    {
-      "from": 277,
-      "to": {
-        "type": "file",
-        "path": 278
-      },
-      "raw": "./shared"
-    },
-    {
-      "from": 280,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Agent.Commands"
-      },
-      "raw": "Mezhs.Agent.Commands"
-    },
-    {
-      "from": 280,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Agent.Configuration"
-      },
-      "raw": "Mezhs.Agent.Configuration"
-    },
-    {
-      "from": 280,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Agent.Models"
-      },
-      "raw": "Mezhs.Agent.Models"
-    },
-    {
-      "from": 280,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Agent.Persistence"
-      },
-      "raw": "Mezhs.Agent.Persistence"
-    },
-    {
-      "from": 280,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Api.Contracts"
-      },
-      "raw": "Mezhs.Api.Contracts"
-    },
-    {
-      "from": 280,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Configuration"
-      },
-      "raw": "Mezhs.Configuration"
-    },
-    {
-      "from": 280,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Integrations"
-      },
-      "raw": "Mezhs.Integrations"
-    },
-    {
-      "from": 280,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Models"
-      },
-      "raw": "Mezhs.Models"
-    },
-    {
-      "from": 280,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Services"
-      },
-      "raw": "Mezhs.Services"
-    },
-    {
-      "from": 280,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Sqlite"
-      },
-      "raw": "Mezhs.Sqlite"
-    },
-    {
-      "from": 280,
-      "to": {
-        "type": "external",
-        "name": "Microsoft.Data.Sqlite"
-      },
-      "raw": "Microsoft.Data.Sqlite"
-    },
-    {
-      "from": 280,
-      "to": {
-        "type": "external",
-        "name": "System.Reflection"
-      },
-      "raw": "System.Reflection"
-    },
-    {
-      "from": 280,
+      "from": 269,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -6855,47 +6584,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 280,
-      "to": {
-        "type": "external",
-        "name": "System.Text.Json.Nodes"
-      },
-      "raw": "System.Text.Json.Nodes"
-    },
-    {
-      "from": 280,
-      "to": {
-        "type": "external",
-        "name": "System.Text.Json.Serialization"
-      },
-      "raw": "System.Text.Json.Serialization"
-    },
-    {
-      "from": 282,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Common"
-      },
-      "raw": "Mezhs.Common"
-    },
-    {
-      "from": 282,
-      "to": {
-        "type": "external",
-        "name": "System.ComponentModel"
-      },
-      "raw": "System.ComponentModel"
-    },
-    {
-      "from": 282,
-      "to": {
-        "type": "external",
-        "name": "System.Globalization"
-      },
-      "raw": "System.Globalization"
-    },
-    {
-      "from": 284,
+      "from": 270,
       "to": {
         "type": "external",
         "name": "Mezhs.Console"
@@ -6903,175 +6592,7 @@
       "raw": "Mezhs.Console"
     },
     {
-      "from": 284,
-      "to": {
-        "type": "external",
-        "name": "System.Globalization"
-      },
-      "raw": "System.Globalization"
-    },
-    {
-      "from": 286,
-      "to": {
-        "type": "external",
-        "name": "Mezhs"
-      },
-      "raw": "Mezhs"
-    },
-    {
-      "from": 286,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Configuration"
-      },
-      "raw": "Mezhs.Configuration"
-    },
-    {
-      "from": 286,
-      "to": {
-        "type": "external",
-        "name": "System.Net"
-      },
-      "raw": "System.Net"
-    },
-    {
-      "from": 288,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Browser"
-      },
-      "raw": "Mezhs.Browser"
-    },
-    {
-      "from": 288,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Integrations"
-      },
-      "raw": "Mezhs.Integrations"
-    },
-    {
-      "from": 288,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Integrations.Browser"
-      },
-      "raw": "Mezhs.Integrations.Browser"
-    },
-    {
-      "from": 288,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Integrations.ChatGpt"
-      },
-      "raw": "Mezhs.Integrations.ChatGpt"
-    },
-    {
-      "from": 288,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Integrations.Mock"
-      },
-      "raw": "Mezhs.Integrations.Mock"
-    },
-    {
-      "from": 288,
-      "to": {
-        "type": "external",
-        "name": "System.Net.Http"
-      },
-      "raw": "System.Net.Http"
-    },
-    {
-      "from": 291,
-      "to": {
-        "type": "external",
-        "name": "Mezhs"
-      },
-      "raw": "Mezhs"
-    },
-    {
-      "from": 291,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Api.Contracts"
-      },
-      "raw": "Mezhs.Api.Contracts"
-    },
-    {
-      "from": 291,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Browser"
-      },
-      "raw": "Mezhs.Browser"
-    },
-    {
-      "from": 291,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Configuration"
-      },
-      "raw": "Mezhs.Configuration"
-    },
-    {
-      "from": 291,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Integrations"
-      },
-      "raw": "Mezhs.Integrations"
-    },
-    {
-      "from": 291,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Integrations.Browser"
-      },
-      "raw": "Mezhs.Integrations.Browser"
-    },
-    {
-      "from": 291,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Models"
-      },
-      "raw": "Mezhs.Models"
-    },
-    {
-      "from": 291,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Services"
-      },
-      "raw": "Mezhs.Services"
-    },
-    {
-      "from": 291,
-      "to": {
-        "type": "external",
-        "name": "Microsoft.Data.Sqlite"
-      },
-      "raw": "Microsoft.Data.Sqlite"
-    },
-    {
-      "from": 291,
-      "to": {
-        "type": "external",
-        "name": "System.Net"
-      },
-      "raw": "System.Net"
-    },
-    {
-      "from": 291,
-      "to": {
-        "type": "external",
-        "name": "System.Net.Http.Json"
-      },
-      "raw": "System.Net.Http.Json"
-    },
-    {
-      "from": 291,
+      "from": 272,
       "to": {
         "type": "external",
         "name": "System.Reflection"
@@ -7079,47 +6600,95 @@
       "raw": "System.Reflection"
     },
     {
-      "from": 291,
+      "from": 272,
       "to": {
-        "type": "external",
-        "name": "System.Text.Json"
+        "type": "file",
+        "path": 169
       },
-      "raw": "System.Text.Json"
+      "raw": "Mezhs.Integrations"
     },
     {
-      "from": 293,
+      "from": 272,
       "to": {
-        "type": "external",
-        "name": "Mezhs.Agent.Commands"
+        "type": "file",
+        "path": 170
       },
-      "raw": "Mezhs.Agent.Commands"
+      "raw": "Mezhs.Integrations"
     },
     {
-      "from": 293,
+      "from": 272,
       "to": {
-        "type": "external",
-        "name": "Mezhs.Api.Contracts.RichUi"
+        "type": "file",
+        "path": 171
       },
-      "raw": "Mezhs.Api.Contracts.RichUi"
+      "raw": "Mezhs.Integrations"
     },
     {
-      "from": 293,
+      "from": 272,
       "to": {
-        "type": "external",
-        "name": "Mezhs.Api.RichUi"
+        "type": "file",
+        "path": 173
       },
-      "raw": "Mezhs.Api.RichUi"
+      "raw": "Mezhs.Integrations.Browser"
     },
     {
-      "from": 293,
+      "from": 272,
       "to": {
-        "type": "external",
-        "name": "System.Text.Json"
+        "type": "file",
+        "path": 174
       },
-      "raw": "System.Text.Json"
+      "raw": "Mezhs.Integrations.Browser"
     },
     {
-      "from": 295,
+      "from": 272,
+      "to": {
+        "type": "file",
+        "path": 175
+      },
+      "raw": "Mezhs.Integrations.Browser"
+    },
+    {
+      "from": 272,
+      "to": {
+        "type": "file",
+        "path": 176
+      },
+      "raw": "Mezhs.Integrations.Browser"
+    },
+    {
+      "from": 272,
+      "to": {
+        "type": "file",
+        "path": 177
+      },
+      "raw": "Mezhs.Integrations.Browser"
+    },
+    {
+      "from": 272,
+      "to": {
+        "type": "file",
+        "path": 178
+      },
+      "raw": "Mezhs.Integrations.Browser"
+    },
+    {
+      "from": 272,
+      "to": {
+        "type": "file",
+        "path": 180
+      },
+      "raw": "Mezhs.Integrations.Browser"
+    },
+    {
+      "from": 272,
+      "to": {
+        "type": "file",
+        "path": 181
+      },
+      "raw": "Mezhs.Integrations.Browser"
+    },
+    {
+      "from": 274,
       "to": {
         "type": "external",
         "name": "Mezhs.Browser"
@@ -7127,15 +6696,7 @@
       "raw": "Mezhs.Browser"
     },
     {
-      "from": 295,
-      "to": {
-        "type": "external",
-        "name": "Mezhs.Browser.Electron"
-      },
-      "raw": "Mezhs.Browser.Electron"
-    },
-    {
-      "from": 295,
+      "from": 274,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations"
@@ -7143,7 +6704,7 @@
       "raw": "Mezhs.Integrations"
     },
     {
-      "from": 295,
+      "from": 274,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations.Browser"
@@ -7151,7 +6712,7 @@
       "raw": "Mezhs.Integrations.Browser"
     },
     {
-      "from": 295,
+      "from": 274,
       "to": {
         "type": "external",
         "name": "Mezhs.Integrations.ChatGpt"
@@ -7159,7 +6720,447 @@
       "raw": "Mezhs.Integrations.ChatGpt"
     },
     {
+      "from": 274,
+      "to": {
+        "type": "external",
+        "name": "System.Diagnostics"
+      },
+      "raw": "System.Diagnostics"
+    },
+    {
+      "from": 274,
+      "to": {
+        "type": "external",
+        "name": "System.Reflection"
+      },
+      "raw": "System.Reflection"
+    },
+    {
+      "from": 276,
+      "to": {
+        "type": "file",
+        "path": 277
+      },
+      "raw": "./shared"
+    },
+    {
+      "from": 278,
+      "to": {
+        "type": "file",
+        "path": 279
+      },
+      "raw": "./shared"
+    },
+    {
+      "from": 281,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Agent.Commands"
+      },
+      "raw": "Mezhs.Agent.Commands"
+    },
+    {
+      "from": 281,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Agent.Configuration"
+      },
+      "raw": "Mezhs.Agent.Configuration"
+    },
+    {
+      "from": 281,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Agent.Models"
+      },
+      "raw": "Mezhs.Agent.Models"
+    },
+    {
+      "from": 281,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Agent.Persistence"
+      },
+      "raw": "Mezhs.Agent.Persistence"
+    },
+    {
+      "from": 281,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Api.Contracts"
+      },
+      "raw": "Mezhs.Api.Contracts"
+    },
+    {
+      "from": 281,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Configuration"
+      },
+      "raw": "Mezhs.Configuration"
+    },
+    {
+      "from": 281,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Integrations"
+      },
+      "raw": "Mezhs.Integrations"
+    },
+    {
+      "from": 281,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Models"
+      },
+      "raw": "Mezhs.Models"
+    },
+    {
+      "from": 281,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Services"
+      },
+      "raw": "Mezhs.Services"
+    },
+    {
+      "from": 281,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Sqlite"
+      },
+      "raw": "Mezhs.Sqlite"
+    },
+    {
+      "from": 281,
+      "to": {
+        "type": "external",
+        "name": "Microsoft.Data.Sqlite"
+      },
+      "raw": "Microsoft.Data.Sqlite"
+    },
+    {
+      "from": 281,
+      "to": {
+        "type": "external",
+        "name": "System.Reflection"
+      },
+      "raw": "System.Reflection"
+    },
+    {
+      "from": 281,
+      "to": {
+        "type": "external",
+        "name": "System.Text.Json"
+      },
+      "raw": "System.Text.Json"
+    },
+    {
+      "from": 281,
+      "to": {
+        "type": "external",
+        "name": "System.Text.Json.Nodes"
+      },
+      "raw": "System.Text.Json.Nodes"
+    },
+    {
+      "from": 281,
+      "to": {
+        "type": "external",
+        "name": "System.Text.Json.Serialization"
+      },
+      "raw": "System.Text.Json.Serialization"
+    },
+    {
+      "from": 283,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Common"
+      },
+      "raw": "Mezhs.Common"
+    },
+    {
+      "from": 283,
+      "to": {
+        "type": "external",
+        "name": "System.ComponentModel"
+      },
+      "raw": "System.ComponentModel"
+    },
+    {
+      "from": 283,
+      "to": {
+        "type": "external",
+        "name": "System.Globalization"
+      },
+      "raw": "System.Globalization"
+    },
+    {
+      "from": 285,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Console"
+      },
+      "raw": "Mezhs.Console"
+    },
+    {
+      "from": 285,
+      "to": {
+        "type": "external",
+        "name": "System.Globalization"
+      },
+      "raw": "System.Globalization"
+    },
+    {
+      "from": 287,
+      "to": {
+        "type": "external",
+        "name": "Mezhs"
+      },
+      "raw": "Mezhs"
+    },
+    {
+      "from": 287,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Configuration"
+      },
+      "raw": "Mezhs.Configuration"
+    },
+    {
+      "from": 287,
+      "to": {
+        "type": "external",
+        "name": "System.Net"
+      },
+      "raw": "System.Net"
+    },
+    {
+      "from": 289,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Browser"
+      },
+      "raw": "Mezhs.Browser"
+    },
+    {
+      "from": 289,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Integrations"
+      },
+      "raw": "Mezhs.Integrations"
+    },
+    {
+      "from": 289,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Integrations.Browser"
+      },
+      "raw": "Mezhs.Integrations.Browser"
+    },
+    {
+      "from": 289,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Integrations.ChatGpt"
+      },
+      "raw": "Mezhs.Integrations.ChatGpt"
+    },
+    {
+      "from": 289,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Integrations.Mock"
+      },
+      "raw": "Mezhs.Integrations.Mock"
+    },
+    {
+      "from": 289,
+      "to": {
+        "type": "external",
+        "name": "System.Net.Http"
+      },
+      "raw": "System.Net.Http"
+    },
+    {
+      "from": 292,
+      "to": {
+        "type": "external",
+        "name": "Mezhs"
+      },
+      "raw": "Mezhs"
+    },
+    {
+      "from": 292,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Api.Contracts"
+      },
+      "raw": "Mezhs.Api.Contracts"
+    },
+    {
+      "from": 292,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Browser"
+      },
+      "raw": "Mezhs.Browser"
+    },
+    {
+      "from": 292,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Configuration"
+      },
+      "raw": "Mezhs.Configuration"
+    },
+    {
+      "from": 292,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Integrations"
+      },
+      "raw": "Mezhs.Integrations"
+    },
+    {
+      "from": 292,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Integrations.Browser"
+      },
+      "raw": "Mezhs.Integrations.Browser"
+    },
+    {
+      "from": 292,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Models"
+      },
+      "raw": "Mezhs.Models"
+    },
+    {
+      "from": 292,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Services"
+      },
+      "raw": "Mezhs.Services"
+    },
+    {
+      "from": 292,
+      "to": {
+        "type": "external",
+        "name": "Microsoft.Data.Sqlite"
+      },
+      "raw": "Microsoft.Data.Sqlite"
+    },
+    {
+      "from": 292,
+      "to": {
+        "type": "external",
+        "name": "System.Net"
+      },
+      "raw": "System.Net"
+    },
+    {
+      "from": 292,
+      "to": {
+        "type": "external",
+        "name": "System.Net.Http.Json"
+      },
+      "raw": "System.Net.Http.Json"
+    },
+    {
+      "from": 292,
+      "to": {
+        "type": "external",
+        "name": "System.Reflection"
+      },
+      "raw": "System.Reflection"
+    },
+    {
+      "from": 292,
+      "to": {
+        "type": "external",
+        "name": "System.Text.Json"
+      },
+      "raw": "System.Text.Json"
+    },
+    {
+      "from": 294,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Agent.Commands"
+      },
+      "raw": "Mezhs.Agent.Commands"
+    },
+    {
+      "from": 294,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Api.Contracts.RichUi"
+      },
+      "raw": "Mezhs.Api.Contracts.RichUi"
+    },
+    {
+      "from": 294,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Api.RichUi"
+      },
+      "raw": "Mezhs.Api.RichUi"
+    },
+    {
+      "from": 294,
+      "to": {
+        "type": "external",
+        "name": "System.Text.Json"
+      },
+      "raw": "System.Text.Json"
+    },
+    {
       "from": 296,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Browser"
+      },
+      "raw": "Mezhs.Browser"
+    },
+    {
+      "from": 296,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Browser.Electron"
+      },
+      "raw": "Mezhs.Browser.Electron"
+    },
+    {
+      "from": 296,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Integrations"
+      },
+      "raw": "Mezhs.Integrations"
+    },
+    {
+      "from": 296,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Integrations.Browser"
+      },
+      "raw": "Mezhs.Integrations.Browser"
+    },
+    {
+      "from": 296,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Integrations.ChatGpt"
+      },
+      "raw": "Mezhs.Integrations.ChatGpt"
+    },
+    {
+      "from": 297,
       "to": {
         "type": "external",
         "name": "json"
@@ -7167,7 +7168,7 @@
       "raw": "json"
     },
     {
-      "from": 296,
+      "from": 297,
       "to": {
         "type": "external",
         "name": "os"
@@ -7175,7 +7176,7 @@
       "raw": "os"
     },
     {
-      "from": 296,
+      "from": 297,
       "to": {
         "type": "external",
         "name": "pathlib"
@@ -7183,7 +7184,7 @@
       "raw": "pathlib"
     },
     {
-      "from": 296,
+      "from": 297,
       "to": {
         "type": "external",
         "name": "shutil"
@@ -7191,7 +7192,7 @@
       "raw": "shutil"
     },
     {
-      "from": 296,
+      "from": 297,
       "to": {
         "type": "external",
         "name": "signal"
@@ -7199,7 +7200,7 @@
       "raw": "signal"
     },
     {
-      "from": 296,
+      "from": 297,
       "to": {
         "type": "external",
         "name": "socket"
@@ -7207,7 +7208,7 @@
       "raw": "socket"
     },
     {
-      "from": 296,
+      "from": 297,
       "to": {
         "type": "external",
         "name": "subprocess"
@@ -7215,7 +7216,7 @@
       "raw": "subprocess"
     },
     {
-      "from": 296,
+      "from": 297,
       "to": {
         "type": "external",
         "name": "sys"
@@ -7223,7 +7224,7 @@
       "raw": "sys"
     },
     {
-      "from": 296,
+      "from": 297,
       "to": {
         "type": "external",
         "name": "tempfile"
@@ -7231,7 +7232,7 @@
       "raw": "tempfile"
     },
     {
-      "from": 296,
+      "from": 297,
       "to": {
         "type": "external",
         "name": "time"
@@ -7239,7 +7240,7 @@
       "raw": "time"
     },
     {
-      "from": 296,
+      "from": 297,
       "to": {
         "type": "external",
         "name": "urllib.error"
@@ -7247,7 +7248,7 @@
       "raw": "urllib.error"
     },
     {
-      "from": 296,
+      "from": 297,
       "to": {
         "type": "external",
         "name": "urllib.request"
@@ -7255,7 +7256,7 @@
       "raw": "urllib.request"
     },
     {
-      "from": 297,
+      "from": 298,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -7263,7 +7264,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 297,
+      "from": 298,
       "to": {
         "type": "external",
         "name": "node:child_process"
@@ -7271,7 +7272,7 @@
       "raw": "node:child_process"
     },
     {
-      "from": 297,
+      "from": 298,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -7279,7 +7280,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 297,
+      "from": 298,
       "to": {
         "type": "external",
         "name": "node:module"
@@ -7287,7 +7288,7 @@
       "raw": "node:module"
     },
     {
-      "from": 297,
+      "from": 298,
       "to": {
         "type": "external",
         "name": "node:os"
@@ -7295,7 +7296,7 @@
       "raw": "node:os"
     },
     {
-      "from": 297,
+      "from": 298,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -7303,7 +7304,7 @@
       "raw": "node:path"
     },
     {
-      "from": 297,
+      "from": 298,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -7311,7 +7312,7 @@
       "raw": "node:test"
     },
     {
-      "from": 298,
+      "from": 299,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -7319,7 +7320,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 298,
+      "from": 299,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -7327,7 +7328,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 298,
+      "from": 299,
       "to": {
         "type": "external",
         "name": "node:module"
@@ -7335,7 +7336,7 @@
       "raw": "node:module"
     },
     {
-      "from": 298,
+      "from": 299,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -7343,7 +7344,7 @@
       "raw": "node:path"
     },
     {
-      "from": 298,
+      "from": 299,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -7351,36 +7352,12 @@
       "raw": "node:test"
     },
     {
-      "from": 298,
+      "from": 299,
       "to": {
         "type": "file",
-        "path": 325
+        "path": 326
       },
       "raw": "./helpers/canonical-rich-document.cjs"
-    },
-    {
-      "from": 299,
-      "to": {
-        "type": "external",
-        "name": "node:assert/strict"
-      },
-      "raw": "node:assert/strict"
-    },
-    {
-      "from": 299,
-      "to": {
-        "type": "external",
-        "name": "node:test"
-      },
-      "raw": "node:test"
-    },
-    {
-      "from": 299,
-      "to": {
-        "type": "file",
-        "path": 35
-      },
-      "raw": "../electron/browser-http"
     },
     {
       "from": 300,
@@ -7404,15 +7381,7 @@
         "type": "file",
         "path": 36
       },
-      "raw": "../electron/browser-identity"
-    },
-    {
-      "from": 300,
-      "to": {
-        "type": "file",
-        "path": 43
-      },
-      "raw": "../electron/session-network-history"
+      "raw": "../electron/browser-http"
     },
     {
       "from": 301,
@@ -7421,22 +7390,6 @@
         "name": "node:assert/strict"
       },
       "raw": "node:assert/strict"
-    },
-    {
-      "from": 301,
-      "to": {
-        "type": "external",
-        "name": "node:fs"
-      },
-      "raw": "node:fs"
-    },
-    {
-      "from": 301,
-      "to": {
-        "type": "external",
-        "name": "node:path"
-      },
-      "raw": "node:path"
     },
     {
       "from": 301,
@@ -7450,9 +7403,17 @@
       "from": 301,
       "to": {
         "type": "file",
-        "path": 53
+        "path": 37
       },
-      "raw": "../integrations/Mezhs.Integrations.ChatGpt/browser/modules/entry.js"
+      "raw": "../electron/browser-identity"
+    },
+    {
+      "from": 301,
+      "to": {
+        "type": "file",
+        "path": 44
+      },
+      "raw": "../electron/session-network-history"
     },
     {
       "from": 302,
@@ -7472,6 +7433,46 @@
     },
     {
       "from": 302,
+      "to": {
+        "type": "external",
+        "name": "node:path"
+      },
+      "raw": "node:path"
+    },
+    {
+      "from": 302,
+      "to": {
+        "type": "external",
+        "name": "node:test"
+      },
+      "raw": "node:test"
+    },
+    {
+      "from": 302,
+      "to": {
+        "type": "file",
+        "path": 54
+      },
+      "raw": "../integrations/Mezhs.Integrations.ChatGpt/browser/modules/entry.js"
+    },
+    {
+      "from": 303,
+      "to": {
+        "type": "external",
+        "name": "node:assert/strict"
+      },
+      "raw": "node:assert/strict"
+    },
+    {
+      "from": 303,
+      "to": {
+        "type": "external",
+        "name": "node:fs"
+      },
+      "raw": "node:fs"
+    },
+    {
+      "from": 303,
       "to": {
         "type": "external",
         "name": "node:fs/promises"
@@ -7479,7 +7480,7 @@
       "raw": "node:fs/promises"
     },
     {
-      "from": 302,
+      "from": 303,
       "to": {
         "type": "external",
         "name": "node:os"
@@ -7487,7 +7488,7 @@
       "raw": "node:os"
     },
     {
-      "from": 302,
+      "from": 303,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -7495,7 +7496,7 @@
       "raw": "node:path"
     },
     {
-      "from": 302,
+      "from": 303,
       "to": {
         "type": "external",
         "name": "node:stream"
@@ -7503,7 +7504,7 @@
       "raw": "node:stream"
     },
     {
-      "from": 302,
+      "from": 303,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -7511,23 +7512,23 @@
       "raw": "node:test"
     },
     {
-      "from": 302,
+      "from": 303,
       "to": {
         "type": "file",
-        "path": 38
+        "path": 39
       },
       "raw": "../electron/browser-transfer"
     },
     {
-      "from": 302,
+      "from": 303,
       "to": {
         "type": "file",
-        "path": 53
+        "path": 54
       },
       "raw": "../integrations/Mezhs.Integrations.ChatGpt/browser/modules/entry.js"
     },
     {
-      "from": 303,
+      "from": 304,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -7535,7 +7536,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 303,
+      "from": 304,
       "to": {
         "type": "external",
         "name": "node:child_process"
@@ -7543,7 +7544,7 @@
       "raw": "node:child_process"
     },
     {
-      "from": 303,
+      "from": 304,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -7551,7 +7552,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 303,
+      "from": 304,
       "to": {
         "type": "external",
         "name": "node:module"
@@ -7559,7 +7560,7 @@
       "raw": "node:module"
     },
     {
-      "from": 303,
+      "from": 304,
       "to": {
         "type": "external",
         "name": "node:os"
@@ -7567,7 +7568,7 @@
       "raw": "node:os"
     },
     {
-      "from": 303,
+      "from": 304,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -7575,7 +7576,7 @@
       "raw": "node:path"
     },
     {
-      "from": 303,
+      "from": 304,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -7583,15 +7584,15 @@
       "raw": "node:test"
     },
     {
-      "from": 303,
+      "from": 304,
       "to": {
         "type": "file",
-        "path": 325
+        "path": 326
       },
       "raw": "./helpers/canonical-rich-document.cjs"
     },
     {
-      "from": 304,
+      "from": 305,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -7599,7 +7600,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 304,
+      "from": 305,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -7607,23 +7608,23 @@
       "raw": "node:test"
     },
     {
-      "from": 304,
+      "from": 305,
       "to": {
         "type": "file",
-        "path": 35
+        "path": 36
       },
       "raw": "../electron/browser-http"
     },
     {
-      "from": 304,
+      "from": 305,
       "to": {
         "type": "file",
-        "path": 53
+        "path": 54
       },
       "raw": "../integrations/Mezhs.Integrations.ChatGpt/browser/modules/entry.js"
     },
     {
-      "from": 305,
+      "from": 306,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -7631,7 +7632,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 305,
+      "from": 306,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -7639,7 +7640,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 305,
+      "from": 306,
       "to": {
         "type": "external",
         "name": "node:os"
@@ -7647,7 +7648,7 @@
       "raw": "node:os"
     },
     {
-      "from": 305,
+      "from": 306,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -7655,7 +7656,7 @@
       "raw": "node:path"
     },
     {
-      "from": 305,
+      "from": 306,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -7663,7 +7664,7 @@
       "raw": "node:test"
     },
     {
-      "from": 306,
+      "from": 307,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -7671,7 +7672,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 306,
+      "from": 307,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -7679,7 +7680,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 306,
+      "from": 307,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -7687,7 +7688,7 @@
       "raw": "node:path"
     },
     {
-      "from": 306,
+      "from": 307,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -7695,70 +7696,30 @@
       "raw": "node:test"
     },
     {
-      "from": 306,
+      "from": 307,
       "to": {
         "type": "file",
-        "path": 35
+        "path": 36
       },
       "raw": "../electron/browser-http"
     },
     {
-      "from": 306,
-      "to": {
-        "type": "file",
-        "path": 52
-      },
-      "raw": "../integrations/Mezhs.Integrations.ChatGpt/browser/modules/account-transport.js"
-    },
-    {
-      "from": 306,
+      "from": 307,
       "to": {
         "type": "file",
         "path": 53
       },
+      "raw": "../integrations/Mezhs.Integrations.ChatGpt/browser/modules/account-transport.js"
+    },
+    {
+      "from": 307,
+      "to": {
+        "type": "file",
+        "path": 54
+      },
       "raw": "../integrations/Mezhs.Integrations.ChatGpt/browser/modules/entry.js"
     },
     {
-      "from": 307,
-      "to": {
-        "type": "external",
-        "name": "node:assert/strict"
-      },
-      "raw": "node:assert/strict"
-    },
-    {
-      "from": 307,
-      "to": {
-        "type": "external",
-        "name": "node:fs"
-      },
-      "raw": "node:fs"
-    },
-    {
-      "from": 307,
-      "to": {
-        "type": "external",
-        "name": "node:path"
-      },
-      "raw": "node:path"
-    },
-    {
-      "from": 307,
-      "to": {
-        "type": "external",
-        "name": "node:test"
-      },
-      "raw": "node:test"
-    },
-    {
-      "from": 307,
-      "to": {
-        "type": "external",
-        "name": "node:vm"
-      },
-      "raw": "node:vm"
-    },
-    {
       "from": 308,
       "to": {
         "type": "external",
@@ -7850,9 +7811,17 @@
       "from": 310,
       "to": {
         "type": "external",
-        "name": "node:events"
+        "name": "node:fs"
       },
-      "raw": "node:events"
+      "raw": "node:fs"
+    },
+    {
+      "from": 310,
+      "to": {
+        "type": "external",
+        "name": "node:path"
+      },
+      "raw": "node:path"
     },
     {
       "from": 310,
@@ -7869,14 +7838,6 @@
         "name": "node:vm"
       },
       "raw": "node:vm"
-    },
-    {
-      "from": 310,
-      "to": {
-        "type": "file",
-        "path": 39
-      },
-      "raw": "../electron/diagnostics"
     },
     {
       "from": 311,
@@ -7905,8 +7866,16 @@
     {
       "from": 311,
       "to": {
+        "type": "external",
+        "name": "node:vm"
+      },
+      "raw": "node:vm"
+    },
+    {
+      "from": 311,
+      "to": {
         "type": "file",
-        "path": 39
+        "path": 40
       },
       "raw": "../electron/diagnostics"
     },
@@ -7922,17 +7891,9 @@
       "from": 312,
       "to": {
         "type": "external",
-        "name": "node:fs"
+        "name": "node:events"
       },
-      "raw": "node:fs"
-    },
-    {
-      "from": 312,
-      "to": {
-        "type": "external",
-        "name": "node:path"
-      },
-      "raw": "node:path"
+      "raw": "node:events"
     },
     {
       "from": 312,
@@ -7945,21 +7906,61 @@
     {
       "from": 312,
       "to": {
+        "type": "file",
+        "path": 40
+      },
+      "raw": "../electron/diagnostics"
+    },
+    {
+      "from": 313,
+      "to": {
+        "type": "external",
+        "name": "node:assert/strict"
+      },
+      "raw": "node:assert/strict"
+    },
+    {
+      "from": 313,
+      "to": {
+        "type": "external",
+        "name": "node:fs"
+      },
+      "raw": "node:fs"
+    },
+    {
+      "from": 313,
+      "to": {
+        "type": "external",
+        "name": "node:path"
+      },
+      "raw": "node:path"
+    },
+    {
+      "from": 313,
+      "to": {
+        "type": "external",
+        "name": "node:test"
+      },
+      "raw": "node:test"
+    },
+    {
+      "from": 313,
+      "to": {
         "type": "external",
         "name": "node:vm"
       },
       "raw": "node:vm"
     },
     {
-      "from": 312,
+      "from": 313,
       "to": {
         "type": "file",
-        "path": 35
+        "path": 36
       },
       "raw": "../electron/browser-http"
     },
     {
-      "from": 313,
+      "from": 314,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -7967,7 +7968,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 313,
+      "from": 314,
       "to": {
         "type": "external",
         "name": "node:events"
@@ -7975,7 +7976,7 @@
       "raw": "node:events"
     },
     {
-      "from": 313,
+      "from": 314,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -7983,7 +7984,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 313,
+      "from": 314,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -7991,7 +7992,7 @@
       "raw": "node:path"
     },
     {
-      "from": 313,
+      "from": 314,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -7999,7 +8000,7 @@
       "raw": "node:test"
     },
     {
-      "from": 313,
+      "from": 314,
       "to": {
         "type": "external",
         "name": "node:vm"
@@ -8007,7 +8008,7 @@
       "raw": "node:vm"
     },
     {
-      "from": 314,
+      "from": 315,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -8015,7 +8016,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 314,
+      "from": 315,
       "to": {
         "type": "external",
         "name": "node:child_process"
@@ -8023,7 +8024,7 @@
       "raw": "node:child_process"
     },
     {
-      "from": 314,
+      "from": 315,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -8031,7 +8032,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 314,
+      "from": 315,
       "to": {
         "type": "external",
         "name": "node:os"
@@ -8039,7 +8040,7 @@
       "raw": "node:os"
     },
     {
-      "from": 314,
+      "from": 315,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -8047,7 +8048,7 @@
       "raw": "node:path"
     },
     {
-      "from": 314,
+      "from": 315,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -8055,15 +8056,15 @@
       "raw": "node:test"
     },
     {
-      "from": 314,
+      "from": 315,
       "to": {
         "type": "file",
-        "path": 43
+        "path": 44
       },
       "raw": "../electron/session-network-history"
     },
     {
-      "from": 315,
+      "from": 316,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -8071,7 +8072,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 315,
+      "from": 316,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -8079,7 +8080,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 315,
+      "from": 316,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -8087,7 +8088,7 @@
       "raw": "node:path"
     },
     {
-      "from": 315,
+      "from": 316,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -8095,7 +8096,7 @@
       "raw": "node:test"
     },
     {
-      "from": 315,
+      "from": 316,
       "to": {
         "type": "external",
         "name": "node:vm"
@@ -8103,15 +8104,15 @@
       "raw": "node:vm"
     },
     {
-      "from": 315,
+      "from": 316,
       "to": {
         "type": "file",
-        "path": 39
+        "path": 40
       },
       "raw": "../electron/diagnostics"
     },
     {
-      "from": 316,
+      "from": 317,
       "to": {
         "type": "external",
         "name": "electron"
@@ -8119,7 +8120,7 @@
       "raw": "electron"
     },
     {
-      "from": 316,
+      "from": 317,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -8127,7 +8128,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 316,
+      "from": 317,
       "to": {
         "type": "external",
         "name": "node:http"
@@ -8135,7 +8136,7 @@
       "raw": "node:http"
     },
     {
-      "from": 316,
+      "from": 317,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -8143,15 +8144,15 @@
       "raw": "node:path"
     },
     {
-      "from": 316,
+      "from": 317,
       "to": {
         "type": "file",
-        "path": 43
+        "path": 44
       },
       "raw": "../../electron/session-network-history"
     },
     {
-      "from": 323,
+      "from": 324,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -8159,7 +8160,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 323,
+      "from": 324,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -8167,7 +8168,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 323,
+      "from": 324,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -8175,7 +8176,7 @@
       "raw": "node:path"
     },
     {
-      "from": 323,
+      "from": 324,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -8183,7 +8184,7 @@
       "raw": "node:test"
     },
     {
-      "from": 324,
+      "from": 325,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -8191,7 +8192,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 324,
+      "from": 325,
       "to": {
         "type": "external",
         "name": "node:child_process"
@@ -8199,7 +8200,7 @@
       "raw": "node:child_process"
     },
     {
-      "from": 324,
+      "from": 325,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -8207,7 +8208,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 324,
+      "from": 325,
       "to": {
         "type": "external",
         "name": "node:module"
@@ -8215,7 +8216,7 @@
       "raw": "node:module"
     },
     {
-      "from": 324,
+      "from": 325,
       "to": {
         "type": "external",
         "name": "node:os"
@@ -8223,7 +8224,7 @@
       "raw": "node:os"
     },
     {
-      "from": 324,
+      "from": 325,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -8231,7 +8232,7 @@
       "raw": "node:path"
     },
     {
-      "from": 324,
+      "from": 325,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -8239,7 +8240,7 @@
       "raw": "node:test"
     },
     {
-      "from": 325,
+      "from": 326,
       "to": {
         "type": "external",
         "name": "node:child_process"
@@ -8247,7 +8248,7 @@
       "raw": "node:child_process"
     },
     {
-      "from": 325,
+      "from": 326,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -8255,7 +8256,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 325,
+      "from": 326,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -8263,7 +8264,7 @@
       "raw": "node:path"
     },
     {
-      "from": 326,
+      "from": 327,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -8271,7 +8272,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 326,
+      "from": 327,
       "to": {
         "type": "external",
         "name": "node:module"
@@ -8279,7 +8280,7 @@
       "raw": "node:module"
     },
     {
-      "from": 326,
+      "from": 327,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -8287,7 +8288,7 @@
       "raw": "node:path"
     },
     {
-      "from": 326,
+      "from": 327,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -8295,7 +8296,7 @@
       "raw": "node:test"
     },
     {
-      "from": 327,
+      "from": 328,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -8303,7 +8304,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 327,
+      "from": 328,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -8311,7 +8312,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 327,
+      "from": 328,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -8319,7 +8320,7 @@
       "raw": "node:path"
     },
     {
-      "from": 327,
+      "from": 328,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -8327,7 +8328,7 @@
       "raw": "node:test"
     },
     {
-      "from": 328,
+      "from": 329,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -8335,7 +8336,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 328,
+      "from": 329,
       "to": {
         "type": "external",
         "name": "node:child_process"
@@ -8343,7 +8344,7 @@
       "raw": "node:child_process"
     },
     {
-      "from": 328,
+      "from": 329,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -8351,7 +8352,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 328,
+      "from": 329,
       "to": {
         "type": "external",
         "name": "node:module"
@@ -8359,7 +8360,7 @@
       "raw": "node:module"
     },
     {
-      "from": 328,
+      "from": 329,
       "to": {
         "type": "external",
         "name": "node:os"
@@ -8367,7 +8368,7 @@
       "raw": "node:os"
     },
     {
-      "from": 328,
+      "from": 329,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -8375,7 +8376,7 @@
       "raw": "node:path"
     },
     {
-      "from": 328,
+      "from": 329,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -8383,15 +8384,15 @@
       "raw": "node:test"
     },
     {
-      "from": 328,
+      "from": 329,
       "to": {
         "type": "file",
-        "path": 325
+        "path": 326
       },
       "raw": "./helpers/canonical-rich-document.cjs"
     },
     {
-      "from": 329,
+      "from": 330,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -8399,7 +8400,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 329,
+      "from": 330,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -8407,7 +8408,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 329,
+      "from": 330,
       "to": {
         "type": "external",
         "name": "node:module"
@@ -8415,7 +8416,7 @@
       "raw": "node:module"
     },
     {
-      "from": 329,
+      "from": 330,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -8423,7 +8424,7 @@
       "raw": "node:path"
     },
     {
-      "from": 329,
+      "from": 330,
       "to": {
         "type": "external",
         "name": "node:perf_hooks"
@@ -8431,7 +8432,7 @@
       "raw": "node:perf_hooks"
     },
     {
-      "from": 329,
+      "from": 330,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -8439,15 +8440,15 @@
       "raw": "node:test"
     },
     {
-      "from": 329,
+      "from": 330,
       "to": {
         "type": "file",
-        "path": 325
+        "path": 326
       },
       "raw": "./helpers/canonical-rich-document.cjs"
     },
     {
-      "from": 330,
+      "from": 331,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -8455,7 +8456,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 330,
+      "from": 331,
       "to": {
         "type": "external",
         "name": "node:child_process"
@@ -8463,7 +8464,7 @@
       "raw": "node:child_process"
     },
     {
-      "from": 330,
+      "from": 331,
       "to": {
         "type": "external",
         "name": "node:fs"
@@ -8471,7 +8472,7 @@
       "raw": "node:fs"
     },
     {
-      "from": 330,
+      "from": 331,
       "to": {
         "type": "external",
         "name": "node:path"
@@ -8479,7 +8480,7 @@
       "raw": "node:path"
     },
     {
-      "from": 330,
+      "from": 331,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -8487,7 +8488,7 @@
       "raw": "node:test"
     },
     {
-      "from": 331,
+      "from": 332,
       "to": {
         "type": "external",
         "name": "node:assert/strict"
@@ -8495,7 +8496,7 @@
       "raw": "node:assert/strict"
     },
     {
-      "from": 331,
+      "from": 332,
       "to": {
         "type": "external",
         "name": "node:test"
@@ -8503,7 +8504,7 @@
       "raw": "node:test"
     },
     {
-      "from": 331,
+      "from": 332,
       "to": {
         "type": "external",
         "name": "node:util"
@@ -8511,15 +8512,15 @@
       "raw": "node:util"
     },
     {
-      "from": 331,
+      "from": 332,
       "to": {
         "type": "file",
-        "path": 35
+        "path": 36
       },
       "raw": "../electron/browser-http"
     },
     {
-      "from": 333,
+      "from": 334,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
@@ -8527,7 +8528,7 @@
       "raw": "System.Text.Json"
     },
     {
-      "from": 335,
+      "from": 336,
       "to": {
         "type": "external",
         "name": "Mezhs.Browser"
@@ -8535,7 +8536,7 @@
       "raw": "Mezhs.Browser"
     },
     {
-      "from": 335,
+      "from": 336,
       "to": {
         "type": "external",
         "name": "System.Diagnostics"
@@ -8543,7 +8544,7 @@
       "raw": "System.Diagnostics"
     },
     {
-      "from": 335,
+      "from": 336,
       "to": {
         "type": "external",
         "name": "System.Net.Http.Json"
@@ -8551,7 +8552,7 @@
       "raw": "System.Net.Http.Json"
     },
     {
-      "from": 335,
+      "from": 336,
       "to": {
         "type": "external",
         "name": "System.Text.Json"
