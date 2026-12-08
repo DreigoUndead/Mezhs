@@ -6,7 +6,7 @@ const { spawnSync } = require("node:child_process");
 
 const root = path.resolve(__dirname, "../..");
 const project = path.join(root, "tests/Mezhs.RichUi.TestApp/Mezhs.RichUi.TestApp.csproj");
-const executable = path.join(root, "tests/Mezhs.RichUi.TestApp/bin/Release/net10.0/Mezhs.RichUi.TestApp.dll");
+let executable;
 let prepared = false;
 const cache = new Map();
 
@@ -30,6 +30,9 @@ function run(file, args, input) {
 
 function ensureParser() {
   if (prepared) return;
+  executable = run("dotnet", ["msbuild", project, "-nologo", "-getProperty:TargetPath", "-p:Configuration=Release"]).trim();
+  if (!path.isAbsolute(executable))
+    throw new Error("Cannot resolve canonical parser build target");
   if (!fs.existsSync(executable)) {
     run("dotnet", ["build", project, "-c", "Release", "--nologo", "-v:q"]);
   }

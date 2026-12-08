@@ -1,4 +1,7 @@
-var frontendPath = Path.Combine(AppContext.BaseDirectory, "Mezhs.Web.Frontend");
+var frontendPath = Path.Combine(AppContext.BaseDirectory, typeof(Program).Assembly.GetName().Name + ".Frontend");
+if (!File.Exists(Path.Combine(frontendPath, "index.html")))
+    throw new DirectoryNotFoundException($"Frontend build not found: {frontendPath}");
+
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args,

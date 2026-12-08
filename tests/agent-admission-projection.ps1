@@ -3,9 +3,9 @@ $ErrorActionPreference = 'Stop'
 # Deterministic real-host test: BrowserIntegrationBase -> MessageService -> AgentWorker
 # -> AgentChatView. The test-only plugin never creates an Electron session.
 $root = Split-Path -Parent $PSScriptRoot
+. (Join-Path $root 'scripts/build-output.ps1')
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('mezhs-agent-admission-e2e-' + [Guid]::NewGuid().ToString('N'))
-$agentOutput = Join-Path $root 'src\Mezhs.Agent.Api\bin\Release\net10.0'
-$hostDll = Join-Path $agentOutput 'Mezhs.Agent.Api.dll'
+$hostDll = Get-MezhsTargetPath (Join-Path $root 'src/Mezhs.Agent.Api/Mezhs.Agent.Api.csproj')
 $agent = $null
 $baseUrl = 'http://127.0.0.1:5397'
 

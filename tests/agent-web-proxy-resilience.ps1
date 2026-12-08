@@ -1,11 +1,12 @@
 $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
+. (Join-Path $root 'scripts/build-output.ps1')
 $webPort = 5297
 $upstreamPort = 5298
 $webBase = "http://127.0.0.1:$webPort"
 $upstreamBase = "http://127.0.0.1:$upstreamPort"
-$agentWebDll = Join-Path $root "src\Mezhs.Agent.Web\bin\Release\net10.0\Mezhs.Agent.Web.dll"
+$agentWebDll = Get-MezhsTargetPath (Join-Path $root 'src/Mezhs.Agent.Web/Mezhs.Agent.Web.csproj')
 $stdout = Join-Path ([IO.Path]::GetTempPath()) ("mezhs-agent-web-proxy-" + [Guid]::NewGuid().ToString("N") + ".out.log")
 $stderr = Join-Path ([IO.Path]::GetTempPath()) ("mezhs-agent-web-proxy-" + [Guid]::NewGuid().ToString("N") + ".err.log")
 

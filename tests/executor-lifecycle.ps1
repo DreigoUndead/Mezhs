@@ -1,7 +1,8 @@
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$executor = (Resolve-Path (Join-Path $root 'src/Mezhs.Executor/bin/Release/net10.0/Mezhs.Executor.dll')).Path
+. (Join-Path $root 'scripts/build-output.ps1')
+$executor = (Resolve-Path (Get-MezhsTargetPath (Join-Path $root 'src/Mezhs.Executor/Mezhs.Executor.csproj'))).Path
 $data = Join-Path $root 'data/executor-validation.sqlite'
 $work = Join-Path $root 'executor-validation-work'
 Remove-Item $data,"$data-shm","$data-wal" -Force -ErrorAction SilentlyContinue
@@ -48,6 +49,13 @@ function Status([string]$record) { Field $record 'Status' }
 function Assert([bool]$condition,[string]$message) { if (-not $condition) { throw $message } }
 
 try {
+    # Installed commands must resolve through the child shell PATH from an unrelated workspace.
+    $gotham = [IO.Path]::ChangeExtension((Get-MezhsTargetPath (Join-Path $root 'src/Mezhs.Console.Gotham/Mezhs.Console.Gotham.csproj')), '.exe')
+    Assert (Test-Path -LiteralPath $gotham) 'Gotham Release build is required before this test.'
+    $commandId = [int](Executor Execute 'Gotham.exe Help' $work 30)
+    $commandRecord = Executor Wait $commandId 20
+    Assert ((Status $commandRecord) -eq 'Completed' -and $commandRecord -match 'Start') "Installed Gotham command failed: $commandRecord"
+
     $sleep20 = 'powershell -NoProfile -Command "Start-Sleep -Seconds 20"'
     $sleep30 = 'powershell -NoProfile -Command "Start-Sleep -Seconds 30"'
 

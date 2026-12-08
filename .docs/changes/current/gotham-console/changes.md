@@ -100,3 +100,14 @@
   survive restart; new exports omit results from the preceding run. Added
   regression cases for confirmation persistence, decline, restart, direct
   override resolution and interactive recovery. Build and tests not run.
+
+- Owner approved retaining a common executable output. Batman and Robin
+  identified duplicate frontend deployment, obsolete build-path consumers and
+  missing publish ownership. Vite builds directly to the assembly-specific
+  frontend directory; the shared MSBuild target tracks files and registers
+  publish assets. Scripts query the evaluated MSBuild TargetPath instead of
+  assuming a build directory. Retained normal copy-local behavior because
+  UseCommonOutputDirectory would suppress copying external dependencies as
+  well. Added CI checks for frontend publishing and Executor command discovery.
+  The reported shell failure has no confirmed cause. Build and live tests
+  remain outstanding (no .NET SDK in the editing environment).

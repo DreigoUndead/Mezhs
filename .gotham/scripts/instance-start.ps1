@@ -195,8 +195,9 @@ function Start-IsolatedWorker([string]$Directory) {
         [IO.File]::WriteAllText($agentPath, $agent, [Text.UTF8Encoding]::new($false))
         # Explicit configuration paths disable personal overrides. No credential
         # files or browser profiles are copied or linked by this script.
-        $apiExe = Join-Path $manifest.worktree 'src/Mezhs.Agent.Api/bin/Release/net10.0/Mezhs.Agent.Api.exe'
-        $webExe = Join-Path $manifest.worktree 'src/Mezhs.Agent.Web/bin/Release/net10.0/Mezhs.Agent.Web.exe'
+        . (Join-Path $PSScriptRoot '../../scripts/build-output.ps1')
+        $apiExe = [IO.Path]::ChangeExtension((Get-MezhsTargetPath (Join-Path $manifest.worktree 'src/Mezhs.Agent.Api/Mezhs.Agent.Api.csproj')), '.exe')
+        $webExe = [IO.Path]::ChangeExtension((Get-MezhsTargetPath (Join-Path $manifest.worktree 'src/Mezhs.Agent.Web/Mezhs.Agent.Web.csproj')), '.exe')
         Set-State $Directory 'Starting' 'Starting isolated Agent API and Web.' $apiUrl $webUrl
         $api = Start-Process -FilePath $apiExe -ArgumentList @('--config', ('"' + $agentPath + '"'), '--mezhs-config', ('"' + $corePath + '"')) -WorkingDirectory $manifest.worktree -RedirectStandardOutput (Join-Path $Directory 'api.out.log') -RedirectStandardError (Join-Path $Directory 'api.err.log') -WindowStyle Hidden -PassThru
         Wait-Health $api $ports[0]

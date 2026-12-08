@@ -12,18 +12,5 @@
     <Content Remove="ClientApp\**" />
     <None Include="ClientApp\**" Exclude="ClientApp\node_modules\**;ClientApp\dist\**" />
     <None Include="$(WebLibraryRoot)**" Link="Mezhs.Web.Lib\%(RecursiveDir)%(Filename)%(Extension)" />
-    <UpToDateCheckInput Include="$(FrontendRoot)src\**\*;$(FrontendRoot)index.html;$(FrontendRoot)package.json;$(FrontendRoot)package-lock.json;$(FrontendRoot)tsconfig.json;$(FrontendRoot)vite.config.*;$(WebLibraryRoot)src\**\*;$(WebLibraryRoot)package.json;$(WebLibraryRoot)tsconfig.json" />
-    <UpToDateCheckOutput Include="$(FrontendRoot)dist\index.html" />
   </ItemGroup>
-
-  <Target Name="BuildFrontend" BeforeTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
-    <Exec WorkingDirectory="$(FrontendRoot)" Command="npm install --no-save" />
-    <Exec WorkingDirectory="$(FrontendRoot)" Command="npm run build" />
-    <ItemGroup>
-      <FrontendFiles Include="$(FrontendRoot)dist/**/*" />
-    </ItemGroup>
-    <Copy SourceFiles="@(FrontendFiles)"
-          DestinationFolder="$(TargetDir)$(MSBuildProjectName).Frontend/%(RecursiveDir)"
-          SkipUnchangedFiles="true" />
-  </Target>
 </Project>

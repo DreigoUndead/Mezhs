@@ -1,7 +1,8 @@
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$output = Join-Path $root 'src\Mezhs.Api\bin\Release\net10.0'
+. (Join-Path $root 'scripts/build-output.ps1')
+$output = Split-Path -Parent (Get-MezhsTargetPath (Join-Path $root 'src/Mezhs.Api/Mezhs.Api.csproj'))
 $moduleDirectory = Join-Path $root 'integrations\Mezhs.Integrations.ChatGpt\browser\modules'
 $chatGptNames = @('account-transport.js', 'entry.js', 'guest.js')
 

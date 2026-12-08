@@ -1,5 +1,6 @@
 <Project>
   <PropertyGroup>
     <OutputPath>$(MSBuildThisFileDirectory)bin/$(Configuration)/</OutputPath>
+    <PublishDir Condition="'$(PublishDir)' == ''">$(OutputPath)publish/$(MSBuildProjectName)/</PublishDir>
   </PropertyGroup>
 </Project>

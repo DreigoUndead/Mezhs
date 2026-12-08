@@ -88,6 +88,11 @@ jobs:
         run: |
           pwsh -NoProfile -File tests/agent-protocol-result.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pwsh -NoProfile -File tests/executor-lifecycle.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          . ./scripts/build-output.ps1
+          dotnet (Get-MezhsTargetPath 'src/Mezhs.Console.Gotham/Mezhs.Console.Gotham.csproj') Test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pwsh -NoProfile -File tests/diagnostics-architecture.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -153,16 +158,33 @@ jobs:
           python tests/agent-graceful-shutdown.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Verify both frontend build outputs
+      - name: Verify both frontend build and publish outputs
         shell: pwsh
         run: |
-          # Mezhs.Agent.Web.csproj and Mezhs.Web.csproj already run npm build
-          # during dotnet build; do not reinstall and rebuild the same UI twice.
-          foreach ($path in @(
-            'src/Mezhs.Agent.Web/dist/index.html',
-            'src/Mezhs.Web/ClientApp/dist/index.html'
-          )) {
-            if (-not (Test-Path -LiteralPath $path)) {
-              throw "The solution build did not produce $path."
+          . ./scripts/build-output.ps1
+          foreach ($name in @('Mezhs.Agent.Web', 'Mezhs.Web')) {
+            $project = "src/$name/$name.csproj"
+            $target = Get-MezhsTargetPath $project
+            $frontend = [IO.Path]::GetFileNameWithoutExtension($target) + '.Frontend'
+            $built = Join-Path (Split-Path -Parent $target) $frontend
+            if (-not (Test-Path -LiteralPath (Join-Path $built 'index.html'))) {
+              throw "The solution build did not produce $built/index.html."
+            }
+            $publish = Join-Path $env:RUNNER_TEMP ("mezhs-publish-" + [Guid]::NewGuid().ToString('N'))
+            try {
+              dotnet publish $project -c Release --no-build --nologo -o $publish
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              $published = Join-Path $publish $frontend
+              foreach ($file in (Get-ChildItem -LiteralPath $built -File -Recurse)) {
+                $relative = [IO.Path]::GetRelativePath($built, $file.FullName)
+                $destination = Join-Path $published $relative
+                if (-not (Test-Path -LiteralPath $destination) -or
+                    (Get-FileHash -LiteralPath $file.FullName).Hash -ne (Get-FileHash -LiteralPath $destination).Hash) {
+                  throw "Published frontend file missing or different: $destination"
+                }
+              }
+            }
+            finally {
+              Remove-Item -LiteralPath $publish -Recurse -Force -ErrorAction SilentlyContinue
             }
           }
