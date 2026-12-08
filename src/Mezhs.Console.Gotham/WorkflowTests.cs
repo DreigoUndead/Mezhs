@@ -23,6 +23,9 @@ internal static class WorkflowTests
         File.WriteAllText(Path.Combine(directory, "environments", "not-an-environment.txt"), "");
         try
         {
+            File.WriteAllText(Path.Combine(workflow, "global.yaml"), """
+                - Execute: "[workflow]/[entryPoint]"
+                """);
             File.WriteAllText(Path.Combine(workflow, "init.yaml"), """
                 Global:
                   Do:
@@ -44,7 +47,9 @@ internal static class WorkflowTests
                       - Do: Child procedure returned.
                   - If: answer = true
                     Yes:
-                      - Do: "Parent: [parent]; missing: [childOnly]."
+                      - If: childOnly = #undefined
+                        Yes:
+                          - Do: "Parent: [parent]; child variable is absent."
                   - Ask: Repeat?
                     Yes:
                       - Do: Repeat work.
@@ -117,7 +122,7 @@ internal static class WorkflowTests
             if (childFailure.Contains("Global failure information.") || childFailure.Contains("Child information."))
                 throw new Exception("Print output leaked into another response or an overridden handler ran.");
             Contains(Respond("1", "child corrected"), "Child procedure returned.");
-            Contains(Respond("1", "child returned"), "Parent: original; missing: #undefined.");
+            Contains(Respond("1", "child returned"), "Parent: original; child variable is absent.");
             Contains(Respond("1", "scope verified"), "Repeat?");
             Contains(Respond("1"), "Repeat work.");
             Contains(Respond("2", "local problem"), "Handle local failure.");
@@ -154,13 +159,72 @@ internal static class WorkflowTests
             TestRootValidation(directory, database);
             TestWorkflowExport(directory, database);
             TestRestartAndEntryPoint(directory, database);
-            return "PASS: persisted responses, stable chat context, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End, independent advancement, interactive session, bootstrap root validation, workflow export, restart confirmation, entry points.";
+            TestScriptExecution(directory, database);
+            return "PASS: persisted responses, stable chat context, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End, independent advancement, interactive session, bootstrap root validation, workflow export, restart confirmation, entry points, global script handlers, script arguments and output, missing-variable recovery.";
         }
         finally
         {
             SqliteConnection.ClearAllPools();
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+
+    private static void TestScriptExecution(string directory, string database)
+    {
+        var overrides = Path.Combine(directory, "script overrides");
+        var workflow = Path.Combine(directory, "workflow");
+        Directory.CreateDirectory(overrides);
+        File.WriteAllText(Path.Combine(overrides, "global.yaml"), """
+            Global:
+              Execute:
+                Any:
+                  Fail:
+                    - Print: Global script failure.
+            Instructions:
+              - Execute: "[workflow]/[entryPoint]"
+            """);
+        File.WriteAllText(Path.Combine(overrides, "script-test.yaml"), """
+            - If: required = #undefined
+              Yes:
+                - Print: Required value is absent.
+            - Execute: "[workflow]/capture.sh"
+              Arguments: ["[required]", "two words"]
+              Set: captured
+            - Print: "Captured: [captured]"
+            - Execute: "[workflow]/capture-scalar.sh"
+              Arguments: "one scalar argument"
+              Set: scalar
+            - Print: "Scalar: [scalar]"
+            - Execute: "[workflow]/failure.sh"
+            - Execute: "[workflow]/missing-script.sh"
+            - Do: Continue after script failures.
+            """);
+        File.WriteAllText(Path.Combine(workflow, "capture.sh"), "exit 99\n");
+        File.WriteAllText(Path.Combine(overrides, "capture.sh"), "printf '%s|%s' \"$1\" \"$2\"\n");
+        File.WriteAllText(Path.Combine(overrides, "capture-scalar.sh"), "printf '%s' \"$1\"\n");
+        File.WriteAllText(Path.Combine(overrides, "failure.sh"), "echo diagnostic >&2\nexit 7\n");
+        const string id = "script-test";
+        var store = new WorkflowStore(database);
+        store.Start(id, directory, entryPoint: "script-test.yaml");
+        store.Response(id, directory, null);
+        store.Response(id, overrides, null);
+        var pending = store.Response(id, "2", null);
+        Contains(pending, "Required value is absent.");
+        Contains(pending, "Workflow variable \"required\" is not set.");
+        if (new WorkflowStore(database).Resume(id) != pending)
+            throw new Exception("Missing-variable prompt was not persisted.");
+        Reject(() => new WorkflowStore(database).Response(id, "#undefined", null), "valid value");
+        var output = new WorkflowStore(database).Response(id, "value with spaces", null);
+        Contains(output, "Captured: value with spaces|two words");
+        Contains(output, "Scalar: one scalar argument");
+        Contains(output, "Exit code: 7");
+        Contains(output, "diagnostic");
+        Contains(output, "Exit code: Not started");
+        Contains(output, "Continue after script failures.");
+        if (output.Split("Global script failure.").Length != 3)
+            throw new Exception("Global handler did not run for both script failures.");
+        Contains(new WorkflowStore(database).Response(id, "1", "verified"), "Execution ended.");
     }
 
     private static void TestDeterministicActions(string directory)
@@ -207,7 +271,13 @@ internal static class WorkflowTests
         Contains(output, "Execution ended.");
         if (output.Contains("Wrong file result.") || output.Contains("Wrong missing result."))
             throw new Exception("Exists selected the wrong branch.");
+        Contains(Run("""
+            - Set: step
+              Value: "[missing] + 1"
+            """), "Workflow variable \"missing\" is not set.");
         Reject(() => Run("""
+            - Set: missing
+              Value: not-a-number
             - Set: step
               Value: "[missing] + 1"
             """), "Invalid integer operands");

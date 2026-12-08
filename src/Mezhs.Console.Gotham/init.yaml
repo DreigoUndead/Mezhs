@@ -19,4 +19,4 @@
   Yes:
     - Set: entryPoint
       Question: "Workflow entry point, relative to the workflow roots (default: init.yaml):"
-- Execute: "[workflow]/[entryPoint]"
+- Execute: "[workflow]/global.yaml"

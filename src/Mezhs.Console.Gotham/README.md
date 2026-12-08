@@ -15,7 +15,7 @@ Task classification belongs to the external workflow.
 Use a physical directory, GitHub tree URL, or raw GitHub content URL with the
 intended branch, tag or commit. GitHub tree URLs are normalized to raw content
 URLs before validation, directory discovery and file resolution. Gotham then
-loads [workflow]/[entryPoint]. The default entry point is init.yaml.
+loads [workflow]/global.yaml, which establishes shared handlers and execution availability before executing [workflow]/[entryPoint]. The default entry point is init.yaml.
 The external workflow must be converted to YAML before it can be used.
 The Gotham root is required and must contain readable workflow/init.yaml.
 The project override directory is optional: enter an
@@ -37,9 +37,7 @@ current output without requesting restart.
 
 Use Gotham.exe Start "Roles/Research.yaml" to select a relative YAML entry
 point. The local bootstrap still configures the project, workflow roots and
-environment; the selected procedure runs directly instead of external init.
-Its own Global handlers apply, but external init handlers and variables are
-not initialized. All entry points use normal override precedence.
+environment; the selected procedure runs through global.yaml instead of bypassing shared initialization. Local Global handlers override inherited handlers. All entry points use normal override precedence.
 
 Use Gotham.exe Response "1" for a numbered option, or
 Gotham.exe Response "value" for a free-text value. Do requires an additional
@@ -104,7 +102,7 @@ Supported actions:
 | Loop | Repeat the nearest enclosing instruction within the procedure. |
 | Read | Read file each time; append contents to output. |
 | Print | Append text to the next output without requesting a response. |
-| Execute | Call procedure; optional Arguments and Set return target. |
+| Execute | Call a YAML procedure or run a Bash script; optional scalar or sequence Arguments and Set return target. |
 | Return | Leave procedure, optionally returning a named variable. |
 | End | End execution. |
 | Export | Export unrecorded execution results to a local Markdown file. |
@@ -148,15 +146,16 @@ handlers are local to the procedure and visible to descendant procedures.
 Print supports variable substitution and works in ordinary instruction blocks
 and Global result handlers. Multiple Print instructions accumulate in order
 until the next AI prompt or execution end. They require no response.
-Set writes locally. Arguments initializes the local arguments variable.
+Set writes locally. Arguments initializes the local arguments variable, without inheriting arguments from a caller.
 Return transfers a value to the named Set target in the caller.
 
-Bracketed variable references are expanded before use. Missing values become
-#undefined. A collection used in a Read or Execute path supplies ordered
+Bracketed variable references are expanded before use. Missing required values pause the current instruction, request a value and retain it for the execution; explicit comparisons with #undefined test for absence. A collection used in a Read or Execute path supplies ordered
 candidate paths; the first existing file wins. Read and Execute resolve paths
 from the project override directory, environment workflow directory and Gotham
 workflow directory through the workflow variable initialized by Start.
 No role-specific instructions are embedded in the interpreter.
+
+Execute resolves .sh files using the same resolver as YAML. Bash (Git Bash on Windows, located via the Git installation) receives the script text on standard input and each argument separately. No temporary script file is created. Stdout, stderr and the exit code are recorded. Set captures stdout on success; a failed script produces Fail, including when a script or interpreter is unavailable. The selected workflow root must be trusted because scripts run with local permissions.
 
 The built-in gothamConsole variable is true in both application modes. Manual
 workflow execution sets it to false. Export appends the results since the last

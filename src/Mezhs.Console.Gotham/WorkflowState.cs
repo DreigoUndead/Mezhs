@@ -34,6 +34,7 @@ internal sealed class PendingInstruction
     public string Prompt { get; set; } = "";
     public string[] Options { get; set; } = [];
     public bool RequiresResult { get; set; }
+    public string? Variable { get; set; }
 }
 
 internal sealed record InstructionResult(

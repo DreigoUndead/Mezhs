@@ -43,6 +43,19 @@ internal sealed class WorkflowEngine(WorkflowState state, Action<InstructionResu
     {
         var pending = state.Pending
             ?? throw new InvalidOperationException("No instruction is awaiting a response.");
+        if (pending.Variable is { } variable)
+        {
+            if (string.IsNullOrWhiteSpace(response) || response == "#undefined")
+                throw new ArgumentException("Provide a valid value.");
+
+            Set(state.Frames[0], variable, [response]);
+            if (LookupOptional(variable) is ["#undefined"])
+                Set(Frame, variable, [response]);
+            record(new InstructionResult(Frame.Source, "Set", pending.Prompt, "Complete", response));
+            state.Pending = null;
+            return Advance();
+        }
+
         var instruction = CurrentInstruction();
         string outcome = response;
         if (pending.Options.Length != 0)
@@ -71,7 +84,15 @@ internal sealed class WorkflowEngine(WorkflowState state, Action<InstructionResu
             }
 
             var instruction = CurrentInstruction();
-            instruction.Action.Execute(this, instruction);
+            try
+            {
+                instruction.Action.Execute(this, instruction);
+            }
+            catch (MissingVariableException ex)
+            {
+                Pause($"{ex.Message} Provide a valid value. Inspect the workflow repository if unclear.", []);
+                state.Pending!.Variable = ex.Variable;
+            }
         }
 
         if (state.Pending is null)
@@ -151,7 +172,9 @@ internal sealed class WorkflowEngine(WorkflowState state, Action<InstructionResu
 
     internal string Expand(string text) => WorkflowFiles.Substitute(text, Lookup);
 
-    internal void Set(string name, string[] value)
+    internal void Set(string name, string[] value) => Set(Frame, name, value);
+
+    private void Set(ProcedureFrame frame, string name, string[] value)
     {
         if (name is "workflowRoot" or "projectWorkflowRoot")
         {
@@ -163,10 +186,18 @@ internal sealed class WorkflowEngine(WorkflowState state, Action<InstructionResu
         }
         if (name == "entryPoint")
             value = [WorkflowFiles.NormalizeEntryPoint(value.Single())];
-        Frame.Variables[name] = value;
+        frame.Variables[name] = value;
     }
 
     internal string[] Lookup(string name)
+    {
+        var value = LookupOptional(name);
+        if (value is ["#undefined"])
+            throw new MissingVariableException(name);
+        return value;
+    }
+
+    internal string[] LookupOptional(string name)
     {
         for (var i = state.Frames.Count - 1; i >= 0; i--)
             if (state.Frames[i].Variables.TryGetValue(name, out var value))
@@ -176,4 +207,10 @@ internal sealed class WorkflowEngine(WorkflowState state, Action<InstructionResu
 
     private Instruction CurrentInstruction() =>
         Instruction.Parse(Block.Instructions[Block.Index]);
+}
+
+internal sealed class MissingVariableException(string name)
+    : Exception($"Workflow variable \"{name}\" is not set.")
+{
+    public string Variable { get; } = name;
 }

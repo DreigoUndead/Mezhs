@@ -140,11 +140,12 @@ internal sealed class IfAction() : WorkflowAction("If")
         if (!match.Success)
             throw new FormatException($"Invalid comparison '{value}'.");
         var left = match.Groups[1].Value.Trim();
-        var actual = left.StartsWith('[') ? engine.Expand(left) : string.Join(", ", engine.Lookup(left));
         var expected = engine.Expand(match.Groups[3].Value);
+        Func<string, string[]> lookup = expected == "#undefined" ? engine.LookupOptional : engine.Lookup;
+        var actual = left.StartsWith('[') ? WorkflowFiles.Substitute(left, lookup) : string.Join(", ", lookup(left));
         var equal = string.Equals(actual, expected, StringComparison.Ordinal);
         var passed = match.Groups[2].Value == "=" ? equal : !equal;
-        engine.Complete(instruction, engine.Expand(value), passed ? "Yes" : "No", actual);
+        engine.Complete(instruction, WorkflowFiles.Substitute(value, lookup), passed ? "Yes" : "No", actual);
     }
 }
 
@@ -190,10 +191,34 @@ internal sealed class ExecuteAction() : WorkflowAction("Execute")
 
     public override void Execute(WorkflowEngine engine, Instruction instruction)
     {
+        var prompt = engine.Expand(instruction.Value);
+        var arguments = instruction.Data["Arguments"] is JsonNode node
+            ? Instruction.Values(node).Select(engine.Expand).ToArray()
+            : [];
+        if (prompt.EndsWith(".sh", StringComparison.OrdinalIgnoreCase))
+        {
+            ScriptResult result;
+            try
+            {
+                var script = WorkflowFiles.Read(instruction.Value, engine.Lookup);
+                result = WorkflowScript.Run(script.Content, arguments);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                or HttpRequestException or OperationCanceledException)
+            {
+                result = new ScriptResult(null, "", ex.Message);
+            }
+
+            engine.Print(result.Evidence);
+            if (result.Success && instruction.Data["Set"] is JsonNode target)
+                engine.Set(Instruction.Text(target), [result.Output.TrimEnd('\r', '\n')]);
+            engine.Complete(instruction, prompt, result.Success ? "Complete" : "Fail", result.Evidence);
+            return;
+        }
+
         var file = WorkflowFiles.Read(instruction.Value, engine.Lookup);
         var child = WorkflowFiles.Parse(file.Path, file.Content);
-        if (instruction.Data["Arguments"] is JsonNode arguments)
-            child.Variables["arguments"] = [engine.Expand(Instruction.Text(arguments))];
+        child.Variables["arguments"] = arguments.Length == 0 ? ["#undefined"] : arguments;
         engine.Call(child);
     }
 
