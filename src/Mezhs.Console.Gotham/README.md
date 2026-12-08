@@ -54,8 +54,9 @@ workflow. The nearest Git repository root above the working directory is
 suggested when available; the selected directory does not require existing
 Gotham metadata. Interactive mode automatically uses the selected project's
 .gotham/workflow directory when present; otherwise it omits project overrides.
-It does not ask for a second project directory. Enter a relative workflow YAML
-entry point or press Enter to use init.yaml. Agent command mode retains the
+It does not ask for a second project directory. After selecting the repository
+root and environment, enter a relative workflow YAML entry point or press Enter
+to use init.yaml. Agent command mode retains the
 explicit optional override root question for remote and custom override paths.
 The same YAML
 workflow is executed and the same SQLite store persists the session under a

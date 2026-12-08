@@ -13,7 +13,7 @@ internal sealed class WorkflowState
     public WorkflowStart? Restart { get; set; }
 }
 
-internal sealed record WorkflowStart(string Project, string EntryPoint, bool Interactive);
+internal sealed record WorkflowStart(string Project, string? EntryPoint, bool Interactive);
 
 internal sealed class ProcedureFrame
 {

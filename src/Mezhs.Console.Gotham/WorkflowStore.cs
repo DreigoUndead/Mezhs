@@ -30,10 +30,10 @@ internal sealed class WorkflowStore
     }
 
     public string Start(string executionId, string project, bool interactive = false,
-        string entryPoint = "init.yaml") =>
+        string? entryPoint = "init.yaml") =>
         Run(executionId, new WorkflowStart(project, entryPoint, interactive), null, null, confirmRestart: true);
 
-    internal string ResumeOrStart(string executionId, string project, string entryPoint) =>
+    internal string ResumeOrStart(string executionId, string project, string? entryPoint) =>
         Run(executionId, new WorkflowStart(project, entryPoint, true), null, null);
 
     public string Resume(string executionId) =>
@@ -48,7 +48,7 @@ internal sealed class WorkflowStore
 
     private static PendingInstruction RestartQuestion(WorkflowStart request) => new()
     {
-        Prompt = $"An existing workflow execution was found. Do you really want to restart from the beginning ({request.EntryPoint})?",
+        Prompt = $"An existing workflow execution was found. Do you really want to restart from the beginning ({request.EntryPoint ?? "select entry point"})?",
         Options = ["Yes, restart", "No, resume"]
     };
 
@@ -78,7 +78,8 @@ internal sealed class WorkflowStore
             if (!confirmRestart || previous.Restart is not null)
                 return Display(previous);
 
-            previous.Restart = start with { EntryPoint = WorkflowFiles.NormalizeEntryPoint(start.EntryPoint) };
+            previous.Restart = start with { EntryPoint = start.EntryPoint is null
+                ? null : WorkflowFiles.NormalizeEntryPoint(start.EntryPoint) };
             previous.Revision++;
             Persist(id, existing, previous, []);
             return Display(previous);

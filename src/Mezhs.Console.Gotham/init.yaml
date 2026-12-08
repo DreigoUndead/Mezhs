@@ -15,4 +15,8 @@
     - "[projectWorkflowRoot]"
     - "[workflowRoot]/environments/[environment]/workflow"
     - "[workflowRoot]/workflow"
+- If: "entryPoint = #undefined"
+  Yes:
+    - Set: entryPoint
+      Question: "Workflow entry point, relative to the workflow roots (default: init.yaml):"
 - Execute: "[workflow]/[entryPoint]"

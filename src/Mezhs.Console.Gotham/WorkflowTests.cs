@@ -276,17 +276,27 @@ internal static class WorkflowTests
 
         var project = Path.Combine(directory, "interactive-entry-project");
         Directory.CreateDirectory(project);
-        using var entryInput = new StringReader("../invalid.yaml" + Environment.NewLine
-            + "Roles/Standalone.yaml" + Environment.NewLine);
-        using var output = new StringWriter();
-        if (InteractiveWorkflow.SelectEntryPoint(entryInput, output) != "Roles/Standalone.yaml")
-            throw new Exception("Interactive entry point selection failed.");
-        Contains(output.ToString(), "ERROR:");
-        Contains(store.ResumeOrStart("interactive-entry", project, "Roles/Standalone.yaml"), "Gotham repository root");
-        var resumed = store.Response("interactive-entry", directory, null);
-        if (store.ResumeOrStart("interactive-entry", project, "init.yaml") != resumed)
+        const string interactiveId = "interactive-entry";
+        Contains(store.ResumeOrStart(interactiveId, project, null), "Gotham repository root");
+        var resumed = store.Response(interactiveId, directory, null);
+        Contains(resumed, "What is your environment?");
+        if (store.ResumeOrStart(interactiveId, project, null) != resumed)
             throw new Exception("Interactive recovery requested a restart.");
-        Contains(store.Response("interactive-entry", "2", null), "Main standalone.");
+        var entryQuestion = store.Response(interactiveId, "2", null);
+        Contains(entryQuestion, "Workflow entry point");
+        Reject(() => store.Response(interactiveId, "../invalid.yaml", null), "relative workflow");
+        try
+        {
+            store.Response(interactiveId, "missing.yaml", null);
+            throw new Exception("Missing entry point was accepted.");
+        }
+        catch (FileNotFoundException ex)
+        {
+            Contains(ex.Message, "No matching file");
+        }
+        if (store.Resume(interactiveId) != entryQuestion)
+            throw new Exception("Invalid entry point advanced initialization.");
+        Contains(store.Response(interactiveId, "Roles/Standalone.yaml", null), "Main standalone.");
     }
 
     private static void TestWorkflowExport(string directory, string database)
@@ -393,10 +403,11 @@ internal static class WorkflowTests
         var project = Path.Combine(directory, "project-without-overrides");
         Directory.CreateDirectory(project);
         var store = new WorkflowStore(database);
-        store.Start("no-interactive-overrides", project, interactive: true);
+        store.Start("no-interactive-overrides", project, interactive: true, entryPoint: null);
         var next = store.Response("no-interactive-overrides", directory, null);
         Contains(next, "What is your environment?");
-        Contains(store.Response("no-interactive-overrides", "2", null), "What type of task is this?");
+        Contains(store.Response("no-interactive-overrides", "2", null), "Workflow entry point");
+        Contains(store.Response("no-interactive-overrides", "", null), "What type of task is this?");
     }
 
     private static void TestInteractiveProject(string directory)
@@ -434,7 +445,7 @@ internal static class WorkflowTests
 
         var store = new WorkflowStore(database);
         using var input = new StringReader(string.Join(Environment.NewLine,
-            directory, "2", "1", "2", "1", "work completed") + Environment.NewLine);
+            directory, "2", "", "1", "2", "1", "work completed") + Environment.NewLine);
         using var output = new StringWriter();
         InteractiveWorkflow.Run(store, "interactive-read-retry", project, input, output);
 
@@ -476,7 +487,7 @@ internal static class WorkflowTests
 
         var store = new WorkflowStore(database);
         using var input = new StringReader(string.Join(Environment.NewLine,
-            "", directory, "2", "invalid", "1", "1", "work completed") + Environment.NewLine);
+            "", directory, "2", "", "invalid", "1", "1", "work completed") + Environment.NewLine);
         using var output = new StringWriter();
         InteractiveWorkflow.Run(store, "interactive", project, input, output);
 
