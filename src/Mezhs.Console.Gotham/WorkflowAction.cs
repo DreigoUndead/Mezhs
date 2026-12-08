@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -84,11 +85,27 @@ internal sealed class PromptAction(string name, string[] defaults, bool requireR
 
 internal sealed class SetAction() : WorkflowAction("Set")
 {
+    private static readonly Regex Arithmetic = new(@"^\s*(\[[^\[\]]+\]|[+-]?[0-9]+)\s+([+-])\s+(\[[^\[\]]+\]|[+-]?[0-9]+)\s*$");
+
+    private static string Evaluate(WorkflowEngine engine, string value)
+    {
+        var match = Arithmetic.Match(value);
+        if (!match.Success)
+            return engine.Expand(value);
+        if (!int.TryParse(engine.Expand(match.Groups[1].Value), NumberStyles.Integer, CultureInfo.InvariantCulture, out var left)
+            || !int.TryParse(engine.Expand(match.Groups[3].Value), NumberStyles.Integer, CultureInfo.InvariantCulture, out var right))
+            throw new ArgumentException($"Invalid integer operands in '{value}'.");
+        return (match.Groups[2].Value == "+" ? checked(left + right) : checked(left - right))
+            .ToString(CultureInfo.InvariantCulture);
+    }
+
     public override void Execute(WorkflowEngine engine, Instruction instruction)
     {
         if (instruction.Data["Value"] is JsonNode assigned)
         {
-            var values = Instruction.Values(assigned).Select(engine.Expand).ToArray();
+            var values = assigned is JsonArray
+                ? Instruction.Values(assigned).Select(engine.Expand).ToArray()
+                : [Evaluate(engine, Instruction.Text(assigned))];
             engine.Set(instruction.Value, values);
             engine.Complete(instruction, instruction.Value, "Complete", string.Join(", ", values));
             return;
@@ -113,6 +130,12 @@ internal sealed class IfAction() : WorkflowAction("If")
     public override void Execute(WorkflowEngine engine, Instruction instruction)
     {
         var value = instruction.Value;
+        if (value.StartsWith("Exists(", StringComparison.Ordinal) && value.EndsWith(')'))
+        {
+            var exists = WorkflowFiles.Exists(value[7..^1], engine.Lookup);
+            engine.Complete(instruction, engine.Expand(value), exists ? "Yes" : "No", exists ? "true" : "false");
+            return;
+        }
         var match = Comparison.Match(value);
         if (!match.Success)
             throw new FormatException($"Invalid comparison '{value}'.");

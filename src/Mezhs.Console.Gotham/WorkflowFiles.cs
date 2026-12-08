@@ -40,6 +40,25 @@ internal static class WorkflowFiles
         throw new FileNotFoundException($"No matching file for '{pattern}'.");
     }
 
+    public static bool Exists(string pattern, Func<string, string[]> lookup)
+    {
+        if (string.IsNullOrWhiteSpace(pattern))
+            throw new ArgumentException("Exists requires a local path.");
+        foreach (var path in Expand(pattern, lookup))
+        {
+            if (IsHttp(path, out _) || path.Contains("#undefined", StringComparison.Ordinal))
+                throw new ArgumentException("Exists requires a resolved local path.");
+            try
+            {
+                _ = File.GetAttributes(Path.GetFullPath(path));
+                return true;
+            }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+        }
+        return false;
+    }
+
     internal static string NormalizeEntryPoint(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))

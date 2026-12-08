@@ -144,6 +144,7 @@ internal static class WorkflowTests
             query.CommandText = "SELECT COUNT(*) FROM results WHERE execution_id = 'agent' AND action = 'Print' AND outcome = 'Complete';";
             if (Convert.ToInt32(query.ExecuteScalar()) != 3)
                 throw new Exception("Print instructions were not recorded.");
+            TestDeterministicActions(directory);
             TestAgentIdentity(directory, database);
             TestIndependentAdvancement(directory, database);
             TestInteractive(directory, database);
@@ -160,6 +161,59 @@ internal static class WorkflowTests
             SqliteConnection.ClearAllPools();
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    private static void TestDeterministicActions(string directory)
+    {
+        var source = Path.Combine(directory, "deterministic.yaml");
+        string Run(string yaml)
+        {
+            var frame = WorkflowFiles.Parse(source, yaml);
+            frame.Variables["project"] = [directory];
+            var state = new WorkflowState { Frames = [frame] };
+            return new WorkflowEngine(state, _ => { }, (_, _, _) => { }).Start();
+        }
+
+        File.WriteAllText(Path.Combine(directory, "present.txt"), "present");
+        var output = Run("""
+            - Set: step
+              Value: "1"
+            - Set: step
+              Value: "[step] + 2"
+            - Set: step
+              Value: "[step] - 1"
+            - Set: label
+              Value: "ordinary + text"
+            - Print: "Step [step]; [label]"
+            - If: "Exists([project]/present.txt)"
+              Yes:
+                - Print: File exists.
+              No:
+                - Print: Wrong file result.
+            - If: "Exists([project]/workflow/)"
+              Yes:
+                - Print: Directory exists.
+            - If: "Exists([project]/missing.txt)"
+              No:
+                - Print: File absent.
+              Yes:
+                - Print: Wrong missing result.
+            - End
+            """);
+        Contains(output, "Step 2; ordinary + text");
+        Contains(output, "File exists.");
+        Contains(output, "Directory exists.");
+        Contains(output, "File absent.");
+        Contains(output, "Execution ended.");
+        if (output.Contains("Wrong file result.") || output.Contains("Wrong missing result."))
+            throw new Exception("Exists selected the wrong branch.");
+        Reject(() => Run("""
+            - Set: step
+              Value: "[missing] + 1"
+            """), "Invalid integer operands");
+        Reject(() => Run("""
+            - If: "Exists(https://example.org/file)"
+            """), "resolved local path");
     }
 
     private static void TestRestartAndEntryPoint(string directory, string database)

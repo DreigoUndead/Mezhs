@@ -98,8 +98,8 @@ Supported actions:
 | --- | --- |
 | Do | Prompt AI; default options Complete, Fail; require result description. |
 | Ask | Prompt AI; default options Yes, No, Other. |
-| Set | Assign Value (scalar or sequence), or prompt Question with optional Options. |
-| If | Compare variable with a literal using = or !=; select Yes or No. |
+| Set | Assign Value (scalar or sequence), or prompt Question with optional Options. Scalar integer expressions support + and - with spaces around the operator. |
+| If | Compare variable with a literal using = or !=, or check a local path with Exists(path); select Yes or No. |
 | Loop | Repeat the nearest enclosing instruction within the procedure. |
 | Read | Read file each time; append contents to output. |
 | Print | Append text to the next output without requesting a response. |
@@ -107,6 +107,20 @@ Supported actions:
 | Return | Leave procedure, optionally returning a named variable. |
 | End | End execution. |
 | Export | Export unrecorded execution results to a local Markdown file. |
+
+Example deterministic operations:
+
+    - Set: step
+      Value: "[step] + 1"
+    - If: "Exists([project]/.docs/)"
+      No:
+        - Do: Prepare project documentation.
+
+Arithmetic uses signed 32-bit integers; invalid operands and overflow fail the
+advancement. Exists checks local files and directories only. It rejects HTTP
+URLs and unresolved paths; missing files or directories return No. Access
+errors fail the advancement rather than count as absence. It does not inspect
+Git branches or remote repository state.
 
 Options override the defaults. Options can be a literal sequence or a directory
 source, for example:
