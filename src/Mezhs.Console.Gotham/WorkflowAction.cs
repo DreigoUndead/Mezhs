@@ -162,7 +162,7 @@ internal sealed class ExportAction() : WorkflowAction("Export")
 {
     public override void Execute(WorkflowEngine engine, Instruction instruction)
     {
-        var path = engine.Expand(instruction.Value);
+        var path = Path.GetFullPath(engine.Expand(instruction.Value));
         var heading = engine.Expand(instruction.Data["Heading"] is JsonNode headingNode
             ? Instruction.Text(headingNode) : "Workflow results");
         var details = engine.Expand(instruction.Data["Details"] is JsonNode detailsNode
