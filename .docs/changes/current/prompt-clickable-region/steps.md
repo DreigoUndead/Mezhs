@@ -151,3 +151,97 @@ Model: Unknown
     - Result: Yes — true
 
 <!-- /gotham-export:657865635F6664366165616165323863353439633939666563396434326662336139623132:0 -->
+
+<!-- gotham-export:657865635F6664366165616165323863353439633939666563396434326662336139623132:50 -->
+### #2 — Design
+
+Execution: exec_fd6aeaae28c549c99fec9d42fb3a9b12
+Environment: mezhs
+Model: Unknown
+
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Repository/Commit.yaml
+
+- Export: D:\Projects\Mezhs/.docs/changes/current/prompt-clickable-region/steps.md
+    - Result: Complete
+- Do: Commit and push pending task changes to the operating branch, including the recorded steps.md if present. If using internal Git tools, include the exported workspace file.
+    - Result: Complete — Committed specification.md and Gotham-exported steps.md at dabd324e50824233519f726b3d54184b4c454c2c and pushed successfully to origin/prompt-clickable-region. Existing untracked IDE settings remain untouched.
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Execution/RoleSwitch.yaml
+
+- Execute: D:\Projects\Mezhs\.gotham\workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/environments/mezhs/workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Repository/Commit.yaml
+    - Result: Complete — https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Repository/Commit.yaml
+- Print: Next role: Design
+    - Result: Complete
+- Ask: Would independent judgment materially improve the next role's result?
+    - Result: No
+- Ask: Does the accumulated context contain substantial information irrelevant to the next role?
+    - Result: No
+- Set: Increment current step 1 by one. Return the new step number.
+    - Result: 2
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Roles/Design.yaml
+
+- Set: role
+    - Result: Complete — Design
+- Set: nextRole
+    - Result: Complete — PlanReview
+- Print: Step 2 — Design
+    - Result: Complete
+- Do: Identify relevant code elements and their relationships.
+    - Result: Complete — Identified both composer forms, existing textarea refs, shared CSS borders, DraftChatComposer callers and Agent side controls. Bounded Codegraph search and targeted source inspection confirm the change can remain in Mezhs.Web.Lib without changing draft ownership or submission logic.
+- Ask: Is the cause of the reported problem unknown?
+    - Result: No
+- Ask: Are there unresolved technical questions?
+    - Result: No
+- Do: Design the required code changes.
+    - Result: Complete — Use one shared composer click handler in Mezhs.Web.Lib on both existing composer forms. Focus the existing message textarea when a click occurs on a non-interactive descendant or the form itself. Exclude native interactive elements and their descendants, preserve native textarea behavior, and skip disabled textareas. Do not change layout, draft state, submission or API behavior. Add focused browser regression coverage for both composer variants.
+- Ask: Does the design address a reported problem?
+    - Result: Yes
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Wayne/Robin.yaml
+
+- Ask: Is the first invalid state or the reason it was allowed to occur still unknown?
+    - Result: No
+- Ask: Is the proposed fix based on an assumption rather than an established causal relationship?
+    - Result: No
+- Ask: Does the proposed fix address only symptoms rather than the root cause?
+    - Result: No
+- Ask: Does the proposed fix address individual occurrences when a change in design or responsibility could eliminate the entire category of problems?
+    - Result: No
+- Ask: Are there findings?
+    - Result: No
+- Set: Provide confirmed findings.
+    - Result: Both composer forms contain a textarea and a separate keyboard shortcut hint inside the same visual border. Neither form currently redirects clicks on non-interactive space to its textarea. Both implementations have existing textarea references. The proposed shared handler requires no changes to APIs, draft storage, layout or submission logic. No blocking design findings. Browser verification remains pending.
+- Return: result
+    - Result: Complete — Both composer forms contain a textarea and a separate keyboard shortcut hint inside the same visual border. Neither form currently redirects clicks on non-interactive space to its textarea. Both implementations have existing textarea references. The proposed shared handler requires no changes to APIs, draft storage, layout or submission logic. No blocking design findings. Browser verification remains pending.
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Roles/Design.yaml
+
+- Execute: D:\Projects\Mezhs\.gotham\workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/environments/mezhs/workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Wayne/Robin.yaml
+    - Result: Complete — Both composer forms contain a textarea and a separate keyboard shortcut hint inside the same visual border. Neither form currently redirects clicks on non-interactive space to its textarea. Both implementations have existing textarea references. The proposed shared handler requires no changes to APIs, draft storage, layout or submission logic. No blocking design findings. Browser verification remains pending.
+- Do: Address confirmed findings.
+    - Result: Complete — No corrective design work required. The proposed shared handler addresses the missing focus behavior in both composer forms while preserving existing interactive controls.
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Documents/Design.yaml
+
+- Do: Create D:\Projects\Mezhs/.docs/changes/current/prompt-clickable-region/design.md on the operating branch.
+    - Result: Complete — Created and verified design.md. The design specifies shared focus behavior for both composer forms, preservation of interactive controls, and browser regression coverage.
+- Read: D:\Projects\Mezhs\.gotham\workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/environments/mezhs/workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Templates/Design.md
+    - Result: Complete — https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Templates/Design.md
+- Do: Write the design using Simplified Technical English (ASD-STE100 principles) and the supplied format.
+    - Result: Complete — Updated design.md to match the supplied template, including structural changes, logical flow and change summary. The design adds one shared click handler and modifies both existing composer forms without changing their layout or submission logic.
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Roles/Design.yaml
+
+- Execute: D:\Projects\Mezhs\.gotham\workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/environments/mezhs/workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Documents/Design.yaml
+    - Result: Complete — https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Documents/Design.yaml
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Repository/Commit.yaml
+
+- If: operating != #undefined
+    - Result: Yes — D:\Projects\Mezhs/.docs/changes/current/prompt-clickable-region
+- If: gothamConsole = true
+    - Result: Yes — true
+
+<!-- /gotham-export:657865635F6664366165616165323863353439633939666563396434326662336139623132:50 -->
