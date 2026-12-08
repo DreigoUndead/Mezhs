@@ -44,7 +44,7 @@ internal sealed class WorkflowStore
 
     private WorkflowState ReadState(string id) =>
         JsonSerializer.Deserialize<WorkflowState>(Load(id)
-            ?? throw new InvalidOperationException("Execute Start before Response."))!;
+            ?? throw new InvalidOperationException($"No workflow found for context '{id}'."))!;
 
     private static PendingInstruction RestartQuestion(WorkflowStart request) => new()
     {
@@ -85,7 +85,7 @@ internal sealed class WorkflowStore
         }
 
         if (previous is null && start is null)
-            throw new InvalidOperationException("Execute Start before Response.");
+            throw new InvalidOperationException($"No workflow found for context '{id}'.");
 
         var results = new List<InstructionResult>();
         if (previous?.Restart is { } restart)
