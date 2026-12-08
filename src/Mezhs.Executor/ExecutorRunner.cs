@@ -176,10 +176,6 @@ internal sealed class ExecutorRunner(ExecutorStore store)
         startInfo.Environment.Clear();
         foreach (var (name, value) in store.DeserializeEnvironment(environmentJson))
             startInfo.Environment[name] = value;
-        startInfo.Environment.TryGetValue("PATH", out var path);
-        startInfo.Environment["PATH"] = string.IsNullOrEmpty(path)
-            ? AppContext.BaseDirectory
-            : AppContext.BaseDirectory + Path.PathSeparator + path;
         if (!string.IsNullOrWhiteSpace(execution.ParentExecutionId))
             startInfo.Environment[ExecutorEnvironment.ParentExecutionIdVariable] = execution.ParentExecutionId;
         startInfo.Environment[ExecutorEnvironment.ExecutionIdVariable] = execution.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);

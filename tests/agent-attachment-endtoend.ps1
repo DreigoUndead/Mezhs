@@ -1,6 +1,5 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-. (Join-Path $root 'scripts/build-output.ps1')
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('mezhs-agent-attach-e2e-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temp | Out-Null
 $cfg = Join-Path $temp 'agent.yaml'
@@ -47,7 +46,7 @@ try {
     Replace('root: data-agent-test/core', 'root: ' + $dataRoot.Replace('\','/')).
     Replace('electronDirectory: ../electron', 'electronDirectory: ' + (Join-Path $root 'electron').Replace('\','/'))
   Set-Content -LiteralPath $coreCfg -Value $core -Encoding UTF8
-  $dll = Get-MezhsTargetPath (Join-Path $root 'src/Mezhs.Agent.Api/Mezhs.Agent.Api.csproj')
+  $dll = Join-Path $root 'src\Mezhs.Agent.Api\bin\Release\net10.0\Mezhs.Agent.Api.dll'
   $agent = Start-Process -FilePath 'dotnet' -ArgumentList @($dll,'--config',$cfg,'--mezhs-config',$coreCfg) -WorkingDirectory $root -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru -WindowStyle Hidden
   WaitHealth 'http://127.0.0.1:5199/health'
   $command = "<ATTACH>`n$txt`n$png`n</ATTACH>"

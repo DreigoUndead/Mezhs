@@ -1,9 +1,6 @@
 using System.Net.Http.Headers;
 
-var frontendPath = Path.Combine(AppContext.BaseDirectory, typeof(Program).Assembly.GetName().Name + ".Frontend");
-if (!File.Exists(Path.Combine(frontendPath, "index.html")))
-    throw new DirectoryNotFoundException($"Frontend build not found: {frontendPath}");
-
+var frontendPath = FindFrontendPath();
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
     Args = args,
@@ -123,4 +120,19 @@ static Uri RequireLoopbackUri(string value, string setting)
     if (!uri.IsLoopback)
         throw new InvalidOperationException($"{setting} must use a loopback address.");
     return uri;
+}
+
+static string FindFrontendPath()
+{
+    var directory = new DirectoryInfo(AppContext.BaseDirectory);
+    while (directory is not null)
+    {
+        var candidate = Path.Combine(directory.FullName, "dist");
+        if (File.Exists(Path.Combine(candidate, "index.html")))
+            return candidate;
+        directory = directory.Parent;
+    }
+
+    throw new DirectoryNotFoundException(
+        "The Mezhs.Agent.Web frontend build was not found. Build the project before starting it.");
 }

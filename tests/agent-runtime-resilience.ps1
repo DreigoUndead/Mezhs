@@ -2,7 +2,6 @@ $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Net.Http
 
 $root = Split-Path -Parent $PSScriptRoot
-. (Join-Path $root 'scripts/build-output.ps1')
 $temp = Join-Path ([System.IO.Path]::GetTempPath()) ('mezhs-t6-resilience-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temp -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $temp 'workspace') -Force | Out-Null
@@ -38,8 +37,8 @@ $apiOut = Join-Path $temp 'core.out'
 $apiErr = Join-Path $temp 'core.err'
 $agentOut = Join-Path $temp 'agent.out'
 $agentErr = Join-Path $temp 'agent.err'
-$apiDll = (Resolve-Path (Get-MezhsTargetPath (Join-Path $root 'src/Mezhs.Api/Mezhs.Api.csproj'))).Path
-$agentDll = (Resolve-Path (Get-MezhsTargetPath (Join-Path $root 'src/Mezhs.Agent.Api/Mezhs.Agent.Api.csproj'))).Path
+$apiDll = (Resolve-Path (Join-Path $root 'src/Mezhs.Api/bin/Release/net10.0/Mezhs.Api.dll')).Path
+$agentDll = (Resolve-Path (Join-Path $root 'src/Mezhs.Agent.Api/bin/Release/net10.0/Mezhs.Agent.Api.dll')).Path
 
 function Wait-Health([string]$uri) {
     $deadline = [DateTimeOffset]::UtcNow.AddSeconds(25)

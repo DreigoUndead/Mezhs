@@ -13,21 +13,8 @@ import urllib.error
 import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
-
-
-def target_path(name):
-    project = ROOT / 'src' / name / (name + '.csproj')
-    result = subprocess.check_output(
-        ['dotnet', 'msbuild', str(project), '-nologo', '-getProperty:TargetPath',
-         '-p:Configuration=Release'], cwd=ROOT, text=True).strip()
-    path = Path(result)
-    if not path.is_absolute():
-        raise RuntimeError(f'Cannot resolve build target: {project}')
-    return path
-
-
-CORE = target_path('Mezhs.Api')
-AGENT = target_path('Mezhs.Agent.Api')
+CORE = ROOT / 'src/Mezhs.Api/bin/Release/net10.0/Mezhs.Api.dll'
+AGENT = ROOT / 'src/Mezhs.Agent.Api/bin/Release/net10.0/Mezhs.Agent.Api.dll'
 TMP = Path(tempfile.mkdtemp(prefix='mezhs-t6-graceful-'))
 RUNNING = []
 
