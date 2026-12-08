@@ -88,6 +88,8 @@ jobs:
         run: |
           pwsh -NoProfile -File tests/agent-protocol-result.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pwsh -NoProfile -File tests/executor-lifecycle.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pwsh -NoProfile -File tests/diagnostics-architecture.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

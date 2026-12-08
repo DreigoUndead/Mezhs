@@ -100,3 +100,11 @@
   survive restart; new exports omit results from the preceding run. Added
   regression cases for confirmation persistence, decline, restart, direct
   override resolution and interactive recovery. Build and tests not run.
+
+- Owner approved console discovery by project naming convention instead of
+  centralized build output or a path manifest. Moved Executor, Log.Data,
+  Log.Sql, Log.Shared and WhatsApp projects under Mezhs.Console.* and kept
+  their existing assembly names. Executor registers built sibling console
+  application directories when constructing the child shell environment.
+  Build outputs stay separate. Updated project references, solution entries,
+  current documentation and tests. Build and live verification remain open.

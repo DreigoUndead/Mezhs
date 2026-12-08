@@ -82,7 +82,7 @@ Change the configured connections for the providers you use. Account integration
 | `Mezhs.Api` | Core HTTP API for providers, chats, messages and files |
 | `Mezhs.Web` / `Mezhs.Web.Lib` | Web host and reusable React chat interface |
 | `Mezhs.Agent.Api` / `Mezhs.Agent.Web` | Agent orchestration, policies, command results and dashboard |
-| `Mezhs.Executor` | Durable command/process execution |
+| `Mezhs.Console.Executor` | Durable command/process execution |
 | `electron/` and integrations | Browser transport and provider-specific integrations |
 
 The Agent host extends the same API composition as the ordinary host. The Agent owns policy and task reasoning; Executor owns process execution and history.

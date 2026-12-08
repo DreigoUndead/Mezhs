@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$executor = (Resolve-Path (Join-Path $root 'src/Mezhs.Executor/bin/Release/net10.0/Mezhs.Executor.dll')).Path
+$executor = (Resolve-Path (Join-Path $root 'src/Mezhs.Console.Executor/bin/Release/net10.0/Mezhs.Executor.dll')).Path
 $data = Join-Path $root 'data/executor-self-restart.sqlite'
 $work = Join-Path $root 'executor-self-restart-work'
 Remove-Item $data,"$data-shm","$data-wal" -Force -ErrorAction SilentlyContinue

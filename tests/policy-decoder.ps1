@@ -41,7 +41,7 @@ using Mezhs.Agent.Persistence;
 using Mezhs.Agent.Policy;
 using Mezhs.Agent.Services;
 using Mezhs.Api.Contracts;
-using Mezhs.Executor;
+using Mezhs.Console.Executor;
 using Mezhs.Api.RichUi;
 using Mezhs.Api.Contracts.RichUi;
 using Microsoft.Data.Sqlite;

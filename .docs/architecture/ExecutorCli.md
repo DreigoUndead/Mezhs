@@ -1,6 +1,6 @@
 # Executor CLI
 
-Current command signatures verified in `src/Mezhs.Executor/ExecutorApplication.cs`:
+Current command signatures verified in `src/Mezhs.Console.Executor/ExecutorApplication.cs`:
 
 - `Execute(command, directory = null, timeoutSeconds = 86400)` returns an integer ID.
 - `Get(id)` returns one execution.

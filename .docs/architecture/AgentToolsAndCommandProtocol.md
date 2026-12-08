@@ -16,6 +16,8 @@ These tags are a structured protocol, not HTML. Paired tags match independently 
 
 ## Host and connected tools
 
+Executor registers built or installed sibling `Mezhs.Console.*` executable directories in the child shell PATH. Libraries without an app host are excluded. The same relative output path is used for each project in development; installed applications use sibling project-named directories. Discovery starts from the Executor runtime location, not the Agent workspace. Existing command names and the inherited PATH are preserved.
+
 - **MEŽS applications:** Invoke installed applications directly via allowed `SH` commands (for example, `Gotham Help`, `Gotham Start`, `Gotham Resume`). Use `Help` to discover commands. Do not search for or compile MEŽS source projects to run these tools. If a tool invocation fails, report the actual error.
 - **Other CLI tools:** Execute tools present on the host via allowed `SH` commands. Inspect availability and usage with the appropriate help command (for example, `git --help`, `dotnet --help`, or `node --help`), rather than assuming installation or command syntax. The prompt identifies the host operating system and shell.
 - **Connected tools:** External integrations, including a GitHub connector, may be available in some Agent sessions. Use the tool exposed by the session for supported actions; do not assume it is present. For tool selection, follow [Agent Reference](../../AGENTS.md).
