@@ -1,4 +1,4 @@
-﻿# Design
+# Design
 
 ## Structural changes
 
@@ -12,9 +12,9 @@ File: src/Mezhs.Web.Lib/src/MezhsChatApp.tsx
 
 Mod: MezhsChatApp // Connect the ordinary composer form to the same handler.
 
-File: tests/rich-model-ui-browser.test.cjs
+Files: tests/rich-model-ui-browser.test.cjs and tests/agent-status-unread-browser.test.cjs
 
-Add: Composer focus regression cases // Verify both composer variants and preserve control behavior.
+Add: Composer focus regression cases // Verify the ordinary Web composer in the first test and the actual Agent Web composer in the second test. Preserve control behavior.
 
 ## Logical flow
 

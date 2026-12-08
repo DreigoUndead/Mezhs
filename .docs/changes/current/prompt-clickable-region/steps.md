@@ -245,3 +245,187 @@ Model: Unknown
     - Result: Yes — true
 
 <!-- /gotham-export:657865635F6664366165616165323863353439633939666563396434326662336139623132:50 -->
+
+<!-- gotham-export:657865635F6664366165616165323863353439633939666563396434326662336139623132:80 -->
+### #3 — PlanReview
+
+Execution: exec_fd6aeaae28c549c99fec9d42fb3a9b12
+Environment: mezhs
+Model: Unknown
+
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Repository/Commit.yaml
+
+- Export: D:\Projects\Mezhs/.docs/changes/current/prompt-clickable-region/steps.md
+    - Result: Complete
+- Do: Commit and push pending task changes to the operating branch, including the recorded steps.md if present. If using internal Git tools, include the exported workspace file.
+    - Result: Complete — Committed design.md and exported steps.md. Initial push rejected because CI regenerated Codegraph. Rebased onto the remote revision without conflicts and pushed successfully. Local and remote branch synchronized at 5b000467bf9881b64aeb190fd98c310c2cca225a.
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Execution/RoleSwitch.yaml
+
+- Execute: D:\Projects\Mezhs\.gotham\workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/environments/mezhs/workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Repository/Commit.yaml
+    - Result: Complete — https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Repository/Commit.yaml
+- Print: Next role: PlanReview
+    - Result: Complete
+- Ask: Would independent judgment materially improve the next role's result?
+    - Result: No
+- Ask: Does the accumulated context contain substantial information irrelevant to the next role?
+    - Result: No
+- Set: Increment current step 2 by one. Return the new step number.
+    - Result: 3
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Roles/PlanReview.yaml
+
+- Set: role
+    - Result: Complete — PlanReview
+- Set: nextRole
+    - Result: Complete — Development
+- Print: Step 3 — PlanReview
+    - Result: Complete
+- Do: Validate the proposed design against the specification and source code.
+    - Result: Complete — Validated the design against the specification and source. Both forms can use the shared handler without introducing a dependency cycle. Verification must exercise the actual Agent composer as well as ordinary Web; the existing rich UI browser test currently mounts only the ordinary composer. This is a test coverage concern to resolve during review.
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Wayne/Batman.yaml
+
+- Ask: Does any existing or proposed logic, state or abstraction introduce complexity that is unnecessary to satisfy established requirements?
+    - Result: No
+- Ask: Does implementing a specialized requirement or adding another implementation reveal a missing or insufficient abstraction in shared functionality?
+    - Result: Yes
+- Do: Record finding.
+    - Result: Complete — Both existing composer implementations lack shared click-to-focus behavior. The proposed shared handler addresses this finding without consolidating their distinct draft and submission responsibilities. No larger composer abstraction is necessary.
+- Ask: Does a recurring responsibility require explicit management when it could be autonomous and transparent to the code that benefits from it?
+    - Result: No
+- Ask: Is functionality unnecessarily coupled to its specific use case when it could be isolated and made reusable without introducing unnecessary complexity?
+    - Result: No
+- Ask: Does an existing mechanism already solve the problem we are attempting to solve?
+    - Result: No
+- Ask: Does any component contain logic that belongs to another component?
+    - Result: No
+- Ask: Do implementations violate the guarantees of their shared abstraction or require special handling by their consumers?
+    - Result: No
+- Ask: Are there findings?
+    - Result: Yes
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Wayne/Catwoman.yaml
+
+- If: arguments != #undefined
+    - Result: Yes — the findings
+- Print: Arguments: the findings
+    - Result: Complete
+- Do: Read D:\Projects\Mezhs/.docs/changes/current/prompt-clickable-region/changes.md if present.
+    - Result: Complete — Checked the task directory. No existing changes.md is present.
+- Ask: Is there an unprocessed supplied finding?
+    - Result: Yes
+- Do: Select the next unprocessed supplied finding.
+    - Result: Complete — Selected finding: both composer implementations lack shared click-to-focus behavior. Evaluate whether the proposed shared handler sufficiently addresses this missing functionality without introducing unnecessary abstraction.
+- Ask: Is the finding neither addressed nor accepted in D:\Projects\Mezhs/.docs/changes/current/prompt-clickable-region/changes.md, or does new evidence challenge the previous decision?
+    - Result: Yes
+- Do: Investigate supporting evidence.
+    - Result: Complete — Source evidence confirms two composer forms without click handlers and two Agent Web callers of DraftChatComposer. The search for an existing shared focus helper returned no matches, which explains the search exit code 1. The proposed shared handler addresses the missing functionality without duplicating implementation logic.
+- Do: Identify requirements that justify the existing design.
+    - Result: Complete — Ordinary Web supports attachment upload, removal and file-only submission. Agent Web supports policy, connection and model controls. Existing draft isolation and submission semantics must remain unchanged. These requirements justify retaining the distinct composer implementations while sharing the new focus behavior.
+- Do: Evaluate simpler alternatives.
+    - Result: Complete — Compared native label activation, CSS-only changes, separate click handlers and a shared handler. A label covers the hint but not all blank space; CSS alone cannot transfer focus; separate handlers duplicate behavior. One shared click handler on the existing forms is the smallest consistent solution that satisfies the requirements without restructuring either composer.
+- Do: Verify that the alternative preserves required behavior.
+    - Result: Complete — Source inspection confirms that the existing textarea, buttons, labels and native selection controls can retain their behavior by excluding interactive targets from the shared click handler. No draft subscriptions, event defaults or submission paths need modification. Runtime verification remains pending.
+- Ask: Is the finding confirmed?
+    - Result: Yes
+- Do: Recommend a change.
+    - Result: Complete — Recommend retaining the proposed shared focus handler in ChatSurface.tsx and using it in both composer forms. Explicitly exclude interactive controls and their descendants. Verify both actual composer implementations in Chromium. Do not introduce a new composer abstraction or modify draft and submission responsibilities.
+- Loop: 
+    - Result: Complete
+- Ask: Is there an unprocessed supplied finding?
+    - Result: No
+- Set: Provide confirmed findings and recommended changes.
+    - Result: Confirmed: both composer forms lack click-to-focus behavior outside the textarea. Recommendation: retain one shared focus handler in ChatSurface.tsx and connect both forms to it. Preserve native interactive controls, disabled input, draft isolation and submission behavior. No additional production abstraction is justified. Ensure browser regression coverage exercises both actual composer implementations.
+- Return: result
+    - Result: Complete — Confirmed: both composer forms lack click-to-focus behavior outside the textarea. Recommendation: retain one shared focus handler in ChatSurface.tsx and connect both forms to it. Preserve native interactive controls, disabled input, draft isolation and submission behavior. No additional production abstraction is justified. Ensure browser regression coverage exercises both actual composer implementations.
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Wayne/Batman.yaml
+
+- Execute: D:\Projects\Mezhs\.gotham\workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/environments/mezhs/workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Wayne/Catwoman.yaml
+    - Result: Complete — Confirmed: both composer forms lack click-to-focus behavior outside the textarea. Recommendation: retain one shared focus handler in ChatSurface.tsx and connect both forms to it. Preserve native interactive controls, disabled input, draft isolation and submission behavior. No additional production abstraction is justified. Ensure browser regression coverage exercises both actual composer implementations.
+- Set: Provide confirmed findings.
+    - Result: The missing shared focus behavior is confirmed and already addressed by the proposed design. Browser coverage must include both actual composer implementations. No further production architecture changes are required.
+- Return: result
+    - Result: Complete — The missing shared focus behavior is confirmed and already addressed by the proposed design. Browser coverage must include both actual composer implementations. No further production architecture changes are required.
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Roles/PlanReview.yaml
+
+- Execute: D:\Projects\Mezhs\.gotham\workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/environments/mezhs/workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Wayne/Batman.yaml
+    - Result: Complete — The missing shared focus behavior is confirmed and already addressed by the proposed design. Browser coverage must include both actual composer implementations. No further production architecture changes are required.
+- Ask: Is there an unprocessed confirmed finding?
+    - Result: Yes
+- Do: Select the next unprocessed confirmed finding.
+    - Result: Complete — Selected confirmed finding: shared click-to-focus behavior is missing from both composer forms. The existing proposed design already addresses this finding. Verification must cover both composer implementations.
+- Ask: Does the finding invalidate a previous correction?
+    - Result: No
+- Do: Correct the identified problem.
+    - Result: Complete — Corrected design.md to identify the existing browser tests for both actual Web applications. The shared focus handler remains unchanged. Verified that the Agent browser test mounts the real Agent App and exercises its composer.
+- Loop: 
+    - Result: Complete
+- Ask: Is there an unprocessed confirmed finding?
+    - Result: No
+- Ask: Were any corrections made or decisions accepted?
+    - Result: Yes
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Documents/Changes.yaml
+
+- Ask: Did the agreed requirements change?
+    - Result: No
+- Ask: Did the technical design change?
+    - Result: Yes
+- Do: Replace D:\Projects\Mezhs/.docs/changes/current/prompt-clickable-region/design.md with the updated design.
+    - Result: Complete — Updated design.md in execution 14840 and verified the change. The revised design explicitly identifies the browser regression tests for both actual Web applications. Production design and acceptance criteria remain unchanged.
+- Read: D:\Projects\Mezhs\.gotham\workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/environments/mezhs/workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Templates/Changes.md
+    - Result: Complete — https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Templates/Changes.md
+- Do: Append an entry to D:\Projects\Mezhs/.docs/changes/current/prompt-clickable-region/changes.md using the supplied format.
+    - Result: Complete — Created and verified changes.md in the supplied format. Recorded the browser verification correction and the decision to retain one shared focus handler without additional abstraction.
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Roles/PlanReview.yaml
+
+- Execute: D:\Projects\Mezhs\.gotham\workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/environments/mezhs/workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Documents/Changes.yaml
+    - Result: Complete — https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Documents/Changes.yaml
+- Ask: Do the corrections substantially change the logical design?
+    - Result: No
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Owner/Approval.yaml
+
+- Do: Present the results of the current role to the owner.
+    - Result: Complete — Presented PlanReview results. Owner accepted the design and explicitly instructed completion of the current role without starting the next role.
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Owner/GrillMe.yaml
+
+- If: arguments != #undefined
+    - Result: Yes — approval as the required owner decision
+- Print: Arguments: approval as the required owner decision
+    - Result: Complete
+- Do: Identify unresolved questions and ambiguous decisions.
+    - Result: Complete — No unresolved requirements or ambiguous design decisions. The owner explicitly accepted the PlanReview results and instructed that the current role be completed without starting Development.
+- Do: Resolve questions using available project information.
+    - Result: Complete — No unresolved questions remain. The owner accepted the reviewed design and verification requirements.
+- Ask: Do unresolved questions requiring an owner decision remain?
+    - Result: No
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Owner/Approval.yaml
+
+- Execute: D:\Projects\Mezhs\.gotham\workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/environments/mezhs/workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Owner/GrillMe.yaml
+    - Result: Complete — https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Owner/GrillMe.yaml
+- Ask: Does the owner approve the results?
+    - Result: Yes
+- Print: I'm Batman!
+    - Result: Complete
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Roles/PlanReview.yaml
+
+- Execute: D:\Projects\Mezhs\.gotham\workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/environments/mezhs/workflow, https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Owner/Approval.yaml
+    - Result: Complete — https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Owner/Approval.yaml
+
+#### https://raw.githubusercontent.com/DreigoUndead/Gotham/gotham-console/workflow/Repository/Commit.yaml
+
+- If: operating != #undefined
+    - Result: Yes — D:\Projects\Mezhs/.docs/changes/current/prompt-clickable-region
+- If: gothamConsole = true
+    - Result: Yes — true
+
+<!-- /gotham-export:657865635F6664366165616165323863353439633939666563396434326662336139623132:80 -->
