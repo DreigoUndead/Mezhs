@@ -160,7 +160,8 @@ internal static class WorkflowTests
             TestWorkflowExport(directory, database);
             TestRestartAndEntryPoint(directory, database);
             TestScriptExecution(directory, database);
-            return "PASS: persisted responses, stable chat context, isolated agents, overrides, scoped variables, return, handlers, loops, repeated Read, Print, End, independent advancement, interactive session, bootstrap root validation, workflow export, restart confirmation, entry points, global script handlers, script arguments and output, missing-variable recovery.";
+            TestGlobalVariables(directory, database);
+            return "PASS: persisted responses, stable chat context, isolated agents, overrides, scoped and global variables, return, handlers, loops, repeated Read, Print, End, independent advancement, interactive session, bootstrap root validation, workflow export, restart confirmation, entry points, global script handlers, script arguments and output, missing-variable recovery.";
         }
         finally
         {
@@ -169,6 +170,63 @@ internal static class WorkflowTests
         }
     }
 
+
+    private static void TestGlobalVariables(string directory, string database)
+    {
+        var overrides = Path.Combine(directory, "global variables overrides");
+        Directory.CreateDirectory(overrides);
+        File.WriteAllText(Path.Combine(overrides, "global.yaml"), """
+            Global:
+              Variables: [project, workspace, operating]
+            Instructions:
+              - Set: workspace
+                Value: "[project]"
+              - Set: operating
+                Value: "#undefined"
+              - Execute: "[workflow]/global-variables.yaml"
+              - Print: "After return: [workspace]; [operating]"
+            """);
+        File.WriteAllText(Path.Combine(overrides, "global-variables.yaml"), """
+            - Set: local
+              Value: parent
+            - Execute: "[workflow]/global-child.yaml"
+              Set: taskName
+            - Print: "Task: [taskName]; local: [local]"
+            - Set: operating
+              Value: "[workspace]/.docs/changes/current/[taskName]"
+            - Read: "[operating]/specification.md"
+            - Do: Verify paths.
+            """);
+        File.WriteAllText(Path.Combine(overrides, "global-child.yaml"), """
+            - Set: local
+              Value: child
+            - Execute: "[workflow]/global-workspace.sh"
+              Arguments: "[project]"
+              Set: workspace
+            - Set: taskName
+              Value: task
+            - Return: taskName
+            """);
+        File.WriteAllText(Path.Combine(overrides, "global-workspace.sh"),
+            "printf '%s/worktree\\n' \"$1\"\n");
+        var task = Path.Combine(directory, "worktree", ".docs", "changes", "current", "task");
+        Directory.CreateDirectory(task);
+        File.WriteAllText(Path.Combine(task, "specification.md"), "Worktree specification.");
+        const string id = "global-variables";
+        var store = new WorkflowStore(database);
+        store.Start(id, directory, entryPoint: "global-variables.yaml");
+        store.Response(id, directory, null);
+        store.Response(id, overrides, null);
+        var pending = store.Response(id, "2", null);
+        Contains(pending, "Task: task; local: parent");
+        Contains(pending, "Worktree specification.");
+        Contains(pending, "Verify paths.");
+        var resumed = new WorkflowStore(database);
+        Contains(resumed.Resume(id), "Verify paths.");
+        var ended = resumed.Response(id, "1", "Verified");
+        Contains(ended, $"After return: {directory}/worktree; {directory}/worktree/.docs/changes/current/task");
+        Contains(ended, "Execution ended.");
+    }
 
     private static void TestScriptExecution(string directory, string database)
     {

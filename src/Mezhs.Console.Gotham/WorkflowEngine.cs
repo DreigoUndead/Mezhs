@@ -176,6 +176,10 @@ internal sealed class WorkflowEngine(WorkflowState state, Action<InstructionResu
 
     private void Set(ProcedureFrame frame, string name, string[] value)
     {
+        frame = state.Frames.FirstOrDefault(candidate =>
+            candidate.Global["Variables"] is JsonArray variables &&
+            variables.Any(variable => Instruction.Text(variable) == name)) ?? frame;
+
         if (name is "workflowRoot" or "projectWorkflowRoot")
         {
             if (value.Length != 1)

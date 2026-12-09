@@ -146,7 +146,12 @@ handlers are local to the procedure and visible to descendant procedures.
 Print supports variable substitution and works in ordinary instruction blocks
 and Global result handlers. Multiple Print instructions accumulate in order
 until the next AI prompt or execution end. They require no response.
-Set writes locally. Arguments initializes the local arguments variable, without inheriting arguments from a caller.
+Set writes locally unless the name is declared in an active procedure's
+Global.Variables list. Assignments to declared variables (including Execute
+Set targets) update the outermost declaring procedure's frame and remain
+visible after a child returns. Global declarations and values persist with
+the execution state; undeclared variables remain local. Arguments initializes
+the local arguments variable, without inheriting arguments from a caller.
 Return transfers a value to the named Set target in the caller.
 
 Bracketed variable references are expanded before use. Missing required values pause the current instruction, request a value and retain it for the execution; explicit comparisons with #undefined test for absence. A collection used in a Read or Execute path supplies ordered
