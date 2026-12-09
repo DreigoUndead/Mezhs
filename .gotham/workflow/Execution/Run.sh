@@ -12,7 +12,7 @@ export GOTHAM_PROJECT="$(cygpath -aw "$project")"
 export GOTHAM_BRANCH="$branch"
 export MSYS2_ARG_CONV_EXCL='*'
 
-powershell.exe -NoProfile -NonInteractive -Command '
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command '
     $ErrorActionPreference = "Stop"
     [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
     $start = Join-Path $env:GOTHAM_PROJECT ".gotham/scripts/instance-start.ps1"
