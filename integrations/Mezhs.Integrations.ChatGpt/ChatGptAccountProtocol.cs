@@ -223,6 +223,7 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
         result["conversation_mode"] = payload["conversation_mode"]?.DeepClone() ??
             new JsonObject { ["kind"] = "primary_assistant" };
         result["client_prepare_state"] = "none";
+        result["client_prepare_dispatch"] = "debounced";
         result["client_prepare_source"] = "composer_editor_state";
         result["partial_query"] = new JsonObject {
             ["id"] = message?["id"]?.DeepClone(),
