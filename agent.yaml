@@ -68,17 +68,17 @@ policies:
     limits:
       commandTimeoutSeconds: 120
 
-  development:
-    name: MEŽS Development
+  gotham:
+    name: Gotham
     connectionId: chatgpt-sub
     defaultModel: gpt-6-2-thinking::thinking-effort=extended
     instructions: |
       {mezhs_default}
       {mezhs_manual}
-      {mezhs_development}
+      {mezhs_gotham}
     messages:
       continue: |
-        Check whether any required actions or agent handoffs remain for your assigned role(s).
+        Continue interacting with the Gotham console.
     commands:
       allow:
         - SH
@@ -86,7 +86,7 @@ policies:
     environment:
       allow: []
     completion:
-      requireDone: true
+      requireDone: false
       requiredSuccessfulCommands: []
     limits:
       commandTimeoutSeconds: 120

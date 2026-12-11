@@ -35,7 +35,7 @@ function Write-InstanceJson([string]$Path, $Value) {
     try {
         for ($i = 0; $i -lt 10; $i++) {
             try {
-                if ([IO.File]::Exists($Path)) { [IO.File]::Replace($temp, $Path, $null) }
+                if ([IO.File]::Exists($Path)) { [IO.File]::Replace($temp, $Path, [NullString]::Value) }
                 else { [IO.File]::Move($temp, $Path) }
                 return
             } catch [IO.IOException] {

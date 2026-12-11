@@ -45,4 +45,4 @@ jobs:
           git -c user.name='github-actions[bot]' \
             -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -m 'chore(codegraph): regenerate graph' -- .agents/codegraph/graph.json
-          git push origin "HEAD:${GITHUB_REF}"
+          git push --force-with-lease="${GITHUB_REF}:$(git rev-parse HEAD^)" origin "HEAD:${GITHUB_REF}"

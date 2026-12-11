@@ -1,0 +1,8 @@
+- Do: |
+    If [workspace] exists, verify it is the intended task-owned worktree.
+    Remove its task-local chatgpt-auth.json symbolic link if present,
+    without touching the target or any original credential file.
+    If the destination is an ordinary file, stop and resolve ownership.
+    Do not follow links or remove other resources.
+
+- Execute: "[workflowPath]/Execution/WorkspaceRemove.yaml"

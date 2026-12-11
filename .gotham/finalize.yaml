@@ -1,0 +1,37 @@
+- Do: |
+    Fetch remote feature and task branch [branch]. Confirm feature exists
+    and the task revision matches the owner-approved changes. Do not
+    switch a shared checkout or modify main. If feature is missing, stop
+    and resolve the blocker with the owner.
+
+- Ask: "Has the approved task already been integrated into remote feature?"
+  Options: [Yes, No]
+  No:
+    - Do: |
+        Prepare a merge of the approved task revision into current remote
+        feature in an isolated worktree. Preserve existing feature changes.
+        Resolve conflicts without changing approved behavior.
+    - Ask: "Has the candidate changed materially after approval?"
+      Options: [Yes, No]
+      Yes:
+        - Execute: "[workflow]/Owner/Escalate.yaml"
+    - Do: |
+        Verify the integrated candidate using relevant checks for the task
+        and any conflict resolution. Do not bump VERSION, update release
+        metadata or create a release tag.
+    - Do: |
+        Push the verified integration revision to feature without force.
+        If remote feature advanced, reconcile and verify again before pushing.
+
+- Do: |
+    Verify that the approved task revision is an ancestor of remote feature
+    and that the integrated revision was published. Do not report success
+    or remove the task branch unless integration is verified.
+- Ask: "Is integration into remote feature verified?"
+  Options: [Yes, No]
+  No:
+    - Execute: "[workflow]/Owner/Escalate.yaml"
+    - End
+- Set: integrated
+  Value: feature
+- Return: integrated

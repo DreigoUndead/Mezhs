@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Mezhs.Browser;
+using Mezhs.Sqlite;
 
 namespace Mezhs.Services;
 
@@ -47,6 +48,8 @@ public sealed partial class ChatStore
                 FromCache INTEGER,
                 Validation TEXT,
                 ResponseShape TEXT,
+                RequestSummary TEXT,
+                ResponseSummary TEXT,
                 UNIQUE(EpochId, SessionId, RequestId, Hop)
             );
             CREATE INDEX IF NOT EXISTS IX_HttpRequests_Message ON IntegrationHttpRequests(MessageId, Id);
@@ -54,6 +57,8 @@ public sealed partial class ChatStore
 
         RecoverRequestHistoryStarts();
         using var connection = _database.Open();
+        SqliteDatabase.EnsureColumn(connection, "IntegrationHttpRequests", "RequestSummary", "TEXT");
+        SqliteDatabase.EnsureColumn(connection, "IntegrationHttpRequests", "ResponseSummary", "TEXT");
         using var command = connection.CreateCommand();
         command.CommandText = "SELECT Id, OwnerPid, OwnerStartedAt FROM IntegrationHttpCaptureEpochs WHERE ClosedAt IS NULL;";
         var ended = new List<string>();
@@ -168,12 +173,13 @@ public sealed partial class ChatStore
             {
                 Execute(connection, transaction, """
                     INSERT OR IGNORE INTO IntegrationHttpRequests
-                        (EpochId, SessionId, RequestId, Hop, StartedAt, MessageId, Method, Route, Category)
-                    VALUES ($epoch, $session, $request, $hop, $started, $message, $method, $route, $category);
+                        (EpochId, SessionId, RequestId, Hop, StartedAt, MessageId, Method, Route, Category, RequestSummary)
+                    VALUES ($epoch, $session, $request, $hop, $started, $message, $method, $route, $category, $summary);
                     """, [.. key, ("$started", startedAt), ("$message", NullableValue(observation.MessageId)),
                     ("$method", HistoryLabel(observation.Method, 12) ?? "OTHER"),
                     ("$route", HistoryLabel(observation.Route, 112) ?? "provider request"),
-                    ("$category", HistoryLabel(observation.Category, 24) ?? "request")]);
+                    ("$category", HistoryLabel(observation.Category, 24) ?? "request"),
+                    ("$summary", NullableValue(HistoryLabel(observation.RequestSummary, 384)))]);
             }
             else
             {
@@ -182,7 +188,9 @@ public sealed partial class ChatStore
                         MessageId = COALESCE(MessageId, $message), Status = COALESCE($status, Status),
                         MediaType = COALESCE($media, MediaType), Outcome = COALESCE($outcome, Outcome),
                         DurationMs = COALESCE($duration, DurationMs), FromCache = COALESCE($cache, FromCache),
-                        Validation = COALESCE($validation, Validation), ResponseShape = COALESCE($shape, ResponseShape)
+                        Validation = COALESCE($validation, Validation), ResponseShape = COALESCE($shape, ResponseShape),
+                        RequestSummary = COALESCE($requestSummary, RequestSummary),
+                        ResponseSummary = COALESCE($summary, ResponseSummary)
                     WHERE EpochId = $epoch AND SessionId = $session AND RequestId = $request AND Hop = $hop;
                     """, [.. key, ("$message", NullableValue(observation.MessageId)),
                     ("$status", NullableValue(observation.Status is >= 100 and <= 599 ? observation.Status : null)),
@@ -190,7 +198,9 @@ public sealed partial class ChatStore
                     ("$outcome", NullableValue(HistoryLabel(observation.Outcome, 36))),
                     ("$duration", NullableValue(observation.DurationMs)), ("$cache", NullableValue(observation.FromCache)),
                     ("$validation", NullableValue(HistoryLabel(observation.Validation, 48))),
-                    ("$shape", NullableValue(HistoryLabel(observation.ResponseShape, 48)))]);
+                    ("$shape", NullableValue(HistoryLabel(observation.ResponseShape, 48))),
+                    ("$requestSummary", NullableValue(HistoryLabel(observation.RequestSummary, 384))),
+                    ("$summary", NullableValue(HistoryLabel(observation.ResponseSummary, 384)))]);
             }
             transaction.Commit();
         }
@@ -224,7 +234,8 @@ public sealed partial class ChatStore
         using var command = connection.CreateCommand();
         command.CommandText = """
             SELECT r.Id, r.MessageId, e.ConnectionId, r.Method, r.Route, r.Category, r.StartedAt,
-                   r.DurationMs, r.Status, r.MediaType, r.Outcome, r.FromCache, r.Validation, r.ResponseShape
+                   r.DurationMs, r.Status, r.MediaType, r.Outcome, r.FromCache, r.Validation, r.ResponseShape,
+                   r.RequestSummary, r.ResponseSummary
             FROM IntegrationHttpRequests r
             JOIN IntegrationHttpCaptureEpochs e ON e.Id = r.EpochId
             LEFT JOIN Messages m ON m.MessageId = r.MessageId
@@ -245,7 +256,7 @@ public sealed partial class ChatStore
                     reader.GetString(4), reader.GetString(5), DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(6)),
                     reader.IsDBNull(7) ? null : reader.GetInt64(7), reader.IsDBNull(8) ? null : reader.GetInt32(8),
                     Text(reader, 9), Text(reader, 10), reader.IsDBNull(11) ? null : reader.GetBoolean(11),
-                    Text(reader, 12), Text(reader, 13)));
+                    Text(reader, 12), Text(reader, 13), Text(reader, 14), Text(reader, 15)));
         }
 
         command.CommandText = """
@@ -318,7 +329,8 @@ public sealed partial class ChatStore
 
 public sealed record IntegrationRequestEntry(long Id, string? MessageId, string ConnectionId,
     string Method, string Route, string Category, DateTimeOffset StartedAt, long? DurationMs,
-    int? Status, string? MediaType, string? Outcome, bool? FromCache, string? Validation, string? ResponseShape);
+    int? Status, string? MediaType, string? Outcome, bool? FromCache, string? Validation, string? ResponseShape,
+    string? RequestSummary, string? ResponseSummary);
 
 public sealed record IntegrationCaptureGap(string ConnectionId, DateTimeOffset From, DateTimeOffset Through);
 public sealed record IntegrationRequestPage(IReadOnlyList<IntegrationRequestEntry> Requests,
