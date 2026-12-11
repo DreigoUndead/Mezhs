@@ -23,4 +23,4 @@
 - Modified elements: existing CLI commands take an optional session ID and use the framework's existing nonzero exit handling.
 - Removed elements: the Gotham command wrapper that converted exceptions into successful string results.
 
-The SQLite schema and persisted MEŽS session keys stay compatible. The implementation at `7d916ddd` and `df95f236` is the draft candidate. Binding interactive answers to the prompt snapshot is a proposed correction for Development after owner plan approval.
+The SQLite schema and persisted MEŽS session keys stay compatible.

@@ -62,5 +62,7 @@ internal sealed class PendingInstruction
     }
 }
 
+internal sealed record WorkflowView(string Output, PendingInstruction? Pending, string StateToken);
+
 internal sealed record InstructionResult(
     string Source, string Action, string Instruction, string Outcome, string? Result);

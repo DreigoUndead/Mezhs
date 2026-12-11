@@ -38,5 +38,3 @@ Changing implicit session keys could disconnect existing MEŽS work. Compact out
 - Open a session interactively at the first of two numbered questions. Answer the first question from a second process so the session advances. Send the original terminal's response and verify the second question remains pending there and in the store until it is displayed and answered.
 - Verify that invalid paths, options, or missing `Do` results fail with a nonzero exit code. Verify that a valid `Do` failure is accepted and leaves the expected prompt.
 - Use records written by the previous binary to verify the MEŽS context order and the standalone directory fallback. Run the interpreter checks and complete the live Research path.
-
-The implementation already on the task branch is a draft candidate. Owner plan and code approvals are pending.

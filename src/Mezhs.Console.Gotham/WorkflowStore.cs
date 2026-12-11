@@ -35,7 +35,9 @@ internal sealed class WorkflowStore
             """);
     }
 
-    public string Start(string id, string filePath)
+    public string Start(string id, string filePath) => StartSession(id, filePath).Output;
+
+    internal WorkflowView StartSession(string id, string filePath)
     {
         var existing = Load(id);
         var path = WorkflowFiles.Resolve(filePath, null);
@@ -43,13 +45,13 @@ internal sealed class WorkflowStore
         {
             var state = Deserialize(existing);
             state.RestartFile = path;
-            Persist(id, existing, state, [], []);
-            return Display(state);
+            var stateToken = Persist(id, existing, state, [], []);
+            return CreateView(state, stateToken);
         }
         return Begin(id, existing, path);
     }
 
-    private string Begin(string id, string? existing, string path)
+    private WorkflowView Begin(string id, string? existing, string path)
     {
         var state = WorkflowEngine.StartState(path);
         return Run(id, existing, state, engine => engine.Start(), truncateAfter: -1,
@@ -57,16 +59,28 @@ internal sealed class WorkflowStore
     }
 
     public string Resume(string id, bool includePreviousOutput = true) =>
-        Display(ReadState(id), includePreviousOutput);
+        ReadSession(id, includePreviousOutput).Output;
 
-    internal PendingInstruction? GetPending(string id) => GetPending(ReadState(id));
+    internal WorkflowView ResumeSession(string id) => ReadSession(id, includePreviousOutput: false);
+
+    private WorkflowView ReadSession(string id, bool includePreviousOutput)
+    {
+        var stateToken = Require(id);
+        return CreateView(Deserialize(stateToken), stateToken, includePreviousOutput);
+    }
 
     private static PendingInstruction? GetPending(WorkflowState state) =>
         state.RestartFile is { } path ? RestartQuestion(path) : state.Pending;
 
-    public string Response(string id, string? response, string? result)
+    public string Response(string id, string? response, string? result) =>
+        RespondToSession(id, response, result).Output;
+
+    internal WorkflowView RespondToSession(string id, string? response, string? result, string? expectedState = null)
     {
         var existing = Require(id);
+        if (expectedState is not null && !string.Equals(existing, expectedState, StringComparison.Ordinal))
+            throw new InvalidOperationException("The workflow changed since this prompt was displayed. Review the current prompt.");
+
         var state = Deserialize(existing);
         if (state.RestartFile is { } path)
         {
@@ -75,8 +89,8 @@ internal sealed class WorkflowStore
             if (response != "2")
                 throw new ArgumentException("Select one of the displayed option numbers.");
             state.RestartFile = null;
-            Persist(id, existing, state, [], []);
-            return Display(state);
+            var stateToken = Persist(id, existing, state, [], []);
+            return CreateView(state, stateToken);
         }
         return Run(id, existing, state, engine => engine.Respond(response, result));
     }
@@ -87,7 +101,7 @@ internal sealed class WorkflowStore
         var state = Deserialize(existing);
         if (state.RestartFile is not null)
             throw new InvalidOperationException("Resolve the restart question first.");
-        return Run(id, existing, state, engine => engine.Execute(filePath));
+        return Run(id, existing, state, engine => engine.Execute(filePath)).Output;
     }
 
     public string StepBack(string id, int count = 1)
@@ -110,10 +124,10 @@ internal sealed class WorkflowStore
             throw new InvalidOperationException("The requested checkpoint is unavailable."));
         return Run(id, existing, restored, engine => engine.Restore(), truncateAfter: target,
             initial: new InstructionResult("Gotham", "StepBack", count.ToString(), "Complete",
-                $"Restored checkpoint {target}; external actions not undone."));
+                $"Restored checkpoint {target}; external actions not undone.")).Output;
     }
 
-    private string Run(string id, string? existing, WorkflowState state,
+    private WorkflowView Run(string id, string? existing, WorkflowState state,
         Func<WorkflowEngine, string> action, long? truncateAfter = null, InstructionResult? initial = null)
     {
         var results = new List<InstructionResult>();
@@ -124,14 +138,15 @@ internal sealed class WorkflowStore
             checkpoints.Add((snapshot.Position, JsonSerializer.Serialize(snapshot))));
         // Advance outside the write transaction; reads may perform network I/O.
         var output = action(engine);
-        Persist(id, existing, state, results, checkpoints, truncateAfter);
-        return output;
+        var stateToken = Persist(id, existing, state, results, checkpoints, truncateAfter);
+        return new WorkflowView(output, GetPending(state), stateToken);
     }
 
-    private void Persist(string id, string? existing, WorkflowState state,
+    private string Persist(string id, string? existing, WorkflowState state,
         IReadOnlyList<InstructionResult> results, IReadOnlyList<(long Position, string State)> checkpoints,
         long? truncateAfter = null)
     {
+        var stateToken = JsonSerializer.Serialize(state);
         using var connection = _database.Open();
         using var transaction = connection.BeginTransaction();
         using (var command = connection.CreateCommand())
@@ -141,7 +156,7 @@ internal sealed class WorkflowStore
                 ? "INSERT INTO workflow_executions(id, state) VALUES ($id, $state) ON CONFLICT(id) DO NOTHING;"
                 : "UPDATE workflow_executions SET state = $state WHERE id = $id AND state = $existing;";
             command.Parameters.AddWithValue("$id", id);
-            command.Parameters.AddWithValue("$state", JsonSerializer.Serialize(state));
+            command.Parameters.AddWithValue("$state", stateToken);
             if (existing is not null)
                 command.Parameters.AddWithValue("$existing", existing);
             if (command.ExecuteNonQuery() != 1)
@@ -187,6 +202,7 @@ internal sealed class WorkflowStore
             command.ExecuteNonQuery();
         }
         transaction.Commit();
+        return stateToken;
     }
 
     private string? Load(string id)
@@ -201,7 +217,11 @@ internal sealed class WorkflowStore
     private string Require(string id) => Load(id) ??
         throw new InvalidOperationException($"No workflow found for context '{id}'. Execute Start first.");
 
-    private WorkflowState ReadState(string id) => Deserialize(Require(id));
+    private static WorkflowView CreateView(WorkflowState state, string stateToken, bool includePreviousOutput = true)
+    {
+        var pending = GetPending(state);
+        return new WorkflowView(Display(state, pending, includePreviousOutput), pending, stateToken);
+    }
     private static WorkflowState Deserialize(string json) =>
         JsonSerializer.Deserialize<WorkflowState>(json) ?? throw new InvalidOperationException("Invalid stored workflow state.");
 
@@ -211,11 +231,9 @@ internal sealed class WorkflowStore
         Options = ["Yes, restart", "No, resume"]
     };
 
-    private static string Display(WorkflowState state, bool includePreviousOutput = true)
+    private static string Display(WorkflowState state, PendingInstruction? pending, bool includePreviousOutput)
     {
-        if (includePreviousOutput && state.RestartFile is null)
-            return state.LastOutput;
-        if (GetPending(state) is not { } pending)
+        if (pending is null || (includePreviousOutput && state.RestartFile is null))
             return state.LastOutput;
 
         var lines = pending.DisplayLines();

@@ -2,13 +2,19 @@ namespace Mezhs.Console.Gotham;
 
 internal static class WorkflowTests
 {
+    private sealed class InteractiveInput(Func<string> readLine) : TextReader
+    {
+        public override string ReadLine() => readLine();
+    }
+
     public static string Run()
     {
         var root = Path.Combine(Path.GetTempPath(), "gotham-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
         {
-            var store = new WorkflowStore(Path.Combine(root, "workflow.sqlite"));
+            var databasePath = Path.Combine(root, "workflow.sqlite");
+            var store = new WorkflowStore(databasePath);
             void Write(string name, string contents)
             {
                 var path = Path.Combine(root, name);
@@ -226,6 +232,41 @@ internal static class WorkflowTests
                 - Return
                 """);
             Has(Start("local", "local.yaml"), "parent");
+
+            Write("shared-session.yaml", """
+                - Ask: Approve the plan?
+                  Set: plan
+                  Options: [Approve plan, Reject plan]
+                - Ask: Publish the result?
+                  Set: publish
+                  Options: [Publish result, Hold result]
+                - Print: "plan=[plan], publish=[publish]"
+                """);
+            var sessionId = Guid.NewGuid();
+            var sessionKey = GothamApplication.SessionKey(sessionId);
+            Start(sessionKey, "shared-session.yaml");
+            var secondTerminal = new WorkflowStore(databasePath);
+            using var terminalOutput = new StringWriter();
+            var answers = new Queue<Func<string>>([
+                () => sessionId.ToString("N"),
+                () =>
+                {
+                    Has(terminalOutput.ToString(), "Approve the plan?");
+                    Has(secondTerminal.Response(sessionKey, "2", null), "Publish the result?");
+                    return "1";
+                },
+                () =>
+                {
+                    var refreshed = terminalOutput.ToString();
+                    Has(refreshed, "The workflow changed since this prompt was displayed.");
+                    Has(refreshed, "Publish the result?");
+                    Has(secondTerminal.Resume(sessionKey, includePreviousOutput: false), "Publish the result?");
+                    return "2";
+                }
+            ]);
+            using var terminalInput = new InteractiveInput(() => answers.Dequeue()());
+            GothamApplication.RunInteractive(store, terminalInput, terminalOutput);
+            Has(terminalOutput.ToString(), "plan=Reject plan, publish=Hold result");
 
             return "Gotham interpreter regression scenarios passed.";
         }

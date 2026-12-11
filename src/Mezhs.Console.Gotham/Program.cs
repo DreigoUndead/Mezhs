@@ -21,7 +21,7 @@ namespace Mezhs.Console.Gotham
             ? SessionKey(id)
             : throw new ArgumentException("Enter the 32-character Gotham session ID.");
 
-        private static string SessionKey(Guid id) => $"standalone-session:{id:N}";
+        internal static string SessionKey(Guid id) => $"standalone-session:{id:N}";
 
         private static WorkflowStore Store => new(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -50,17 +50,21 @@ namespace Mezhs.Console.Gotham
         [Command(Description = "Run interpreter regression tests.")]
         public override string Test() => WorkflowTests.Run();
 
-        internal static int RunInteractive()
+        internal static int RunInteractive() =>
+            RunInteractive(Store, global::System.Console.In, global::System.Console.Out);
+
+        internal static int RunInteractive(WorkflowStore store, TextReader input, TextWriter output)
         {
-            var input = global::System.Console.In;
-            var output = global::System.Console.Out;
-            var store = Store;
-            var id = OpenInteractiveSession(store, input, output);
-            if (id is null)
+            if (OpenInteractiveSession(store, input, output) is not { } session)
                 return 0;
 
-            while (store.GetPending(id) is { } pending)
+            var (id, current) = session;
+            while (true)
             {
+                output.WriteLine(current.Output);
+                if (current.Pending is not { } pending)
+                    return 0;
+
                 output.Write("Response: ");
                 output.Flush();
                 var response = input.ReadLine();
@@ -75,17 +79,17 @@ namespace Mezhs.Console.Gotham
                     if (result is null)
                         return 0;
                 }
-                try { output.WriteLine(store.Response(id, response, result)); }
+                try { current = store.RespondToSession(id, response, result, current.StateToken); }
                 catch (Exception ex)
                 {
                     output.WriteLine($"ERROR: {ex.Message}");
-                    output.WriteLine(store.Resume(id, includePreviousOutput: false));
+                    current = store.ResumeSession(id);
                 }
             }
-            return 0;
         }
 
-        private static string? OpenInteractiveSession(WorkflowStore store, TextReader input, TextWriter output)
+        private static (string Id, WorkflowView View)? OpenInteractiveSession(
+            WorkflowStore store, TextReader input, TextWriter output)
         {
             while (true)
             {
@@ -100,16 +104,14 @@ namespace Mezhs.Console.Gotham
                     if (Guid.TryParseExact(entry.Trim(), "N", out var sessionId))
                     {
                         var id = SessionKey(sessionId);
-                        output.WriteLine(store.Resume(id, includePreviousOutput: false));
-                        return id;
+                        return (id, store.ResumeSession(id));
                     }
 
                     var newSessionId = Guid.NewGuid();
                     var newId = SessionKey(newSessionId);
-                    var started = store.Start(newId, entry);
+                    var started = store.StartSession(newId, entry);
                     output.WriteLine($"Session ID: {newSessionId:N}");
-                    output.WriteLine(started);
-                    return newId;
+                    return (newId, started);
                 }
                 catch (Exception ex) { output.WriteLine($"ERROR: {ex.Message}"); }
             }
