@@ -29,6 +29,7 @@ await TestContinuationIdentityOnMismatchedStream();
 await TestProjectStream("g-p-test", false);
 await TestProjectStream("g-p-wrong", true);
 await TestUnsupportedContentDelta();
+await TestUnrelatedMetadataIgnored();
 await TestReusedDeltaChannel();
 await TestUnrelatedCompletedReply();
 await TestStreamWithAnalysisCompletesWithoutRead(false);
@@ -159,6 +160,19 @@ static async Task TestUnsupportedContentDelta()
     Verify(!host.Calls.Any(c => c.Method == "GET" && c.Path.StartsWith("/backend-api/conversation/")),
         "unsupported content delta was silently reconciled");
     Verify(host.Posts == 1, "unsupported content delta replayed the prompt");
+}
+
+static async Task TestUnrelatedMetadataIgnored()
+{
+    var host = new FakeHost { StreamReply = true, UnrelatedMetadata = true };
+    await using var integration = NewIntegration(host);
+    var result = await integration.PromptAsync(Chat(),
+        new PromptRequest(integration.CreateMessageId(), "unrelated metadata", "auto", []));
+    Verify(result.MessageId == "assistant-final" && result.Model == "served-model::thinking-effort=high",
+        "nested UI metadata changed the final reply attribution");
+    Verify(!host.Calls.Any(c => c.Method == "GET" && c.Path.StartsWith("/backend-api/conversation/")),
+        "unrelated nested metadata incorrectly triggered tool reconciliation");
+    Verify(host.Posts == 1, "unrelated metadata replayed the prompt");
 }
 
 static async Task TestReusedDeltaChannel()
@@ -595,7 +609,7 @@ sealed class FakeHost : IBrowserIntegrationHost
     public string AccountMarker = "test-account";
     public string StreamConversationId = "conv-1";
     public bool StreamReply, StreamAnalysis, HideStreamReplyViaPatch, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery;
-    public bool Workspace, UnsupportedContentDelta, UnrelatedReply, ReuseReplyChannel;
+    public bool Workspace, UnsupportedContentDelta, UnrelatedReply, ReuseReplyChannel, UnrelatedMetadata;
     public string? StreamProjectId;
     public Func<HttpTransportRequest, CancellationToken, Task>? BeforeStream;
     public int Posts;
@@ -699,6 +713,8 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
             status = "finished_successfully",
             content = new { content_type = "text", parts = new[] { "ignored provider diagnostic text" } }
         } } }));
+        if (host.UnrelatedMetadata)
+            Event("""{"v":{"message":{"author":{"role":"system"},"metadata":{"model_dil_v2":{"metadata":{"tool_name":"unrelated_ui","model_slug":"not-served"}}}}}}""");
         if (host.MalformedEvent)
             Event("{malformed-json");
         Event("""{"type":"message_marker","marker":"final_channel_token"}""");
