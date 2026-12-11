@@ -254,7 +254,7 @@ internal sealed class ChatGptStreamReply(string requestMessageId)
     private JsonObject? _message;
     private readonly StringBuilder _text = new();
     private int _channel;
-    private int _replyChannel;
+    private int? _replyChannel;
     private string? _path;
     private string? _operation;
     private string? _error;
@@ -294,15 +294,20 @@ internal sealed class ChatGptStreamReply(string requestMessageId)
         var metadata = ChatGptJson.Get(message, "metadata");
         var parent = ChatGptJson.String(metadata, "parent_id") ?? ChatGptJson.String(message, "parent_id");
         var streamingParent = ChatGptJson.String(metadata, "streaming_parent_id");
-        return (parent is not null && _turnNodes.Contains(parent)) ||
-            (streamingParent is not null && _turnNodes.Contains(streamingParent));
+        var id = ChatGptJson.String(message, "id");
+        return (parent is not null && parent != id && _turnNodes.Contains(parent)) ||
+            (streamingParent is not null && streamingParent != id && _turnNodes.Contains(streamingParent));
     }
 
     private void ObserveMessage(JsonElement message)
     {
         var id = ChatGptJson.String(message, "id");
         var sameReply = _message is not null && id is not null &&
-            id == (string?)_message["id"] && _channel == _replyChannel;
+            id == (string?)_message["id"];
+        // A new message on the same delta channel owns subsequent patches.
+        // Keep the prior candidate for validation but stop applying its deltas.
+        if (!sameReply && _channel == _replyChannel && id is not null)
+            _replyChannel = null;
         var belongs = BelongsToTurn(message);
         if (id is not null && belongs && _turnNodes.Add(id) && _turnNodes.Count > MaxTurnNodes)
         {
@@ -312,13 +317,12 @@ internal sealed class ChatGptStreamReply(string requestMessageId)
 
         // A recap, system node or tool message can establish ancestry, but is
         // not a candidate for the visible text response.
-        var type = ChatGptJson.String(ChatGptJson.Get(message, "content"), "content_type");
-        if (!ChatGptConversationState.IsVisibleAssistant(message) ||
-            type is not (null or "text" or "multimodal_text"))
+        if (!ChatGptConversationState.IsVisibleTextAssistant(message))
         {
             if (sameReply)
             {
                 _message = null;
+                _replyChannel = null;
                 _text.Clear();
                 _retracted = true;
             }
@@ -527,7 +531,7 @@ internal static class ChatGptConversationState
             ChatGptAccountFiles.FindSandboxPaths(text));
     }
 
-    internal static bool IsVisibleAssistant(JsonElement message)
+    internal static bool IsVisibleTextAssistant(JsonElement message)
     {
         if (ChatGptJson.String(message, "id") is null ||
             ChatGptJson.String(ChatGptJson.Get(message, "author"), "role") != "assistant")
@@ -540,17 +544,14 @@ internal static class ChatGptConversationState
         if (channel is not null && !channel.Equals("final", StringComparison.OrdinalIgnoreCase))
             return false;
         var recipient = ChatGptJson.String(message, "recipient");
-        return recipient is null || recipient.Equals("all", StringComparison.OrdinalIgnoreCase);
+        var type = ChatGptJson.String(ChatGptJson.Get(message, "content"), "content_type");
+        return (recipient is null || recipient.Equals("all", StringComparison.OrdinalIgnoreCase)) &&
+            type is null or "text" or "multimodal_text";
     }
 
-    internal static bool IsVisibleFinal(JsonElement message)
-    {
-        if (!IsVisibleAssistant(message) || ChatGptJson.String(message, "status") == "in_progress")
-            return false;
-        var type = ChatGptJson.String(ChatGptJson.Get(message, "content"), "content_type");
-        return (type is null or "text" or "multimodal_text") &&
-            ChatGptJson.MessageText(message) is not null;
-    }
+    internal static bool IsVisibleFinal(JsonElement message) =>
+        IsVisibleTextAssistant(message) && ChatGptJson.String(message, "status") != "in_progress" &&
+        ChatGptJson.MessageText(message) is not null;
 
     private static string CitedText(JsonElement message)
     {
