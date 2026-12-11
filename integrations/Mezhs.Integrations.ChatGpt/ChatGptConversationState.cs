@@ -70,7 +70,6 @@ internal sealed class ChatGptExecution
     public double? ReasoningStart { get; set; }
     public double? ReasoningEnd { get; set; }
     public bool ReasoningObserved { get; set; }
-    public bool AnalysisObserved { get; set; }
     public List<string> Tools { get; } = [];
 
     public void AddTool(string? tool)
@@ -104,8 +103,6 @@ internal sealed class ChatGptExecution
         var author = ChatGptJson.Get(message, "author");
         var role = ChatGptJson.String(author, "role")?.ToLowerInvariant();
         var metadata = ChatGptJson.Get(message, "metadata");
-        if (role == "assistant" && ChatGptJson.String(message, "channel") == "analysis")
-            AnalysisObserved = true;
         var recipient = ChatGptJson.String(message, "recipient");
         if (role == "assistant" && !string.IsNullOrWhiteSpace(recipient) &&
             !string.Equals(recipient, "all", StringComparison.OrdinalIgnoreCase))
@@ -143,7 +140,6 @@ internal sealed class ChatGptExecution
         else ThinkingEffort ??= other.ThinkingEffort;
         ReasoningStatus ??= other.ReasoningStatus;
         ReasoningObserved |= other.ReasoningObserved;
-        AnalysisObserved |= other.AnalysisObserved;
         if (other.ReasoningStart is not null) ReasoningStart = ReasoningStart is null
             ? other.ReasoningStart : Math.Min(ReasoningStart.Value, other.ReasoningStart.Value);
         if (other.ReasoningEnd is not null) ReasoningEnd = ReasoningEnd is null
@@ -216,7 +212,7 @@ internal sealed class ChatGptStreamState(
     {
         if (ConversationId is null ||
             (expectedConversationId is not null && ConversationId != expectedConversationId) ||
-            execution.Tools.Count > 0 || execution.AnalysisObserved)
+            execution.Tools.Count > 0)
             return null;
         var message = _reply.Complete();
         if (!ChatGptConversationState.IsVisibleFinal(message))
@@ -227,7 +223,7 @@ internal sealed class ChatGptStreamState(
         if (final.Tools.Count > 0)
             return null;
         execution.MergeFinal(final);
-        return ChatGptConversationState.CreateReply(message, [message], null, execution, null);
+        return ChatGptConversationState.CreateReply(message, [message], null, execution);
     }
 
     private static string? FindConversationId(JsonElement value)
@@ -372,8 +368,7 @@ internal sealed class ChatGptStreamReply(string requestMessageId)
 
 internal sealed record ChatGptConversationResult(
     string Text, string ParentMessageId, string? ProjectId, string? Model,
-    IReadOnlyDictionary<string, string> Files, IReadOnlyList<string> SandboxPaths,
-    string? Analysis);
+    IReadOnlyDictionary<string, string> Files, IReadOnlyList<string> SandboxPaths);
 
 internal static class ChatGptConversationState
 {
@@ -411,11 +406,6 @@ internal static class ChatGptConversationState
         if (assistant.ValueKind != JsonValueKind.Object)
             return null;
 
-        var analysis = string.Join("\n\n", replies.Where(m =>
-            ChatGptJson.String(ChatGptJson.Get(m, "author"), "role") == "assistant" &&
-            ChatGptJson.String(m, "channel") == "analysis")
-            .Select(ChatGptJson.MessageText).Where(x => x is not null).Reverse()).Trim();
-        var analysisText = analysis.Length == 0 ? null : analysis;
         var resultExecution = new ChatGptExecution();
         foreach (var m in messages) resultExecution.ObserveMessage(m);
 
@@ -426,13 +416,13 @@ internal static class ChatGptConversationState
             ?? resultExecution.ThinkingEffort;
         execution.MergeFinal(resultExecution);
         return CreateReply(assistant, replies, ChatGptJson.String(conversation, "gizmo_id"),
-            execution, analysisText,
+            execution,
             ChatGptJson.String(ChatGptJson.Get(messages[^1], "metadata"), "resolved_model_slug"));
     }
 
     internal static ChatGptConversationResult CreateReply(JsonElement assistant,
         IReadOnlyList<JsonElement> messages, string? projectId, ChatGptExecution execution,
-        string? analysis, string? fallbackModel = null)
+        string? fallbackModel = null)
     {
         var files = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var message in messages)
@@ -442,7 +432,7 @@ internal static class ChatGptConversationState
             : ChatGptModelSelection.Id(resolved, execution.ThinkingEffort);
         var text = CitedText(assistant);
         return new(text, ChatGptJson.String(assistant, "id")!, projectId, model, files,
-            ChatGptAccountFiles.FindSandboxPaths(text), analysis);
+            ChatGptAccountFiles.FindSandboxPaths(text));
     }
 
     internal static bool IsVisibleAssistant(JsonElement message)
