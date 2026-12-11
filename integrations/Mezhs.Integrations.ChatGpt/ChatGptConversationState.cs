@@ -208,14 +208,14 @@ internal sealed class ChatGptStreamState(
         }
     }
 
-    public ChatGptConversationResult? TryGetReply()
+    public ChatGptConversationResult? TryGetReply(out string? recoveryReason)
     {
         if (ConversationId is null)
             throw new BrowserStreamProtocolException("ChatGPT stream did not provide a conversation ID.");
         if (expectedConversationId is not null && ConversationId != expectedConversationId)
             throw new BrowserStreamProtocolException("ChatGPT stream returned an unexpected conversation ID.");
 
-        var message = _reply.Complete(_streamComplete);
+        var message = _reply.Complete(_streamComplete, out recoveryReason);
         if (message.ValueKind != JsonValueKind.Object)
             return null;
 
@@ -225,7 +225,10 @@ internal sealed class ChatGptStreamState(
         // Tool artifacts may exist on other turn nodes; retain reconciliation
         // until their streamed representation has been verified.
         if (execution.Tools.Count > 0)
+        {
+            recoveryReason = "tool artifacts require reconciliation";
             return null;
+        }
         var project = ChatGptJson.String(ChatGptJson.Get(message, "metadata"), "gizmo_id");
         return ChatGptConversationState.CreateReply(message, [message], project, execution);
     }
@@ -279,8 +282,8 @@ internal sealed class ChatGptStreamReply(string requestMessageId)
             return;
         }
         if (_message is not null && _channel == _replyChannel &&
-            value.ValueKind != JsonValueKind.Undefined && !Apply(_path, _operation, value))
-            throw new BrowserStreamProtocolException("ChatGPT stream contains an unsupported or invalid final-message delta.");
+            value.ValueKind != JsonValueKind.Undefined)
+            Apply(_path, _operation, value);
     }
 
     private bool BelongsToTurn(JsonElement message)
@@ -348,15 +351,26 @@ internal sealed class ChatGptStreamReply(string requestMessageId)
         "reasoning_start_time" or "reasoning_end_time" or "is_visually_hidden_from_conversation" or
         "content_references" or "attachments" or "tool_name" or "tool_invoked";
 
-    private bool Apply(string? path, string? operation, JsonElement value)
+    private void Apply(string? path, string? operation, JsonElement value)
+    {
+        if (!TryApply(path, operation, value))
+            throw new BrowserStreamProtocolException(
+                $"ChatGPT stream contains an unsupported or invalid final-message delta: path={DiagnosticField(path)}, operation={DiagnosticField(operation)}, valueType={value.ValueKind}.");
+    }
+
+    private static string DiagnosticField(string? value) =>
+        value is null ? "<missing>" : JsonSerializer.Serialize(value.Length > 256 ? value[..256] : value);
+
+    private bool TryApply(string? path, string? operation, JsonElement value)
     {
         if (operation == "patch" && value.ValueKind == JsonValueKind.Array)
         {
             foreach (var patch in value.EnumerateArray())
-                if (ChatGptJson.Get(patch, "p") is not { ValueKind: JsonValueKind.String } target ||
-                    !Apply(target.GetString(), ChatGptJson.String(patch, "o"),
-                        ChatGptJson.Get(patch, "v")))
-                    return false;
+            {
+                var target = ChatGptJson.Get(patch, "p");
+                Apply(target.ValueKind == JsonValueKind.String ? target.GetString() : null,
+                    ChatGptJson.String(patch, "o"), ChatGptJson.Get(patch, "v"));
+            }
             return true;
         }
         if (path == "/message/content/parts/0")
@@ -425,21 +439,26 @@ internal sealed class ChatGptStreamReply(string requestMessageId)
         return true;
     }
 
-    public JsonElement Complete(bool streamComplete)
+    public JsonElement Complete(bool streamComplete, out string? recoveryReason)
     {
+        recoveryReason = null;
         if (_message is null)
         {
             if (streamComplete && !_retracted)
                 throw new BrowserStreamProtocolException("ChatGPT completed the stream without a visible reply belonging to the submitted turn.");
+            recoveryReason = _retracted ? "final reply was retracted" : "stream ended without a final reply";
             return default;
         }
         ((JsonArray)_message["content"]!["parts"]!)[0] = _text.ToString();
         var message = JsonSerializer.SerializeToElement(_message);
         if (!BelongsToTurn(message))
             throw new BrowserStreamProtocolException("ChatGPT stream final message does not belong to the submitted turn.");
-        return ChatGptConversationState.IsVisibleFinal(message) &&
-            ChatGptJson.String(message, "status") == "finished_successfully" &&
-            ChatGptJson.True(message, "end_turn") ? message : default;
+        recoveryReason = !ChatGptConversationState.IsVisibleTextAssistant(message) ? "final reply is not visible"
+            : ChatGptJson.String(message, "status") != "finished_successfully" ? "final reply status is not finished_successfully"
+            : !ChatGptJson.True(message, "end_turn") ? "final reply is missing end_turn=true"
+            : ChatGptJson.MessageText(message) is null ? "final reply has no text"
+            : null;
+        return recoveryReason is null ? message : default;
     }
 }
 

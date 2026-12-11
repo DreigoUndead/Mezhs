@@ -95,11 +95,15 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
         ? null : new(HttpMethod.Get, ConversationPath(ConversationId));
     public override bool PollConversation => false;
 
-    public override PromptResult? CompleteStream()
+    public override PromptResult? CompleteStream(out string? recoveryReason)
     {
-        var reply = stream.TryGetReply();
-        if (reply is null || (projectId is not null && reply.ProjectId is null))
+        var reply = stream.TryGetReply(out recoveryReason);
+        if (reply is null) return null;
+        if (projectId is not null && reply.ProjectId is null)
+        {
+            recoveryReason = "project ID missing from stream";
             return null;
+        }
         return MapReply(reply);
     }
 
