@@ -1,4 +1,4 @@
-name: Temporary ChatGPT stream protocol verification
+name: Temporary ChatGPT stream protocol verification (reviewed)
 on:
   push:
     branches:
