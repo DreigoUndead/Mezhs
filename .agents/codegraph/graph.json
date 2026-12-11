@@ -1197,6 +1197,14 @@
     {
       "from": 53,
       "to": {
+        "type": "external",
+        "name": "node:crypto"
+      },
+      "raw": "node:crypto"
+    },
+    {
+      "from": 53,
+      "to": {
         "type": "file",
         "path": 52
       },
@@ -3465,6 +3473,14 @@
         "name": "Mezhs.Browser"
       },
       "raw": "Mezhs.Browser"
+    },
+    {
+      "from": 126,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Sqlite"
+      },
+      "raw": "Mezhs.Sqlite"
     },
     {
       "from": 126,
@@ -8084,6 +8100,14 @@
         "path": 43
       },
       "raw": "../../electron/session-network-history"
+    },
+    {
+      "from": 315,
+      "to": {
+        "type": "file",
+        "path": 53
+      },
+      "raw": "../../integrations/Mezhs.Integrations.ChatGpt/browser/modules/entry.js"
     },
     {
       "from": 322,
