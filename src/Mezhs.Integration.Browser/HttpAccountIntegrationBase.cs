@@ -53,6 +53,7 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
         if (send.Definition.Format is HttpResultFormat.ServerSentEvents or HttpResultFormat.Ndjson)
         {
             var streamFinished = false;
+            string? recoveryReason = null;
             try
             {
                 await http.CallStreamAsync(send.Definition, send.Request, turn.ObserveEvent,
@@ -72,17 +73,18 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
                 if (turn.Conversation is null)
                     throw new InvalidOperationException(
                         "Stream failed after submission; delivery may have succeeded, so the turn must not be resent.", error);
+                recoveryReason = $"stream interrupted ({error.GetType().Name})";
                 Report(new("waiting", "Stream interrupted; reconciling existing conversation."));
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            var completed = streamFinished ? turn.CompleteStream() : null;
+            var completed = streamFinished ? turn.CompleteStream(out recoveryReason) : null;
             if (completed is not null) result = completed;
             else
             {
                 var conversation = turn.Conversation ?? throw new InvalidOperationException(
                     "Provider did not return a conversation id. The submission outcome is uncertain and must not be replayed.");
-                Report(new("retrieving", "Retrieving final response."));
+                Report(new("retrieving", $"Retrieving final response: {recoveryReason ?? "provider requires conversation reconciliation"}."));
                 result = turn.PollConversation
                     ? await http.PollAsync(conversation, null, turn.ObserveConversation,
                         turn.PollIntervalMs, turn.InactivityTimeoutMs, turn.TimeoutMessage, cancellationToken)

@@ -31,7 +31,7 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
     private readonly ChatContext chat;
     private readonly PromptRequest request;
     private readonly bool isNew;
-    private readonly string? projectId, workspace, accountMarker;
+    private readonly string? projectId, accountMarker;
     private readonly ChatGptModelSelection selection;
     private readonly string sessionId = Guid.NewGuid().ToString();
     private readonly ChatGptExecution execution;
@@ -40,13 +40,12 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
     private ChatGptConversationResult? final;
 
     internal ChatGptAccountProtocol(ChatContext chat, PromptRequest request, bool isNew,
-        string? projectId, string? workspace, string? accountMarker)
+        string? projectId, string? accountMarker)
     {
         this.chat = chat;
         this.request = request;
         this.isNew = isNew;
         this.projectId = projectId;
-        this.workspace = workspace;
         this.accountMarker = accountMarker;
         selection = ChatGptModelSelection.Parse(request.Model);
         execution = new() {
@@ -96,14 +95,25 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
         ? null : new(HttpMethod.Get, ConversationPath(ConversationId));
     public override bool PollConversation => false;
 
-    public override PromptResult? CompleteStream() =>
-        projectId is null && stream.TryGetReply() is { } reply ? MapReply(reply) : null;
+    public override PromptResult? CompleteStream(out string? recoveryReason)
+    {
+        var reply = stream.TryGetReply(out recoveryReason);
+        if (reply is null) return null;
+        if (projectId is not null && reply.ProjectId is null)
+        {
+            recoveryReason = "project ID missing from stream";
+            return null;
+        }
+        return MapReply(reply);
+    }
 
     public override (PromptResult? Result, bool Active, string? ProgressKey) ObserveConversation(JsonElement value) =>
         (ChatGptConversationState.Inspect(value, request.MessageId, execution) is { } reply ? MapReply(reply) : null, false, null);
 
     private PromptResult MapReply(ChatGptConversationResult reply)
     {
+        if (projectId is not null && !string.Equals(reply.ProjectId, projectId, StringComparison.Ordinal))
+            throw new BrowserStreamProtocolException("ChatGPT returned an unexpected project ID.");
         final = reply;
         Report(new("completed", execution.CompletionDetail()));
         return new PromptResult(reply.Text, reply.ParentMessageId, reply.Model ?? request.Model ?? "default",
@@ -121,10 +131,6 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
             artifacts = await ChatGptAccountFiles.DownloadAsync(http, reply.Files, ConversationId!,
                 reply.ParentMessageId, reply.SandboxPaths, Report, token);
         }
-        if (projectId is not null && !string.Equals(reply.ProjectId, projectId, StringComparison.Ordinal))
-            throw new InvalidOperationException($"ChatGPT created the chat outside project '{workspace}'.");
-        if (string.IsNullOrWhiteSpace(reply.ParentMessageId))
-            throw new InvalidOperationException("ChatGPT did not return the final assistant message id.");
         return result with { Files = artifacts };
     }
 

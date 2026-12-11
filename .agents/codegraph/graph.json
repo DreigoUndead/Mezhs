@@ -1086,14 +1086,6 @@
       "from": 47,
       "to": {
         "type": "external",
-        "name": "System.Net.Http"
-      },
-      "raw": "System.Net.Http"
-    },
-    {
-      "from": 47,
-      "to": {
-        "type": "external",
         "name": "System.Text"
       },
       "raw": "System.Text"
