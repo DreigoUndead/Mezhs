@@ -96,8 +96,15 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
         ? null : new(HttpMethod.Get, ConversationPath(ConversationId));
     public override bool PollConversation => false;
 
-    public override PromptResult? CompleteStream() =>
-        projectId is null && stream.TryGetReply() is { } reply ? MapReply(reply) : null;
+    public override PromptResult? CompleteStream()
+    {
+        var reply = stream.TryGetReply();
+        if (reply is null || (projectId is not null && reply.ProjectId is null))
+            return null;
+        if (projectId is not null && !string.Equals(reply.ProjectId, projectId, StringComparison.Ordinal))
+            throw new BrowserStreamProtocolException("ChatGPT stream returned an unexpected project ID.");
+        return MapReply(reply);
+    }
 
     public override (PromptResult? Result, bool Active, string? ProgressKey) ObserveConversation(JsonElement value) =>
         (ChatGptConversationState.Inspect(value, request.MessageId, execution) is { } reply ? MapReply(reply) : null, false, null);

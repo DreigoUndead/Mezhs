@@ -175,10 +175,12 @@ internal sealed class ChatGptStreamState(
     private readonly ChatGptStreamReply _reply = new(requestMessageId);
     private bool _thinking;
     private bool _responding;
+    private bool _streamComplete;
 
     public void OnEvent(string data)
     {
-        if (string.IsNullOrWhiteSpace(data) || data == "[DONE]") return;
+        if (string.IsNullOrWhiteSpace(data)) return;
+        if (data == "[DONE]") { _streamComplete = true; return; }
         JsonDocument document;
         try { document = JsonDocument.Parse(data); }
         catch (JsonException)
@@ -189,6 +191,7 @@ internal sealed class ChatGptStreamState(
         using (document)
         {
         var value = document.RootElement;
+        if (ChatGptJson.String(value, "type") == "message_stream_complete") _streamComplete = true;
         if (ConversationId is null) ConversationId = FindConversationId(value);
         _reply.Observe(value);
         execution.ObserveStream(value);
@@ -210,11 +213,16 @@ internal sealed class ChatGptStreamState(
 
     public ChatGptConversationResult? TryGetReply()
     {
-        if (ConversationId is null ||
-            (expectedConversationId is not null && ConversationId != expectedConversationId) ||
-            execution.Tools.Count > 0)
+        if (ConversationId is null)
+            throw new BrowserStreamProtocolException("ChatGPT stream did not provide a conversation ID.");
+        if (expectedConversationId is not null && ConversationId != expectedConversationId)
+            throw new BrowserStreamProtocolException("ChatGPT stream returned an unexpected conversation ID.");
+
+        var message = _reply.Complete(_streamComplete);
+        // Tool artifacts may exist on other turn nodes. Until their streamed
+        // representation is verified, reconcile tool turns to preserve downloads.
+        if (execution.Tools.Count > 0)
             return null;
-        var message = _reply.Complete();
         if (!ChatGptConversationState.IsVisibleFinal(message))
             return null;
 
@@ -223,7 +231,8 @@ internal sealed class ChatGptStreamState(
         if (final.Tools.Count > 0)
             return null;
         execution.MergeFinal(final);
-        return ChatGptConversationState.CreateReply(message, [message], null, execution);
+        var project = ChatGptJson.String(ChatGptJson.Get(message, "metadata"), "gizmo_id");
+        return ChatGptConversationState.CreateReply(message, [message], project, execution);
     }
 
     private static string? FindConversationId(JsonElement value)
@@ -240,17 +249,20 @@ internal sealed class ChatGptStreamState(
 internal sealed class ChatGptStreamReply(string requestMessageId)
 {
     private const int MaxTextLength = 8 * 1024 * 1024;
+    private const int MaxTurnNodes = 10000;
+    private readonly HashSet<string> _turnNodes = new(StringComparer.Ordinal) { requestMessageId };
     private JsonObject? _message;
     private readonly StringBuilder _text = new();
     private int _channel;
     private int _replyChannel;
     private string? _path;
     private string? _operation;
-    private bool _unsupported;
+    private string? _error;
+    private bool _retracted;
 
     public void Observe(JsonElement frame)
     {
-        if (_unsupported || frame.ValueKind != JsonValueKind.Object)
+        if (_error is not null || frame.ValueKind != JsonValueKind.Object)
             return;
         if (ChatGptJson.Get(frame, "c") is { ValueKind: JsonValueKind.Number } channel &&
             channel.TryGetInt32(out var number))
@@ -261,7 +273,8 @@ internal sealed class ChatGptStreamReply(string requestMessageId)
             message = ChatGptJson.Get(frame, "message");
         else
         {
-            // Delta v1 omits fields that repeat from the previous delta.
+            // Delta v1 reuses omitted envelope fields. A patch batch carries
+            // its own paths, so it does not depend on the previous outer path.
             if (ChatGptJson.Get(frame, "p") is { ValueKind: JsonValueKind.String } path)
                 _path = path.GetString();
             _operation = ChatGptJson.String(frame, "o") ?? _operation;
@@ -272,38 +285,81 @@ internal sealed class ChatGptStreamReply(string requestMessageId)
             return;
         }
         if (_message is not null && _channel == _replyChannel &&
-            value.ValueKind != JsonValueKind.Undefined)
-            _unsupported = !Apply(_path, _operation, value);
+            value.ValueKind != JsonValueKind.Undefined && !Apply(_path, _operation, value))
+            _error = "ChatGPT stream contains an unsupported or invalid final-message delta.";
+    }
+
+    private bool BelongsToTurn(JsonElement message)
+    {
+        var metadata = ChatGptJson.Get(message, "metadata");
+        var parent = ChatGptJson.String(metadata, "parent_id") ?? ChatGptJson.String(message, "parent_id");
+        var streamingParent = ChatGptJson.String(metadata, "streaming_parent_id");
+        return (parent is not null && _turnNodes.Contains(parent)) ||
+            (streamingParent is not null && _turnNodes.Contains(streamingParent));
     }
 
     private void ObserveMessage(JsonElement message)
     {
-        var matchesTurn = ParentId(message) == requestMessageId &&
-            ChatGptConversationState.IsVisibleAssistant(message);
-        if (!matchesTurn)
+        var id = ChatGptJson.String(message, "id");
+        var sameReply = _message is not null && id is not null &&
+            id == (string?)_message["id"] && _channel == _replyChannel;
+        var belongs = BelongsToTurn(message);
+        if (id is not null && belongs && _turnNodes.Add(id) && _turnNodes.Count > MaxTurnNodes)
         {
-            _unsupported = _message is not null && _channel == _replyChannel;
+            _error = "ChatGPT stream exceeded the turn ancestry limit.";
+            return;
+        }
+
+        // A recap, system node or tool message can establish ancestry, but is
+        // not a candidate for the visible text response.
+        var type = ChatGptJson.String(ChatGptJson.Get(message, "content"), "content_type");
+        if (!ChatGptConversationState.IsVisibleAssistant(message) ||
+            type is not (null or "text" or "multimodal_text"))
+        {
+            if (sameReply)
+            {
+                _message = null;
+                _text.Clear();
+                _retracted = true;
+            }
+            return;
+        }
+        if (!belongs)
+        {
+            if (sameReply)
+                _error = "ChatGPT stream changed the final message ancestry.";
             return;
         }
 
         var parts = ChatGptJson.Get(ChatGptJson.Get(message, "content"), "parts");
         if (parts.ValueKind != JsonValueKind.Array || parts.GetArrayLength() != 1 ||
-            parts[0].ValueKind != JsonValueKind.String ||
-            (_message is not null && (_replyChannel != _channel ||
-                ChatGptJson.String(message, "id") != (string?)_message["id"])))
+            parts[0].ValueKind != JsonValueKind.String)
         {
-            _unsupported = true;
+            _error = "ChatGPT stream final message has an unsupported content structure.";
+            return;
+        }
+        if (_message is not null && !sameReply)
+        {
+            _error = "ChatGPT stream contains multiple visible reply candidates.";
             return;
         }
         _message = JsonSerializer.Deserialize<JsonObject>(message)!;
         _replyChannel = _channel;
         _text.Clear();
-        _unsupported = !Append(parts[0]);
+        _retracted = false;
+        if (!Append(parts[0]))
+            _error = "ChatGPT stream final text exceeds its size limit.";
     }
+
+    private static bool ConsumedMetadata(string name) => name is
+        "parent_id" or "streaming_parent_id" or "gizmo_id" or "model_slug" or
+        "resolved_model_slug" or "thinking_effort" or "reasoning_status" or
+        "reasoning_start_time" or "reasoning_end_time" or "is_visually_hidden_from_conversation" or
+        "content_references" or "attachments" or "tool_name" or "tool_invoked";
 
     private bool Apply(string? path, string? operation, JsonElement value)
     {
-        if (path == "" && operation == "patch" && value.ValueKind == JsonValueKind.Array)
+        if (operation == "patch" && value.ValueKind == JsonValueKind.Array)
         {
             foreach (var patch in value.EnumerateArray())
                 if (ChatGptJson.Get(patch, "p") is not { ValueKind: JsonValueKind.String } target ||
@@ -312,29 +368,61 @@ internal sealed class ChatGptStreamReply(string requestMessageId)
                     return false;
             return true;
         }
-        if (path == "/message/content/parts/0" && operation == "append")
-            return Append(value);
-        if (operation is not ("add" or "replace") || path is null ||
-            value.ValueKind == JsonValueKind.Undefined)
-            return false;
         if (path == "/message/content/parts/0")
         {
-            _text.Clear();
+            if (operation is "add" or "replace") _text.Clear();
+            else if (operation != "append") return false;
             return Append(value);
         }
 
         const string prefix = "/message/";
-        if (!path.StartsWith(prefix, StringComparison.Ordinal))
+        if (path is null || !path.StartsWith(prefix, StringComparison.Ordinal))
             return false;
         var field = path[prefix.Length..];
-        if (field is "status" or "end_turn" or "channel" or "recipient" or "weight" or "metadata")
-            _message![field] = JsonSerializer.Deserialize<JsonNode>(value);
-        else if (field.StartsWith("metadata/", StringComparison.Ordinal) &&
-            !field["metadata/".Length..].Contains('/') && _message!["metadata"] is JsonObject metadata)
-            metadata[field["metadata/".Length..]] = JsonSerializer.Deserialize<JsonNode>(value);
-        else
+        if (field == "metadata")
+        {
+            if (value.ValueKind != JsonValueKind.Object) return false;
+            if (operation is "add" or "replace")
+                _message!["metadata"] = new JsonObject();
+            else if (operation != "append") return false;
+            if (_message!["metadata"] is null) _message["metadata"] = new JsonObject();
+            if (_message["metadata"] is not JsonObject metadata) return false;
+            foreach (var property in value.EnumerateObject())
+                if (ConsumedMetadata(property.Name))
+                    metadata[property.Name] = JsonSerializer.Deserialize<JsonNode>(property.Value);
+            return true;
+        }
+        if (field.StartsWith("metadata/", StringComparison.Ordinal))
+        {
+            var name = field["metadata/".Length..];
+            // Ignore unrelated provider UI metadata, including nested DIL
+            // deltas. Never silently discard mutations of consumed fields.
+            if (!ConsumedMetadata(name.Split('/')[0])) return true;
+            if (name.Contains('/') || value.ValueKind == JsonValueKind.Undefined) return false;
+            if (_message!["metadata"] is null) _message["metadata"] = new JsonObject();
+            if (_message["metadata"] is not JsonObject metadata) return false;
+            if (operation is "add" or "replace")
+                metadata[name] = JsonSerializer.Deserialize<JsonNode>(value);
+            else if (operation == "append" && name is ("content_references" or "attachments") &&
+                value.ValueKind == JsonValueKind.Array)
+            {
+                if (metadata[name] is null) metadata[name] = new JsonArray();
+                if (metadata[name] is not JsonArray array) return false;
+                foreach (var item in value.EnumerateArray())
+                    array.Add(JsonSerializer.Deserialize<JsonNode>(item));
+            }
+            else return false;
+            return true;
+        }
+        if (operation is not ("add" or "replace") || value.ValueKind == JsonValueKind.Undefined)
             return false;
-        return true;
+        if (field is "status" or "end_turn" or "channel" or "recipient" or "weight" or
+            "parent_id" or "author" or "attachments")
+        {
+            _message![field] = JsonSerializer.Deserialize<JsonNode>(value);
+            return true;
+        }
+        return false;
     }
 
     private bool Append(JsonElement value)
@@ -346,24 +434,28 @@ internal sealed class ChatGptStreamReply(string requestMessageId)
         return true;
     }
 
-    public JsonElement Complete()
+    public JsonElement Complete(bool streamComplete)
     {
-        if (_unsupported || _message is null ||
-            _message["content"] is not JsonObject content ||
-            content["parts"] is not JsonArray { Count: 1 } parts)
+        if (_error is not null)
+            throw new BrowserStreamProtocolException(_error);
+        if (_message is null)
+        {
+            if (streamComplete && !_retracted)
+                throw new BrowserStreamProtocolException("ChatGPT completed the stream without a visible reply belonging to the submitted turn.");
             return default;
+        }
+        if (_message["content"] is not JsonObject content ||
+            content["parts"] is not JsonArray { Count: 1 } parts)
+            throw new BrowserStreamProtocolException("ChatGPT stream final message has an invalid content structure.");
 
         parts[0] = _text.ToString();
         var message = JsonSerializer.SerializeToElement(_message);
-        return ParentId(message) == requestMessageId &&
-            ChatGptConversationState.IsVisibleFinal(message) &&
+        if (!BelongsToTurn(message))
+            throw new BrowserStreamProtocolException("ChatGPT stream final message does not belong to the submitted turn.");
+        return ChatGptConversationState.IsVisibleFinal(message) &&
             ChatGptJson.String(message, "status") == "finished_successfully" &&
             ChatGptJson.True(message, "end_turn") ? message : default;
     }
-
-    private static string? ParentId(JsonElement message) =>
-        ChatGptJson.String(ChatGptJson.Get(message, "metadata"), "parent_id") ??
-        ChatGptJson.String(message, "parent_id");
 }
 
 internal sealed record ChatGptConversationResult(
