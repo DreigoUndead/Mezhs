@@ -26,6 +26,10 @@ await TestOverlappingModelSelections();
 await TestStreamReply(false);
 await TestStreamReply(true);
 await TestContinuationIdentityOnMismatchedStream();
+await TestProjectStream("g-p-test", false);
+await TestProjectStream("g-p-wrong", true);
+await TestUnsupportedContentDelta();
+await TestUnrelatedCompletedReply();
 await TestStreamWithAnalysisCompletesWithoutRead(false);
 await TestStreamWithAnalysisCompletesWithoutRead(true);
 await TestPatchedStreamVisibilityRevalidated();
@@ -110,16 +114,66 @@ static async Task TestContinuationIdentityOnMismatchedStream()
 {
     var host = new FakeHost { StreamReply = true, StreamConversationId = "unexpected-conversation" };
     await using var integration = NewIntegration(host);
-    var result = await integration.PromptAsync(Chat(continuation: true),
-        new PromptRequest(integration.CreateMessageId(), "continue existing conversation", "auto", []));
-    Verify(result.MessageId == "assistant-final", "mismatched stream conversation did not reconcile the exact turn");
-    var reads = host.Calls.Where(c => c.Method == "GET" &&
-        c.Path.StartsWith("/backend-api/conversation/", StringComparison.Ordinal)).ToArray();
-    Verify(reads.Length == 1 && reads[0].Path == "/backend-api/conversation/conv-1",
-        "mismatched stream conversation ID changed the existing conversation read target");
-    Verify(result.RemoteChatUrl == "https://chatgpt.com/c/conv-1",
-        "continuation result changed the original conversation identity");
-    Verify(host.Posts == 1, "conversation identity reconciliation replayed the prompt");
+    try
+    {
+        await integration.PromptAsync(Chat(continuation: true),
+            new PromptRequest(integration.CreateMessageId(), "continue existing conversation", "auto", []));
+        throw new Exception("mismatched conversation unexpectedly completed");
+    }
+    catch (BrowserStreamProtocolException error) when (error.Message.Contains("unexpected conversation ID")) { }
+    Verify(!host.Calls.Any(c => c.Method == "GET" && c.Path.StartsWith("/backend-api/conversation/")),
+        "conversation identity mismatch triggered a conversation read");
+    Verify(host.Posts == 1, "conversation identity mismatch replayed the prompt");
+}
+
+static async Task TestProjectStream(string projectId, bool mismatch)
+{
+    var host = new FakeHost { StreamReply = true, Workspace = true, StreamProjectId = projectId };
+    await using var integration = NewIntegration(host);
+    try
+    {
+        var result = await integration.PromptAsync(Chat(),
+            new PromptRequest(integration.CreateMessageId(), "project turn", "auto", []));
+        Verify(!mismatch && result.MessageId == "assistant-final", "wrong project stream was accepted");
+    }
+    catch (BrowserStreamProtocolException error) when (mismatch && error.Message.Contains("unexpected project ID")) { }
+    Verify(host.Calls.Any(c => c.Method == "POST" && c.Path == "/backend-api/conversation/init"),
+        "project creation was not exercised");
+    Verify(!host.Calls.Any(c => c.Method == "GET" && c.Path.StartsWith("/backend-api/conversation/")),
+        "project identity present in stream still triggered a conversation read");
+    Verify(host.Posts == 1, "project stream replayed the prompt");
+}
+
+static async Task TestUnsupportedContentDelta()
+{
+    var host = new FakeHost { StreamReply = true, UnsupportedContentDelta = true };
+    await using var integration = NewIntegration(host);
+    try
+    {
+        await integration.PromptAsync(Chat(),
+            new PromptRequest(integration.CreateMessageId(), "unsupported delta", "auto", []));
+        throw new Exception("unsupported content delta unexpectedly completed");
+    }
+    catch (BrowserStreamProtocolException error) when (error.Message.Contains("final-message delta")) { }
+    Verify(!host.Calls.Any(c => c.Method == "GET" && c.Path.StartsWith("/backend-api/conversation/")),
+        "unsupported content delta was silently reconciled");
+    Verify(host.Posts == 1, "unsupported content delta replayed the prompt");
+}
+
+static async Task TestUnrelatedCompletedReply()
+{
+    var host = new FakeHost { StreamReply = true, UnrelatedReply = true };
+    await using var integration = NewIntegration(host);
+    try
+    {
+        await integration.PromptAsync(Chat(),
+            new PromptRequest(integration.CreateMessageId(), "unrelated reply", "auto", []));
+        throw new Exception("unrelated response unexpectedly completed");
+    }
+    catch (BrowserStreamProtocolException error) when (error.Message.Contains("belonging to the submitted turn")) { }
+    Verify(!host.Calls.Any(c => c.Method == "GET" && c.Path.StartsWith("/backend-api/conversation/")),
+        "unrelated completed reply was silently reconciled");
+    Verify(host.Posts == 1, "unrelated completed reply replayed the prompt");
 }
 
 static async Task TestStreamWithAnalysisCompletesWithoutRead(bool followUp)
@@ -503,7 +557,7 @@ static async Task TestUploadRejectsStaleSseProcessingEvent()
 
 static ChatGptAccountIntegration NewIntegration(FakeHost host, IntegrationLimits? limits = null) =>
     new(new IntegrationConnection("account", "Account", "chatgpt-web-account",
-        new Dictionary<string,string?>(), limits), host);
+        host.Workspace ? new Dictionary<string,string?> { ["workspace"] = "Test" } : new Dictionary<string,string?>(), limits), host);
 
 static ChatContext Chat(Action<IntegrationActivity>? report = null, bool continuation = false, string id = "chat") =>
     new(id, "account", continuation ? "conv-1" : null,
@@ -526,6 +580,8 @@ sealed class FakeHost : IBrowserIntegrationHost
     public string AccountMarker = "test-account";
     public string StreamConversationId = "conv-1";
     public bool StreamReply, StreamAnalysis, HideStreamReplyViaPatch, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery;
+    public bool Workspace, UnsupportedContentDelta, UnrelatedReply;
+    public string? StreamProjectId;
     public Func<HttpTransportRequest, CancellationToken, Task>? BeforeStream;
     public int Posts;
     public List<HttpTransportRequest> Calls { get; } = [];
@@ -634,27 +690,64 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         Event("""{"v":{"message":{"author":{"role":"assistant"},"metadata":{"model_slug":"served-model","thinking_effort":"high","reasoning_start_time":100.25,"reasoning_end_time":103.75}}}}""");
         if (host.StreamReply)
         {
-            Event(JsonSerializer.Serialize(new { p = "", o = "add", c = 2, v = new { message = new {
+            // Sanitized structural reconstruction of the live captures: hidden
+            // turn ancestry, optional recap, indirect final parent, omitted
+            // delta fields and provider UI metadata patches.
+            Event(JsonSerializer.Serialize(new { p = "", o = "add", c = 0, v = new { message = new {
+                id = "hidden-system", author = new { role = "system" },
+                content = new { content_type = "text", parts = new[] { "hidden" } },
+                metadata = new { parent_id = req.TurnMessageId, is_visually_hidden_from_conversation = true }
+            } } }));
+            Event(JsonSerializer.Serialize(new { p = "", o = "add", c = 1, v = new { message = new {
+                id = "hidden-context", author = new { role = "system" },
+                content = new { content_type = "model_editable_context" },
+                metadata = new { parent_id = "hidden-system", is_visually_hidden_from_conversation = true }
+            } } }));
+            if (host.StreamAnalysis)
+                Event(JsonSerializer.Serialize(new { p = "", o = "add", c = 2, v = new { message = new {
+                    id = "recap", author = new { role = "assistant" }, channel = (string?)null,
+                    status = "finished_successfully", end_turn = false, weight = 1,
+                    recipient = "all", content = new { content_type = "reasoning_recap", content = "Worked briefly" },
+                    metadata = new { parent_id = "hidden-context", streaming_parent_id = req.TurnMessageId }
+                } } }));
+            var parent = host.UnrelatedReply ? "unrelated" : host.StreamAnalysis ? "recap" : "hidden-context";
+            Event(JsonSerializer.Serialize(new { p = "", o = "add", c = 3, v = new { message = new {
                 id = "assistant-final", author = new { role = "assistant" }, channel = "final",
                 status = "in_progress", content = new { content_type = "text", parts = new[] { "" } },
-                metadata = new { parent_id = req.TurnMessageId, model_slug = "served-model",
-                    thinking_effort = "high" }
+                metadata = new { parent_id = parent, streaming_parent_id = host.UnrelatedReply ? "unrelated" :
+                    host.StreamAnalysis ? "recap" : req.TurnMessageId, model_slug = "served-model",
+                    thinking_effort = "high", gizmo_id = host.StreamProjectId }
             } } }));
             Event("""{"p":"/message/content/parts/0","o":"append","v":"Hello"}""");
             Event("""{"v":" world"}""");
+            if (host.UnsupportedContentDelta)
+                Event("""{"p":"/message/content/parts/1","o":"append","v":"unexpected"}""");
             if (!host.IncompleteStream)
+            {
                 Event("""
-                    {"p":"","o":"patch","v":[
+                    {"o":"patch","v":[
                         {"p":"/message/content/parts/0","o":"append","v":"! \uE200cite\uE202turn0search0\uE201"},
-                        {"p":"/message/metadata/content_references","o":"add","v":[{"matched_text":"\uE200cite\uE202turn0search0\uE201","alt":"[Example](https://example.org)"}]},
-                        {"p":"/message/status","o":"replace","v":"finished_successfully"},
-                        {"p":"/message/end_turn","o":"replace","v":true}
+                        {"p":"/message/metadata/model_dil_v2/constants","o":"append","v":{"0":"Hello world!"}},
+                        {"p":"/message/metadata/model_dil_v2/fallbackMarkdown","o":"append","v":"!"},
+                        {"p":"/message/metadata/content_references","o":"add","v":[]}
                     ]}
                     """);
+                Event("""
+                    {"v":[
+                        {"p":"/message/metadata/content_references","o":"append","v":[{"matched_text":"\uE200cite\uE202turn0search0\uE201","alt":"[Example](https://example.org)"}]},
+                        {"p":"/message/status","o":"replace","v":"finished_successfully"},
+                        {"p":"/message/end_turn","o":"replace","v":true},
+                        {"p":"/message/metadata","o":"append","v":{"can_save":true,"is_complete":true,"finish_details":{"type":"stop"}}}
+                    ]}
+                    """);
+                Event("""{"p":"/message/metadata/conversation_followup_suggestions_eligible","o":"replace","v":true}""");
+            }
             if (host.HideStreamReplyViaPatch)
                 Event("""{"p":"/message/metadata/is_visually_hidden_from_conversation","o":"add","v":true}""");
             if (host.HideStreamReply)
-                Event("""{"p":"","o":"add","c":2,"v":{"message":{"id":"assistant-final","author":{"role":"assistant"},"weight":0}}}""");
+                Event("""{"p":"","o":"add","c":3,"v":{"message":{"id":"assistant-final","author":{"role":"assistant"},"weight":0}}}""");
+            if (!host.IncompleteStream)
+                Event("""{"type":"message_stream_complete"}""");
         }
         if (host.InterruptAfterId)
             throw new InvalidOperationException("Stream interrupted after conversation id.");
@@ -664,6 +757,10 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
     private HttpTransportResponse Http(HttpTransportRequest req)
     {
         var path = req.Path;
+        if (path.StartsWith("/backend-api/gizmos/snorlax/sidebar", StringComparison.Ordinal))
+            return new(200, """{"items":[{"gizmo":{"id":"g-p-test","display":{"name":"Test"}}}]}""");
+        if (path == "/backend-api/conversation/init")
+            return new(200, """{}""");
         if (path == "/backend-api/files")
             return new(200, """{"file_id":"file-1","upload_url":"https://test.blob.core.windows.net/container/name","upload_headers":{"x-ms-meta-test":"ok"}}""");
         if (path == "/backend-api/files/process_upload_stream")
