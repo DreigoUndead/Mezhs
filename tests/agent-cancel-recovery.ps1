@@ -26,7 +26,7 @@ using Mezhs.Agent.Models;
 using Mezhs.Agent.Persistence;
 using Mezhs.Agent.Policy;
 using Mezhs.Agent.Services;
-using Mezhs.Executor;
+using Mezhs.Console.Executor;
 using Mezhs.Sqlite;
 
 var root = args[0];

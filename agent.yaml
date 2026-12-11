@@ -90,3 +90,26 @@ policies:
       requiredSuccessfulCommands: []
     limits:
       commandTimeoutSeconds: 120
+
+  gotham:
+    name: Gotham
+    connectionId: chatgpt-sub
+    defaultModel: gpt-6-2-thinking::thinking-effort=extended
+    instructions: |
+      {mezhs_default}
+      {mezhs_manual}
+      {mezhs_gotham}
+    messages:
+      continue: |
+        Continue interacting with the Gotham console.
+    commands:
+      allow:
+        - SH
+        - ATTACH
+    environment:
+      allow: []
+    completion:
+      requireDone: false
+      requiredSuccessfulCommands: []
+    limits:
+      commandTimeoutSeconds: 120

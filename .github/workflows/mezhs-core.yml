@@ -44,6 +44,8 @@ jobs:
 
       - name: Build .NET solution
         run: dotnet build Mezhs.sln -c Release --nologo
+      - name: Gotham workflow interpreter regressions
+        run: dotnet run --project src/Mezhs.Console.Gotham -c Release --no-build -- Test
 
       - name: V2 typed integration and admission contracts
         shell: pwsh
@@ -87,6 +89,8 @@ jobs:
         shell: pwsh
         run: |
           pwsh -NoProfile -File tests/agent-protocol-result.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pwsh -NoProfile -File tests/executor-lifecycle.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pwsh -NoProfile -File tests/diagnostics-architecture.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

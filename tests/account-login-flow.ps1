@@ -246,8 +246,6 @@ static async Task TestStaleConversationRecoveryAsync(string root)
         remoteParentMessageId: "old-parent", restoreConversation: true, reportActivity: stages.Add);
     var result = await integration.PromptWithRecoveryAsync(
         chat, new PromptRequest(integration.CreateMessageId(), "new question", "served-test", []));
-    Assert(stages.Count(stage => stage.Detail == "Applying ChatGPT model selection.") >= 1,
-        "Model preference diagnostics must be retained for actual preference updates.");
     Assert(stages.Count(stage => stage.State == "warning" && stage.Detail?.Contains("local history") == true) == 1,
         "Safe restoration must report a warning exactly once.");
 
@@ -801,8 +799,6 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
                 return await Result<TResult>(response);
             }
         }
-        if (request.Path.StartsWith("/backend-api/settings/user_last_used_model_config", StringComparison.Ordinal))
-            return Result<TResult>(new HttpTransportResponse(200, "", "application/json"));
         if (request.Path == "/backend-api/conversation/init")
             return Result<TResult>(new HttpTransportResponse(200,
                 """{"default_model_slug":"served-test"}""", "application/json"));

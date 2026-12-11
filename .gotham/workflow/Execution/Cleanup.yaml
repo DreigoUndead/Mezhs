@@ -1,0 +1,9 @@
+- Read: "[projectPath]/.gotham/docs/routine/IsolatedInstance.md"
+
+- Do: |
+    Inspect the test evidence and stop only the identified isolated
+    instance. Execute:
+      powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "[projectPath]/.gotham/scripts/instance-cleanup.ps1" -InstanceId "[arguments]"
+
+    Verify Removed. Preserve evidence and never stop the owner's running
+    application or delete its resources.

@@ -1,215 +1,103 @@
 using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
 
 namespace Mezhs.Console.Gotham;
 
-internal sealed record Instruction(WorkflowAction Action, JsonObject Data)
+internal sealed record Instruction(string Action, JsonObject Data)
 {
-    private static readonly WorkflowAction[] Actions =
-    [
-        new PromptAction("Do", ["Complete", "Fail"], requireResult: true),
-        new PromptAction("Ask", ["Yes", "No", "Other"]),
-        new SetAction(), new IfAction(), new LoopAction(), new ReadAction(),
-        new ExecuteAction(), new ReturnAction(), new EndAction(), new PrintAction(), new ExportAction()
-    ];
-
-    public string Value => Text(Data[Action.Name]);
+    private static readonly HashSet<string> Actions = new(StringComparer.Ordinal)
+    {
+        "Ask", "Do", "Set", "If", "Execute", "Return", "End", "Loop", "Read", "Print", "Global"
+    };
 
     public static Instruction Parse(JsonNode? node)
     {
         var data = node switch
         {
             JsonObject mapping => mapping,
-            JsonValue scalar => new JsonObject { [Text(scalar)] = "" },
-            _ => throw new FormatException("Invalid instruction.")
+            JsonValue scalar => new JsonObject { [Text(scalar)] = null },
+            _ => throw new FormatException("An instruction must be a mapping or action name.")
         };
-
-        var candidates = Actions.Where(action => data.ContainsKey(action.Name)).ToArray();
-        var action = candidates.SingleOrDefault(candidate =>
-            candidates.All(other => other == candidate || candidate.Properties.Contains(other.Name)))
-            ?? throw new FormatException("Each instruction must contain exactly one action.");
-        return new Instruction(action, data);
+        var names = data.Select(pair => pair.Key).Where(Actions.Contains).ToArray();
+        // Set is an assignment target of Ask and Execute as well as a standalone action.
+        if (names.Contains("Ask") || names.Contains("Execute"))
+            names = names.Where(name => name != "Set").ToArray();
+        if (names.Length != 1)
+            throw new FormatException("Each instruction must contain exactly one action.");
+        var instruction = new Instruction(names[0], data);
+        instruction.Validate();
+        return instruction;
     }
 
+    public string Value => Data[Action] is null ? "" : Text(Data[Action]);
+    public string? Property(string name) => Data[name] is { } value ? Text(value) : null;
+    public bool Flag(string name) => Property(name) switch
+    {
+        null or "false" or "False" => false,
+        "true" or "True" => true,
+        _ => throw new FormatException($"{name} must be true or false.")
+    };
     public static string Text(JsonNode? node) =>
-        node is JsonValue scalar && scalar.TryGetValue<string>(out var text) ? text
-            : throw new FormatException("Expected a scalar instruction value.");
-
+        node is JsonValue scalar && scalar.TryGetValue<string>(out var value)
+            ? value : throw new FormatException("Expected a scalar value.");
     public static string[] Values(JsonNode node) =>
         node is JsonArray array ? array.Select(Text).ToArray() : [Text(node)];
 
-    public string[] Options(WorkflowEngine engine, string[] defaults) =>
-        Data["Options"] switch
-        {
-            null => defaults,
-            JsonObject source => WorkflowFiles.DirectoryNames(
-                engine.Expand(Text(source["Root"])),
-                engine.Expand(Text(source["Directories"])))
-                .Concat(source["Append"] is JsonNode append ? Values(append) : [])
-                .Distinct(StringComparer.Ordinal).ToArray(),
-            var options => Values(options)
-        };
-}
+    public string[] Options => Data["Options"] is { } options ? Values(options) :
+        Action == "Do" ? ["Complete", "Fail"] :
+        Action == "Ask" && !Data.ContainsKey("Set") ? ["Yes", "No", "Unknown"] : [];
 
-internal abstract class WorkflowAction(string name)
-{
-    public string Name { get; } = name;
-    public virtual string[] Properties => [];
-
-    public abstract void Execute(WorkflowEngine engine, Instruction instruction);
-
-    public virtual void Respond(WorkflowEngine engine, Instruction instruction, string prompt,
-        string outcome, string? result) =>
-        throw new InvalidOperationException($"{Name} does not accept a response.");
-
-    public virtual void OnReturn(WorkflowEngine engine, Instruction instruction, string source,
-        string[]? value) =>
-        throw new InvalidOperationException($"{Name} does not invoke a procedure.");
-}
-
-internal sealed class PromptAction(string name, string[] defaults, bool requireResult = false)
-    : WorkflowAction(name)
-{
-    public override void Execute(WorkflowEngine engine, Instruction instruction) =>
-        engine.Pause(engine.Expand(instruction.Value), instruction.Options(engine, defaults), requireResult);
-
-    public override void Respond(WorkflowEngine engine, Instruction instruction, string prompt,
-        string outcome, string? result)
+    private void Validate()
     {
-        if (requireResult && string.IsNullOrWhiteSpace(result))
-            throw new ArgumentException($"A {Name} response requires a result description.");
-        engine.Complete(instruction, prompt, outcome, result);
-    }
-}
-
-internal sealed class SetAction() : WorkflowAction("Set")
-{
-    public override void Execute(WorkflowEngine engine, Instruction instruction)
-    {
-        if (instruction.Data["Value"] is JsonNode assigned)
+        if (Action == "Global")
         {
-            var values = Instruction.Values(assigned).Select(engine.Expand).ToArray();
-            engine.Set(instruction.Value, values);
-            engine.Complete(instruction, instruction.Value, "Complete", string.Join(", ", values));
+            if (Data.Count != 1 || Data[Action] is not JsonArray declarations)
+                throw new FormatException("Global requires a list of declarations.");
+            foreach (var node in declarations)
+            {
+                var declaration = Parse(node);
+                if (declaration.Action == "Set" ||
+                    declaration.Action == "Ask" && declaration.Data.ContainsKey("Set"))
+                    continue;
+                if (declaration.Value != "Any" ||
+                    !declaration.Data.Any(pair => pair.Key != declaration.Action && pair.Value is JsonArray))
+                    throw new FormatException("Global requires Set, Ask with Set, or an action Any handler.");
+            }
             return;
         }
 
-        engine.Pause(engine.Expand(Instruction.Text(instruction.Data["Question"])),
-            instruction.Options(engine, []));
+        if (Action is not ("End" or "Loop" or "Return") && string.IsNullOrWhiteSpace(Value))
+            throw new FormatException($"{Action} requires a value.");
+        var properties = Action switch
+        {
+            "Ask" => new[] { "Set", "Options", "Default", "Validate", "Nullable" },
+            "Do" => new[] { "Options" },
+            "Set" => new[] { "Value", "Validate", "Nullable" },
+            "Execute" => new[] { "Arguments", "Set", "Validate", "Nullable" },
+            _ => Array.Empty<string>()
+        };
+        foreach (var pair in Data)
+        {
+            if (pair.Key == Action || properties.Contains(pair.Key))
+                continue;
+            if (pair.Value is not JsonArray block)
+                throw new FormatException($"Unsupported {Action} property '{pair.Key}'.");
+            ValidateList(block);
+        }
+        if (Data.ContainsKey("Validate") && Property("Validate") is not ("ValidLocalDir" or "ValidGitLocalDir"))
+            throw new FormatException($"Unknown validator '{Property("Validate")}'.");
+        if (Data.ContainsKey("Nullable"))
+            _ = Flag("Nullable");
+        if (Data.ContainsKey("Options"))
+        {
+            var options = Options;
+            if (options.Length == 0 || options.Distinct(StringComparer.Ordinal).Count() != options.Length)
+                throw new FormatException("Options must contain distinct values.");
+        }
     }
 
-    public override void Respond(WorkflowEngine engine, Instruction instruction, string prompt,
-        string outcome, string? result)
+    public static void ValidateList(JsonArray list)
     {
-        engine.Set(instruction.Value, [outcome]);
-        engine.Complete(instruction, prompt, outcome, result);
-    }
-}
-
-internal sealed class IfAction() : WorkflowAction("If")
-{
-    private static readonly Regex Comparison = new(@"^\s*(.+?)\s*(!=|=)\s*(.*?)\s*$");
-
-    public override void Execute(WorkflowEngine engine, Instruction instruction)
-    {
-        var value = instruction.Value;
-        var match = Comparison.Match(value);
-        if (!match.Success)
-            throw new FormatException($"Invalid comparison '{value}'.");
-        var left = match.Groups[1].Value.Trim();
-        var actual = left.StartsWith('[') ? engine.Expand(left) : string.Join(", ", engine.Lookup(left));
-        var expected = engine.Expand(match.Groups[3].Value);
-        var equal = string.Equals(actual, expected, StringComparison.Ordinal);
-        var passed = match.Groups[2].Value == "=" ? equal : !equal;
-        engine.Complete(instruction, engine.Expand(value), passed ? "Yes" : "No", actual);
-    }
-}
-
-internal sealed class PrintAction() : WorkflowAction("Print")
-{
-    public override void Execute(WorkflowEngine engine, Instruction instruction)
-    {
-        var text = engine.Expand(instruction.Value);
-        engine.Print(text);
-        engine.Complete(instruction, text, "Complete", null);
-    }
-}
-
-internal sealed class ExportAction() : WorkflowAction("Export")
-{
-    public override void Execute(WorkflowEngine engine, Instruction instruction)
-    {
-        var path = engine.Expand(instruction.Value);
-        var heading = engine.Expand(instruction.Data["Heading"] is JsonNode headingNode
-            ? Instruction.Text(headingNode) : "Workflow results");
-        var details = engine.Expand(instruction.Data["Details"] is JsonNode detailsNode
-            ? Instruction.Text(detailsNode) : "");
-        engine.Export(path, heading, details);
-        engine.Print($"Exported workflow results to {path}.");
-        engine.Complete(instruction, path, "Complete", null);
-    }
-}
-
-internal sealed class ReadAction() : WorkflowAction("Read")
-{
-    public override void Execute(WorkflowEngine engine, Instruction instruction)
-    {
-        var file = WorkflowFiles.Read(instruction.Value, engine.Lookup);
-        engine.Print($"--- {file.Path} ---");
-        engine.Print(file.Content);
-        engine.Complete(instruction, engine.Expand(instruction.Value), "Complete", file.Path);
-    }
-}
-
-internal sealed class ExecuteAction() : WorkflowAction("Execute")
-{
-    public override string[] Properties => ["Set"];
-
-    public override void Execute(WorkflowEngine engine, Instruction instruction)
-    {
-        var file = WorkflowFiles.Read(instruction.Value, engine.Lookup);
-        var child = WorkflowFiles.Parse(file.Path, file.Content);
-        if (instruction.Data["Arguments"] is JsonNode arguments)
-            child.Variables["arguments"] = [engine.Expand(Instruction.Text(arguments))];
-        engine.Call(child);
-    }
-
-    public override void OnReturn(WorkflowEngine engine, Instruction instruction, string source,
-        string[]? value)
-    {
-        if (instruction.Data["Set"] is JsonNode target && value is not null)
-            engine.Set(Instruction.Text(target), value);
-        engine.Complete(instruction, engine.Expand(instruction.Value), "Complete",
-            value is null ? source : string.Join(", ", value));
-    }
-}
-
-internal sealed class LoopAction() : WorkflowAction("Loop")
-{
-    public override void Execute(WorkflowEngine engine, Instruction instruction)
-    {
-        engine.Record(instruction, engine.Expand(instruction.Value), "Complete", null);
-        engine.Loop();
-    }
-}
-
-internal sealed class ReturnAction() : WorkflowAction("Return")
-{
-    public override void Execute(WorkflowEngine engine, Instruction instruction)
-    {
-        var value = instruction.Value;
-        var returned = string.IsNullOrEmpty(value) ? null : engine.Lookup(value);
-        engine.Record(instruction, engine.Expand(value), "Complete",
-            returned is null ? null : string.Join(", ", returned));
-        engine.Return(returned);
-    }
-}
-
-internal sealed class EndAction() : WorkflowAction("End")
-{
-    public override void Execute(WorkflowEngine engine, Instruction instruction)
-    {
-        engine.Record(instruction, engine.Expand(instruction.Value), "Complete", null);
-        engine.End();
+        foreach (var item in list)
+            _ = Parse(item);
     }
 }

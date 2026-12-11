@@ -1,5 +1,5 @@
 using Mezhs.Agent.Persistence;
-using Mezhs.Executor;
+using Mezhs.Console.Executor;
 
 namespace Mezhs.Agent.Services;
 
