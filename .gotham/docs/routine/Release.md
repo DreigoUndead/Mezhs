@@ -5,16 +5,22 @@ version, changelog entry and tag.
 
 ## Release rules
 
-- One completed, owner-approved task produces one release
-  version, regardless of its commits, fixes or review cycles.
+- Completed, owner-approved tasks are integrated into `feature`.
+  Task finalization does not create a release, version bump or tag.
+- Publish releases from `feature` to `main` only with explicit owner
+  approval of the release candidate. One approved release produces one
+  version, regardless of the number of integrated tasks.
 - Planning-only changes do not create a release.
 - Do not modify [VERSION](../../../VERSION) or
   [CHANGELOG.md](../../../CHANGELOG.md) in development commits.
 - Propose a bump type (MAJOR, MINOR or PATCH), but determine
   the actual version from the latest `main` at release time.
 - Include all release metadata in the release commit.
-- Publish main and its v<version> release tag atomically.
-- Never increment the version twice for the same task.
+- Integrate the approved feature revision into the latest main without
+  overwriting either branch; verify the release candidate.
+- Publish main and its v<version> release tag atomically without force.
+- Keep feature as a persistent branch. Do not delete it after release.
+- Never increment the version twice for the same release.
 - Announce releases only after verified publication.
 
 Use semantic versioning appropriate to the project.
@@ -32,8 +38,7 @@ Follow the existing [Changelog](../../../CHANGELOG.md) format.
 Add the newest release at the top, after the introduction,
 using a version and release date.
 
-Describe the complete released task, not individual commits
-or intermediate fixes.
+Describe the complete release, not individual commits or intermediate fixes.
 
 Use relevant sections:
 

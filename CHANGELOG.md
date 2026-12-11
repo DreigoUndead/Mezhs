@@ -1,6 +1,6 @@
 # Changelog
 
-This changelog records project releases. One approved implementation merge creates one release version. Earlier work is recorded in Git history.
+This changelog records project releases. One explicitly approved release creates one release version. Task integrations into feature do not create releases. Earlier work is recorded in Git history.
 
 ## [0.16.0] - 2026-12-07
 

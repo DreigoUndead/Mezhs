@@ -1,26 +1,37 @@
-- Read: "[projectPath]/.gotham/docs/routine/Release.md"
-- Do: "Fetch current remote main and release tags."
-- Ask: "Has the approved task already been integrated into remote main?"
-  Options: ["Yes","No","Unknown"]
+- Do: |
+    Fetch remote feature and task branch [branch]. Confirm feature exists
+    and the task revision matches the owner-approved changes. Do not
+    switch a shared checkout or modify main. If feature is missing, stop
+    and resolve the blocker with the owner.
+
+- Ask: "Has the approved task already been integrated into remote feature?"
+  Options: [Yes, No]
   No:
-    - Do: "Confirm the candidate matches the owner-approved changes."
-    - Do: "Resolve integration conflicts without changing approved behavior."
+    - Do: |
+        Prepare a merge of the approved task revision into current remote
+        feature in an isolated worktree. Preserve existing feature changes.
+        Resolve conflicts without changing approved behavior.
     - Ask: "Has the candidate changed materially after approval?"
-      Options: ["Yes","No","Unknown"]
+      Options: [Yes, No]
       Yes:
         - Execute: "[workflow]/Owner/Escalate.yaml"
-    - Execute: "[workflow]/Repository/Commit.yaml"
-    - Do: "Determine the next release version from current remote main."
-    - Do: "Prepare the release commit separately from the operating branch, including updated VERSION and CHANGELOG.md."
-    - Do: "Verify the release revision and metadata."
-    - Do: "Create the local release tag at the release commit."
-    - Do: "Attempt atomic publication of main and the release tag without force. Record the result."
-- Do: "Verify that the release commit is included in remote main and that the release tag identifies that commit."
-- Ask: "Is release publication verified?"
-  Options: ["Yes","No","Unknown"]
+    - Do: |
+        Verify the integrated candidate using relevant checks for the task
+        and any conflict resolution. Do not bump VERSION, update release
+        metadata or create a release tag.
+    - Do: |
+        Push the verified integration revision to feature without force.
+        If remote feature advanced, reconcile and verify again before pushing.
+
+- Do: |
+    Verify that the approved task revision is an ancestor of remote feature
+    and that the integrated revision was published. Do not report success
+    or remove the task branch unless integration is verified.
+- Ask: "Is integration into remote feature verified?"
+  Options: [Yes, No]
   No:
     - Execute: "[workflow]/Owner/Escalate.yaml"
     - End
 - Set: integrated
-  Value: main
+  Value: feature
 - Return: integrated
