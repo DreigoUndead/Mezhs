@@ -17,3 +17,16 @@ Execution: exec_abbebb4c4162441f9f9b4ac997afac0b
 - Add Chromium regression tests for focus, disabled input, text selection, controls, drafts and submission.
 - Verify the Release build and both browser test suites. All required automated checks passed.
 - Retain the approved specification and design without changes.
+
+### 2026-12-11 — 5 — Testing
+
+Execution: exec_c9458142676e4af9a41e4c460339aeac
+
+- Move the four legacy task records to .gotham/docs/changes/current without changing their contents.
+- Verify hint and blank-area focus in both isolated Release Web applications with actual Chromium mouse input.
+- Verify typing, selection, file removal, side controls, draft preservation and ordinary Web keyboard submission.
+- Pass both independent Chromium regression suites, including disabled input and Agent submission with fixture responses.
+- Pass the full Release build with zero errors and one unrelated CS0114 warning.
+- Use a deterministic mock provider for ordinary Web submission. External provider authentication and live Agent provider submission were not exercised.
+- Remove isolated instance bc143e10a988433b883d48e126a38bc9 after testing.
+- Retain the approved requirements and technical design without changes.

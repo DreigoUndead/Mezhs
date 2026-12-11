@@ -601,3 +601,100 @@ Model: Unknown
     - Result: Yes — true
 
 <!-- /gotham-export:636861745F6562653962656165666131333466356139616239303662653666323765303465:0 -->
+
+
+### #5 — Testing
+
+Execution: exec_c9458142676e4af9a41e4c460339aeac
+Environment: mezhs
+Model: Unknown
+
+#### .gotham/workflow/init.yaml
+
+- Provide the absolute path to the target project local root directory.
+    - Result: D:\Projects\Mezhs.
+- What environment are you executing the workflow in?
+    - Result: mezhs.
+- Select workflow file.
+    - Result: main.yaml.
+
+#### main.yaml and assigned-role setup
+
+- Is the project workflow version outdated?
+    - Result: No; both versions are 1.0.0.
+- Read project instructions.
+    - Result: Complete.
+- What type of task is this?
+    - Result: Assigned role.
+- What is your role?
+    - Result: Testing.
+- Provide the assigned task name.
+    - Result: prompt-clickable-region.
+- Provide the assigned branch.
+    - Result: prompt-clickable-region.
+- Provide the assigned step number.
+    - Result: 5.
+- Prepare and synchronize the task worktree without switching the shared checkout.
+    - Result: Verified the clean registered worktree and fast-forward-only synchronization with origin.
+- Ensure the authorized ignored credential file is linked to the task workspace.
+    - Result: Verified the native symbolic link, target and ignored untracked status without displaying credentials.
+- Read [operating]/specification.md.
+    - Result: Failed initially because the legacy task records remained under .docs/changes/current.
+- Resolve the error before retrying Read [operating]/specification.md.
+    - Result: Moved four task records to .gotham/docs/changes/current with no content changes.
+- Retry the specification read.
+    - Result: Complete.
+- Read the approved design and relevant task records if present.
+    - Result: Complete; preserved accepted requirements and verification obligations.
+
+#### Testing role
+
+- Is live application testing applicable to this task?
+    - Result: Yes.
+- Identify scenarios covering the acceptance criteria and affected existing functionality.
+    - Result: Established focus, typing, controls, disabled input, selection, drafts and submission scenarios for both Web applications.
+- Start the isolated instance at the committed candidate revision.
+    - Result: Committed the record migration as e29da93a4defe0e4f8da65fbce844a8bc47d8770 and started instance bc143e10a988433b883d48e126a38bc9 at that exact revision.
+- Poll startup and verify Ready, revision and endpoints.
+    - Result: Ready; API http://127.0.0.1:56736 and Agent Web http://127.0.0.1:56737 were healthy.
+- Provide the started instance identifier.
+    - Result: bc143e10a988433b883d48e126a38bc9.
+- Execute the scenarios using the running application.
+    - Result: Complete; both Chromium suites and full Release build passed, with live focus checks in both Web applications.
+- Are there confirmed or unexplained test failures?
+    - Result: No.
+- Stop the identified isolated instance and verify Removed.
+    - Result: Cleanup returned Removed for the exact instance identifier.
+- Were any corrections made or decisions accepted?
+    - Result: Yes; migrated the legacy task records.
+- Does the specification require updates to reflect the agreed requirements?
+    - Result: No.
+- Does the design require updates to reflect the agreed technical design?
+    - Result: No.
+- Append an entry to changes.md using the supplied format.
+    - Result: Complete; recorded verification results and limitations.
+- Is further live verification required?
+    - Result: No.
+
+#### Verification details and outside-workflow actions
+
+- Inspect the candidate source, regression tests and build instructions.
+    - Result: Confirmed both composer forms use the shared focus handler and relevant browser assertions exist.
+- Run node --test tests/agent-status-unread-browser.test.cjs.
+    - Result: PASS, one suite test with no failures or skips.
+- Run node --test tests/rich-model-ui-browser.test.cjs.
+    - Result: PASS, one suite test with no failures or skips.
+- Run dotnet build Mezhs.sln -c Release --nologo.
+    - Result: PASS, zero errors and one CS0114 warning in WhatsAppApplication.Tests.cs.
+- Connect to the isolated Agent Web with Chromium DevTools.
+    - Result: First connection attempt timed out; a fresh profile and bounded endpoint polling established the connection on retry.
+- Execute live Agent Web mouse and keyboard input.
+    - Result: PASS for hint focus, real blank-area focus, typing, side-control focus and draft preservation.
+- Start supplemental ordinary Web and Core API hosts with separate ports, storage and deterministic mock configuration.
+    - Result: PASS for live hint and blank-area focus, typing, selection replacement, file removal and persisted keyboard submission.
+- Check remaining regression coverage and supplemental process cleanup.
+    - Result: Confirmed disabled input, independent controls, drafts and Agent fixture submission assertions; no matching supplemental host or browser processes remained.
+- Record verification limitations.
+    - Result: External provider authentication and live Agent provider submission were not exercised.
+- Append unrecorded execution results and relevant outside-workflow actions.
+    - Result: Recorded the available evidence above; exact remote procedure paths were not available for all instructions.
