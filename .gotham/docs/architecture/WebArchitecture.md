@@ -4,6 +4,10 @@ The ordinary Web UI can target either Core or Agent API. Agent Web requires Agen
 
 The shared web library provides separate error and warning boxes. Chat message errors show their first line by default and expand to show the full error. Activity warnings display their full text as status messages. The ordinary Web UI offers **Retry** next to errors on replayable requests. Retry uses the existing replay endpoint and creates a new request with the original prompt, connection, model, and attachments.
 
+## Composer focus
+
+Both Web applications use the shared focusComposerTextarea handler in ChatSurface.tsx. A click on non-interactive content inside the composer form focuses the message textarea when it is enabled. Clicks on interactive controls and their descendants retain their normal behavior. The handler does not change draft state, text selection or submission logic.
+
 ## Web design record
 
 These sections preserve the original design record, including historical terminology, proposed interfaces and examples. Current specifications and source take precedence over unverified details. Read only when relevant.

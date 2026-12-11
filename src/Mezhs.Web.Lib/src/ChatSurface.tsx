@@ -1,4 +1,4 @@
-import { FormEvent, KeyboardEvent, ReactNode, useRef } from "react";
+import { FormEvent, KeyboardEvent, MouseEvent, ReactNode, useRef } from "react";
 import type { ApiFile, ChatMessage } from "./providers/contracts";
 import { MarkdownContent } from "./MarkdownContent";
 import { ConversationViewport } from "./ConversationViewport";
@@ -185,6 +185,13 @@ export type ChatComposerProps = {
   sideControls?: ReactNode;
 };
 
+export function focusComposerTextarea(event: MouseEvent<HTMLFormElement>): void {
+  if (!(event.target instanceof Element) ||
+      event.target.closest("button, input, textarea, select, label, a, [contenteditable], [role=button], [tabindex]")) return;
+  const textarea = event.currentTarget.querySelector<HTMLTextAreaElement>("textarea")!;
+  if (!textarea.disabled) textarea.focus();
+}
+
 export function ChatComposer({
   value,
   onChange,
@@ -225,7 +232,7 @@ export function ChatComposer({
         </div>
       )}
       {topContent && <div className="composer-top-content">{topContent}</div>}
-      <form className={sideControls ? "composer composer-with-side-controls" : "composer"} onSubmit={submit}>
+      <form className={sideControls ? "composer composer-with-side-controls" : "composer"} onSubmit={submit} onClick={focusComposerTextarea}>
         <textarea
           ref={textareaRef}
           value={value}
