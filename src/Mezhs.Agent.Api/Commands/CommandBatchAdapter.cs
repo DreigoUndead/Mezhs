@@ -4,7 +4,7 @@ using Mezhs.Api.RichUi;
 
 namespace Mezhs.Agent.Commands;
 
-public sealed record Command(string Name, string? Body);
+public sealed record Command(string Name, string? Body, IReadOnlyDictionary<string, string>? Parameters = null);
 
 public sealed record CommandBatch(
     IReadOnlyList<Command> Commands,
@@ -40,7 +40,7 @@ public sealed class CommandBatchAdapter
             // line breaks remain visible.
             visible.Append(content, cursor, start - cursor);
             cursor = end;
-            commands.Add(new Command(candidate.Name, candidate.Body));
+            commands.Add(new Command(candidate.Name, candidate.Body, candidate.Parameters is { Count: > 0 } ? candidate.Parameters : null));
         }
         // Command sequencing is Agent policy, never shared display syntax.
         var completed = commands.FindIndex(command => Registry.TryGet(command.Name, out var definition) && definition.Behavior == CommandBehavior.Complete);

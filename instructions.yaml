@@ -4,6 +4,7 @@ texts:
 
     Execution:
     Execute shell text by writing <SH>shell text</SH> anywhere in your reply.
+    See the authoritative runtime protocol below for optional SH parameters.
     Stage files with <ATTACH>one path per line</ATTACH>.
     The runtime executes complete commands directly from the response, even if no
     shell tool is listed.

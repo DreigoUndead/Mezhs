@@ -1390,9 +1390,25 @@
       "from": 74,
       "to": {
         "type": "external",
+        "name": "System.Diagnostics"
+      },
+      "raw": "System.Diagnostics"
+    },
+    {
+      "from": 74,
+      "to": {
+        "type": "external",
         "name": "System.Globalization"
       },
       "raw": "System.Globalization"
+    },
+    {
+      "from": 74,
+      "to": {
+        "type": "external",
+        "name": "System.Text.RegularExpressions"
+      },
+      "raw": "System.Text.RegularExpressions"
     },
     {
       "from": 74,
@@ -1409,6 +1425,38 @@
         "path": 76
       },
       "raw": "Mezhs.Agent.Configuration"
+    },
+    {
+      "from": 74,
+      "to": {
+        "type": "file",
+        "path": 81
+      },
+      "raw": "Mezhs.Agent.Policy"
+    },
+    {
+      "from": 74,
+      "to": {
+        "type": "file",
+        "path": 82
+      },
+      "raw": "Mezhs.Agent.Policy"
+    },
+    {
+      "from": 74,
+      "to": {
+        "type": "file",
+        "path": 83
+      },
+      "raw": "Mezhs.Agent.Policy"
+    },
+    {
+      "from": 74,
+      "to": {
+        "type": "file",
+        "path": 84
+      },
+      "raw": "Mezhs.Agent.Policy"
     },
     {
       "from": 75,
@@ -2313,6 +2361,14 @@
         "path": 80
       },
       "raw": "Mezhs.Agent.Persistence"
+    },
+    {
+      "from": 88,
+      "to": {
+        "type": "external",
+        "name": "Mezhs.Console.Executor"
+      },
+      "raw": "Mezhs.Console.Executor"
     },
     {
       "from": 88,
