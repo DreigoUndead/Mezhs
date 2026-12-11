@@ -14,8 +14,8 @@ Codex can drive the interactive console from a terminal, but the original intera
 
 ## Documentation
 
-- [Console framework](../../architecture/ConsoleFramework.md)
-- [Automated verification](../../routine/Testing.md)
+- [Console framework](../../../architecture/ConsoleFramework.md)
+- [Automated verification](../../../routine/Testing.md)
 - [Gotham Console README](../../../../../src/Mezhs.Console.Gotham/README.md)
 
 ## Requirements
