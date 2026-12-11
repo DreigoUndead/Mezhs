@@ -20,8 +20,6 @@ public sealed record BrowserCall<T>(HttpEndpoint<object, T> Definition, object? 
 
 public abstract class BrowserTurnEndpoints
 {
-    public virtual BrowserCall<JsonElement>? Preference => null;
-    public virtual string? PreferenceKey => null;
     public virtual bool IsUnavailable(IntegrationHttpException error) => false;
     public virtual Task UploadAsync(BrowserHttpExecutor http, CancellationToken token) => Task.CompletedTask;
     public virtual BrowserCall<JsonElement>? Initialize => null;

@@ -1,6 +1,6 @@
 using System.Globalization;
 using Mezhs.Agent.Configuration;
-using Mezhs.Executor;
+using Mezhs.Console.Executor;
 
 namespace Mezhs.Agent.Commands;
 

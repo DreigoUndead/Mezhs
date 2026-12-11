@@ -95,7 +95,6 @@ public abstract class IntegrationBase(
     private static readonly TimeSpan ModelCacheLifetime = TimeSpan.FromMinutes(5);
     private readonly object _modelCatalogGate = new();
     private (string Scope, Task Load, DateTimeOffset ExpiresAt)? _modelCatalog;
-    private (string Scope, string Model, DateTimeOffset ExpiresAt)? _modelPreference;
 
     public IntegrationConnection Connection { get; } = connection;
     protected IIntegrationHost IntegrationHost { get; } = host;
@@ -162,30 +161,6 @@ public abstract class IntegrationBase(
             _modelCatalog = (scope, task, DateTimeOffset.UtcNow + ModelCacheLifetime);
             return task.WaitAsync(cancellationToken);
         }
-    }
-
-    // Callers supply a scope only when their existing admission policy serializes sends.
-    protected async Task ApplyCachedModelPreferenceAsync(
-        string? scope, string? model, Func<CancellationToken, Task> apply,
-        CancellationToken cancellationToken)
-    {
-        if (scope is null)
-        {
-            if (model is not null)
-                await apply(cancellationToken);
-            return;
-        }
-
-        if (_modelPreference is { } cached && cached.Scope == scope && cached.Model == model &&
-            cached.ExpiresAt > DateTimeOffset.UtcNow)
-            return;
-
-        _modelPreference = null;
-        if (model is null)
-            return;
-
-        await apply(cancellationToken);
-        _modelPreference = (scope, model, DateTimeOffset.UtcNow + ModelCacheLifetime);
     }
 
     protected virtual Task SetModelAsync(

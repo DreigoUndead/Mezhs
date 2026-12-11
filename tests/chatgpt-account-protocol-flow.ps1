@@ -21,7 +21,7 @@ using Mezhs.Integrations.ChatGpt;
 using Mezhs.Integrations.Browser;
 
 await TestNewChatMetadataAndCitations();
-await TestModelPreferenceCache();
+await TestPerTurnModelSelection();
 await TestOverlappingModelSelections();
 await TestStreamReply(false);
 await TestStreamReply(true);
@@ -76,8 +76,7 @@ static async Task TestNewChatMetadataAndCitations()
     Verify(request.RootElement.GetProperty("thinking_effort").GetString() == "extended", "requested effort lost");
     Verify(request.RootElement.GetProperty("parent_message_id").GetString() == "client-created-root",
         "new conversation ancestry changed");
-    Verify(host.Calls.Any(c => c.Path.Contains("user_last_used_model_config") &&
-        c.Path.Contains("thinking_effort=extended")), "model-preference PATCH was dropped");
+    Verify(!host.Calls.Any(c => c.Method == "PATCH"), "turn mutated account settings");
     Verify(host.SubmittedNativeHook == "chatgptTurn" && host.SubmittedMessageId == id,
         "native per-turn security hook or scoped Stop identity missing");
     Verify(activities.Any(a => a.State == "thinking"), "stream reasoning progress missing");
@@ -152,7 +151,7 @@ static async Task TestPatchedStreamVisibilityRevalidated()
     Verify(host.Posts == 1, "patched visibility reconciliation replayed the prompt");
 }
 
-static async Task TestModelPreferenceCache()
+static async Task TestPerTurnModelSelection()
 {
     var host = new FakeHost { StreamReply = true };
     await using var integration = NewIntegration(host);
@@ -171,11 +170,19 @@ static async Task TestModelPreferenceCache()
     host.AccountMarker = "other-account";
     await Send("thinking::thinking-effort=high");
 
-    var preferences = host.Calls.Where(c => c.Method == "PATCH").Select(c => c.Path).ToArray();
-    Verify(host.Posts == 7 && preferences.Length == 5,
-        "model preference must be reused for identical turns and applied after changes");
-    Verify(preferences[1].EndsWith("thinking_effort=low", StringComparison.Ordinal),
-        "changing only effort must apply the new preference");
+    Verify(host.Posts == 7 && !host.Calls.Any(c => c.Method == "PATCH"),
+        "turns must not mutate account preferences");
+    var expectedModels = new[] { "thinking", "thinking", "thinking", "thinking", "auto", "thinking", "thinking" };
+    string?[] expectedEfforts = ["high", "high", "low", "high", null, "high", "high"];
+    var turns = host.Calls.Where(c => c.Stream).ToArray();
+    Verify(turns.Length == expectedModels.Length, "unexpected turn count");
+    for (var i = 0; i < turns.Length; i++)
+    {
+        using var payload = JsonDocument.Parse(turns[i].Body!);
+        Verify(payload.RootElement.GetProperty("model").GetString() == expectedModels[i] &&
+            (payload.RootElement.TryGetProperty("thinking_effort", out var effort)
+                ? effort.GetString() : null) == expectedEfforts[i], "turn selection changed");
+    }
 }
 
 static async Task TestOverlappingModelSelections()
@@ -211,10 +218,8 @@ static async Task TestOverlappingModelSelections()
         await instant;
     }
 
-    var patches = host.Calls.Where(c => c.Method == "PATCH").ToArray();
-    Verify(patches.Length == 3 && patches[0].Path.EndsWith("model_slug=instant") &&
-        patches.Skip(1).All(c => c.Path.EndsWith("model_slug=thinking&thinking_effort=high")),
-        "parallel connections must apply each turn's account preference");
+    Verify(host.Posts == 3 && !host.Calls.Any(c => c.Method == "PATCH"),
+        "parallel turns must not mutate account preferences");
     foreach (var request in host.Calls.Where(c => c.Stream))
     {
         using var payload = JsonDocument.Parse(request.Body!);
@@ -593,6 +598,15 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
             req.NativeHook == "chatgptTurn", "wrong stream transport mapping");
         Verify(req.TurnMessageId == parsed.RootElement.GetProperty("messages")[0]
             .GetProperty("id").GetString(), "stream Stop message id differs from payload id");
+        using var native = JsonDocument.Parse(JsonSerializer.Serialize(req.NativeArgs, Json));
+        var prepared = native.RootElement.GetProperty("prepare");
+        Verify(prepared.GetProperty("model").GetString() == parsed.RootElement.GetProperty("model").GetString(),
+            "prepare model differs from submitted model");
+        Verify((prepared.TryGetProperty("thinking_effort", out var preparedEffort) ? preparedEffort.GetString() : null) ==
+            (parsed.RootElement.TryGetProperty("thinking_effort", out var submittedEffort) ? submittedEffort.GetString() : null),
+            "prepare effort differs from submitted effort");
+        Verify(native.RootElement.GetProperty("accountMarker").GetString() == host.AccountMarker,
+            "turn did not preserve the authorized account marker");
         if (host.WithFiles) {
             var prepare = JsonSerializer.Serialize(req.NativeArgs, Json);
             Verify(prepare.Contains("partial_query") && !prepare.Contains("image_asset_pointer"),
@@ -648,8 +662,6 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
     private HttpTransportResponse Http(HttpTransportRequest req)
     {
         var path = req.Path;
-        if (path.StartsWith("/backend-api/settings/user_last_used_model_config", StringComparison.Ordinal))
-            return new(200, "", "application/json");
         if (path == "/backend-api/files")
             return new(200, """{"file_id":"file-1","upload_url":"https://test.blob.core.windows.net/container/name","upload_headers":{"x-ms-meta-test":"ok"}}""");
         if (path == "/backend-api/files/process_upload_stream")

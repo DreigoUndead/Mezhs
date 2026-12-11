@@ -9,7 +9,7 @@ public sealed class ElectronBrowserTransport(string electronDirectory, BrowserHt
     : IChatBrowserTransport
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static readonly TimeSpan OperationPollInterval = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan OperationPollInterval = TimeSpan.FromMilliseconds(100);
     private readonly string _electronDirectory = Path.GetFullPath(electronDirectory);
     // The loopback /authorize call itself awaits upstream provider authentication
     // probes and Chromium storage flushing. Keep a finite deadline, but allow

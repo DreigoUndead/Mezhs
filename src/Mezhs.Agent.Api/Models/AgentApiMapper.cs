@@ -1,7 +1,7 @@
 using System.Globalization;
 using Mezhs.Agent.Commands;
 using Mezhs.Api.Contracts;
-using ExecutorExecution = Mezhs.Executor.Execution;
+using ExecutorExecution = Mezhs.Console.Executor.Execution;
 
 namespace Mezhs.Agent.Models;
 

@@ -12,7 +12,7 @@ using Mezhs.Agent.Services;
 using Mezhs.Api.Contracts.RichUi;
 using Mezhs.Api.RichUi;
 using Mezhs.Configuration;
-using Mezhs.Executor;
+using Mezhs.Console.Executor;
 using Mezhs.Services;
 
 var configPath = ConfigPath.FindWithOverride(args, "agent.yaml");

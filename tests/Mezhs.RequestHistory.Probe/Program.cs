@@ -21,7 +21,10 @@ try
     provider.Urls.Add("http://127.0.0.1:0");
     provider.MapGet("/", () => Results.Text("<!doctype html><title>History probe</title>", "text/html"));
     provider.MapGet("/backend-api/models", () => Results.Json(new { ok = true }));
-    provider.MapPost("/backend-api/f/conversation/prepare", () => Results.Json(new { conduit_token = 7 }));
+    provider.MapPost("/backend-api/f/conversation/prepare", () => Results.Json(new
+    {
+        conduit_token = (string?)null, reason = "prepare_not_ready"
+    }));
     provider.MapGet("/redirect", () => Results.Redirect("/v1/models?secret=synthetic-query-secret"));
     provider.MapGet("/v1/models", () => Results.Text("synthetic-response-secret", "application/synthetic-media-secret"));
     provider.MapGet("/broken", async (HttpContext http) =>
@@ -126,6 +129,11 @@ try
         using var command = sqlite.CreateCommand();
         command.CommandText = "UPDATE IntegrationHttpCaptureEpochs SET OwnerStartedAt = 1 WHERE Id = 'stale-owner'";
         Require(command.ExecuteNonQuery() == 1, "Could not set the fixture's stale process identity.");
+        command.CommandText = """
+            ALTER TABLE IntegrationHttpRequests DROP COLUMN RequestSummary;
+            ALTER TABLE IntegrationHttpRequests DROP COLUMN ResponseSummary;
+            """;
+        command.ExecuteNonQuery();
     }
     var reopenedStore = new ChatStore(MezhsOptions.Storage.Root);
     reopenedStore.Initialize();
@@ -144,18 +152,29 @@ try
             ConnectionId = "probe", Role = "user", Content = "browser fixture", Status = MessageStatus.Completed };
         store.SaveMessageAndTouchChat(browserMessage, browserChat);
         var module = Path.Combine(root.FullName, "loopback-provider.cjs");
+        var chatGptModule = Path.Combine(repository.FullName,
+            "integrations", "Mezhs.Integrations.ChatGpt", "browser", "modules", "entry.js");
         await File.WriteAllTextAsync(module, $$"""
             const origin = {{System.Text.Json.JsonSerializer.Serialize(provider.Urls.Single())}};
+            const { requestHistory } = require({{System.Text.Json.JsonSerializer.Serialize(chatGptModule)}});
             module.exports = { name: "Loopback", homeUrl: origin + "/", operations: {},
-              requestHistory: { routes: ["/backend-api/models", "/backend-api/f/conversation/prepare"] }, http: {
+              requestHistory, http: {
               origin, pathPrefix: "/backend-api/",
               fetch: ({providerFetch, endpoint, options}) => providerFetch(origin + endpoint, options),
               nativeHooks: {
                 async fixturePrepare({providerFetch, annotateResponse}) {
-                  const response = await providerFetch(origin + "/backend-api/f/conversation/prepare", {method:"POST"}, true);
+                  const response = await providerFetch(origin + "/backend-api/f/conversation/prepare", {
+                    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({
+                      conversation_id: "00000000-0000-0000-0000-000000000001",
+                      parent_message_id: "00000000-0000-0000-0000-000000000002",
+                      conversation_mode: { kind: "gizmo_interaction", gizmo_id: "g-p-00000000000000000000000000000003" },
+                      model: "gpt-6-2-thinking", thinking_effort: "extended", client_prepare_dispatch: "debounced",
+                      partial_query: { content: { content_type: "text", parts: ["synthetic-private-prepare-prompt"] } }
+                    })
+                  }, true);
                   const payload = await response.json();
-                  if (typeof payload.conduit_token === "number") {
-                    annotateResponse(response, "token_wrong_type", "field_number");
+                  if (payload.conduit_token === null) {
+                    annotateResponse(response, "token_wrong_type", "field_null", "reason " + payload.reason);
                     throw new Error("Synthetic prepare failure.");
                   }
                   return {};
@@ -181,10 +200,19 @@ try
         }
         var history = await api.GetFromJsonAsync<IntegrationRequestPage>($"/v1/integration-requests?chatId={browserChat.ChatId}");
         Require(history?.Requests is [
-            { Method: "POST", Route: "/backend-api/f/conversation/prepare", Status: 200, Validation: "token_wrong_type", ResponseShape: "field_number", MessageId: "msg_browser" },
+            { Method: "POST", Route: "/backend-api/f/conversation/prepare", Status: 200, Validation: "token_wrong_type",
+                ResponseShape: "field_null", ResponseSummary: "reason prepare_not_ready", MessageId: "msg_browser" },
             { Method: "GET", Route: "/backend-api/models", Status: 200, Outcome: "completed", MessageId: "msg_browser" }
         ], "Observed Electron requests must retain status, turn, and validation, with no conversation POST.");
-        Console.WriteLine("PASS: real Electron sidecar to Core history, including failed prepare and no conversation POST.");
+        var summary = history!.Requests[0].RequestSummary;
+        Require(summary is not null && System.Text.RegularExpressions.Regex.IsMatch(summary,
+            "^Mode gizmo_interaction / project [0-9a-f]{16} / conversation [0-9a-f]{16} / parent [0-9a-f]{16} / ") &&
+            summary.Contains(" / model gpt-6-2-thinking / effort extended") &&
+            summary.Contains(" / dispatch debounced") && summary.EndsWith(" / query text / query parts 1 / query text length 32"),
+            "Prepare routing fields did not survive from Electron through SQLite into the API.");
+        Require(!summary!.Contains("synthetic-private") && !summary.Contains("00000000-0000") &&
+            !summary.Contains("g-p-00000000"), "Prepare summary retained a prompt or raw remote identifier.");
+        Console.WriteLine("PASS: real Electron sidecar to Core history, including redacted prepare inputs and no conversation POST.");
     }
     else if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")))
         throw new InvalidOperationException("Electron must be installed for the CI history probe.");
