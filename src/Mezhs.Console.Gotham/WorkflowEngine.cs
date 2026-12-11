@@ -35,6 +35,7 @@ internal sealed class WorkflowEngine(WorkflowState state,
             throw new InvalidOperationException("Execute requires an active workflow awaiting a response.");
         var child = WorkflowFiles.Load(filePath, Lookup, Source);
         child.External = true;
+        child.Variables["arguments"] = new Variable(true, null);
         child.Suspended = state.Pending;
         state.Pending = null;
         state.Frames.Add(child);
@@ -56,7 +57,7 @@ internal sealed class WorkflowEngine(WorkflowState state,
         else
             Pause(new PendingInstruction
             {
-                Kind = "Retry",
+                Kind = "Continue",
                 Prompt = $"Restored instruction: {Current.Action} {DisplayValue(Current)}",
                 Options = ["Continue"]
             });
@@ -67,11 +68,11 @@ internal sealed class WorkflowEngine(WorkflowState state,
     {
         var pending = state.Pending ?? throw new InvalidOperationException("No instruction is awaiting a response.");
         var selected = Select(pending, response);
-        if (pending.Kind == "Retry")
+        if (pending.Kind is "Retry" or "Continue")
         {
             state.Pending = null;
             Block.RetryPrompt = null;
-            return Advance(skipCheckpoint: true);
+            return Advance(skipCheckpoint: pending.Kind == "Continue");
         }
         if (pending.Kind == "Variable")
         {
@@ -112,9 +113,10 @@ internal sealed class WorkflowEngine(WorkflowState state,
         {
             if (Block.Index >= Block.Instructions.Count)
             {
-                Frame.Blocks.RemoveAt(Frame.Blocks.Count - 1);
-                if (Frame.Blocks.Count == 0)
+                if (Frame.Blocks.Count == 1)
                     Return(false, null);
+                else
+                    Frame.Blocks.RemoveAt(Frame.Blocks.Count - 1);
                 continue;
             }
             if (Block.RetryPrompt is { } failure)
@@ -221,14 +223,13 @@ internal sealed class WorkflowEngine(WorkflowState state,
             {
                 var hasValue = instruction.Value.Length != 0;
                 var value = hasValue ? Lookup(instruction.Value) : null;
-                Record(instruction, instruction.Value, "Complete", hasValue ? Display(value) : null);
-                Return(hasValue, value);
+                Return(hasValue, value, instruction);
                 break;
             }
             case "Loop":
-                Record(instruction, "Loop", "Complete", null);
                 if (Frame.Blocks.Count < 2)
                     throw new InvalidOperationException("Loop requires an enclosing outcome block.");
+                Record(instruction, "Loop", "Complete", null);
                 var advanced = Block.ParentAdvanced;
                 Frame.Blocks.RemoveAt(Frame.Blocks.Count - 1);
                 if (advanced)
@@ -289,7 +290,7 @@ internal sealed class WorkflowEngine(WorkflowState state,
             Print($"{i + 1} - {pending.Options[i]}");
     }
 
-    private void Return(bool hasValue, string[]? value)
+    private void Return(bool hasValue, string[]? value, Instruction? instruction = null)
     {
         var child = Frame;
         // Validate the target before removing the child, so an invalid return
@@ -303,6 +304,8 @@ internal sealed class WorkflowEngine(WorkflowState state,
             if (hasValue && caller.Property("Set") is not null)
                 checkedValue = Validate(value, caller.Property("Validate"), caller.Flag("Nullable") || caller.Property("Validate") is null);
         }
+        if (instruction is not null)
+            Record(instruction, instruction.Value, "Complete", hasValue ? Display(value) : null);
         state.Frames.RemoveAt(state.Frames.Count - 1);
         if (state.Frames.Count == 0)
             return;

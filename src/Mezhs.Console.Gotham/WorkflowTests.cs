@@ -153,6 +153,34 @@ internal static class WorkflowTests
             Has(store.Response("scope", "3", null), "Inner");
             Has(store.Response("scope", "3", null), "Outer");
 
+            Write("rewind.yaml", """
+                - Global:
+                    - Set: scoped
+                - Set: scoped
+                  Value: before
+                - Set: scoped
+                  Value: after
+                - Ask: Checkpoint
+                """);
+            Has(Start("rewind", "rewind.yaml"), "Checkpoint");
+            Has(store.StepBack("rewind"), "Restored instruction: Set scoped");
+            Has(store.Response("rewind", "1", null), "Checkpoint");
+            Has(store.Start("rewind", Path.Combine(root, "paths.yaml")), "Restart");
+            Has(store.Response("rewind", "2", null), "Checkpoint");
+
+            Write("local.yaml", """
+                - Set: local
+                  Value: parent
+                - Execute: local-child.yaml
+                - Print: "[local]"
+                """);
+            Write("local-child.yaml", """
+                - Set: local
+                  Value: child
+                - Return
+                """);
+            Has(Start("local", "local.yaml"), "parent");
+
             return "Gotham interpreter regression scenarios passed.";
         }
         finally

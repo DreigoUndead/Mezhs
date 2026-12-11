@@ -1,7 +1,9 @@
 - Read: "[projectPath]/.docs/routine/IsolatedInstance.md"
 
 - Do: |
-    From [workspace], use the documented isolated-instance cleanup
-    procedure for instance [arguments]. Use a process-scoped execution
-    policy bypass when needed. Verify Removed, preserve evidence and
-    never stop the owner's running application or delete its resources.
+    Inspect the test evidence and stop only the identified isolated
+    instance. Execute:
+      powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "[projectPath]/.gotham/scripts/instance-cleanup.ps1" -InstanceId "[arguments]"
+
+    Verify Removed. Preserve evidence and never stop the owner's running
+    application or delete its resources.

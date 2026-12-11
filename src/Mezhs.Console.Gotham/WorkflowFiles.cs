@@ -138,7 +138,7 @@ internal static class WorkflowFiles
     private static bool IsHttp(string path, out Uri uri)
     {
         if (Uri.TryCreate(path, UriKind.Absolute, out var parsed) &&
-            parsed.Scheme is "http" or "https")
+            (parsed.Scheme is "http" or "https"))
         {
             uri = parsed;
             return true;
@@ -154,7 +154,7 @@ internal static class WorkflowFiles
         var parts = root.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries)
             .Select(Uri.UnescapeDataString).ToArray();
         var start = parts.Length >= 4 && parts[2] == "refs" &&
-            parts[3] is "heads" or "tags" ? 4 : 2;
+            (parts[3] is "heads" or "tags") ? 4 : 2;
         for (var end = start + 1; end <= parts.Length; end++)
         {
             var revision = string.Join("/", parts.Skip(start).Take(end - start));
@@ -198,7 +198,7 @@ internal static class WorkflowFiles
 
     private static JsonNode? ConvertNode(YamlNode node) => node switch
     {
-        YamlScalarNode scalar when scalar.Style is ScalarStyle.Plain or ScalarStyle.Any &&
+        YamlScalarNode scalar when (scalar.Style is ScalarStyle.Plain or ScalarStyle.Any) &&
             (scalar.Value is null or "" or "~" ||
              string.Equals(scalar.Value, "null", StringComparison.OrdinalIgnoreCase)) => null,
         YamlScalarNode scalar => JsonValue.Create(scalar.Value ?? ""),

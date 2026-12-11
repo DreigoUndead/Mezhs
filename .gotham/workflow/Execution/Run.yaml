@@ -1,11 +1,20 @@
 - Read: "[projectPath]/.docs/routine/IsolatedInstance.md"
 
 - Do: |
-    From [workspace], use the documented isolated-instance startup
-    procedure for the committed candidate revision. Run PowerShell with
-    a process-scoped execution policy bypass when needed; do not change
-    machine policy. Verify the exact revision and Ready state, record
-    the instance ID and runtime endpoints, and preserve test isolation.
+    Confirm [workspace] is the task branch [branch] and contains a
+    committed candidate revision. Do not start a different revision.
+    Ensure tracked changes are clean; synchronize with
+      git -C "[workspace]" pull --ff-only origin [branch]
+    without discarding changes.
+
+    Start the isolated instance using the original project checkout's
+    script, not a nested workspace copy:
+      powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "[projectPath]/.gotham/scripts/instance-start.ps1" -Branch "[branch]"
+
+    Poll the returned instanceId using the same script with -InstanceId
+    instead of -Branch while state is Starting. Verify Ready, exact
+    candidate revision and runtime endpoints. If startup fails, clean
+    up only the identified instance using the documented cleanup script.
     Do not use the owner's active storage or profiles.
 
 - Ask: Provide the started instance identifier.

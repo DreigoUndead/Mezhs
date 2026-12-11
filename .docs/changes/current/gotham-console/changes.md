@@ -108,3 +108,10 @@
   application directories when constructing the child shell environment.
   Build outputs stay separate. Updated project references, solution entries,
   current documentation and tests. Build and live verification remain open.
+
+## Workflow and interpreter simplification
+
+Owner-approved direction: replace the old bootstrap and legacy manual/script/export mechanisms;
+retain frames and scoped handlers, use explicit reusable variable procedures, add StepBack and
+external Execute, require local execution, and separate branch/workspace management. Both
+repositories remain on gotham-console for review. Actual build and runtime testing are pending.
