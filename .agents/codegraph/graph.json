@@ -389,14 +389,6 @@
     {
       "from": 5,
       "to": {
-        "type": "external",
-        "name": "https://github.com/DreigoUndead/Gotham/blob/main/environments/mezhs/workflow/Execution/Handoff.md"
-      },
-      "raw": "https://github.com/DreigoUndead/Gotham/blob/main/environments/mezhs/workflow/Execution/Handoff.md"
-    },
-    {
-      "from": 5,
-      "to": {
         "type": "file",
         "path": 12
       },
