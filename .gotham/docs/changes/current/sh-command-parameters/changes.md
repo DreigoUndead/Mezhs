@@ -41,3 +41,17 @@ Execution: exec_0186d9209cfa41d78caac6fb97621aea
 - Represent commands without parameters as null to preserve existing Command record equality tests.
 - Generate Executor Get guidance from typeof(ExecutorApplication).Assembly.Location so the command works from the configured workspace.
 - Pass only PolicyLimitsSettings to Shell and keep the full PolicyContext out of the shared command execution context.
+
+
+### 2026-12-11 — 6 — PlanReview
+
+Execution: exec_ce1b409abea64e8e8c1eda3ce7115e01
+
+- Resume independent review at 554f5f24 and retain all prior requirements and review corrections.
+- Migrate the four legacy task documents to .gotham/docs/changes/current/sh-command-parameters.
+- Review the design against origin/main e9e45cb7dc610229f8f631ce18dd76ba753da578 and update the Executor project, namespace and documentation references.
+- Preserve the current generic and gotham policy configuration and retain explicit DONE-required regression coverage.
+- Test unsupported SH parameters at the SH handler boundary, not the generic parser.
+- Clarify preview default fitting, retrieval after filtering, cancellation during selection and recovery with changed effective policy.
+- Keep the existing command architecture and durable Executor interfaces. No application implementation was changed.
+- Retain the independent automated and isolated live verification requirements.

@@ -1,6 +1,6 @@
 # Design
 
-Baseline: main at 1895d378af7abbfd7754130be37545d48dad8b19.
+Baseline: origin/main at e9e45cb7dc610229f8f631ce18dd76ba753da578. Synchronize the task branch with current main before implementation; preserve current project configuration and workflow.
 Use the specification in this directory. Do not use the old branch design.
 
 ## Structural changes
@@ -59,20 +59,20 @@ Mod: StageAsync // Accept the generic parameter dictionary and ignore it. Do not
 
 File: agent.yaml
 
-Mod: messages.shellContext // Describe the configured timeout as a default. Keep the shipped policy timeout values of 120.
+Mod: messages.shellContext // Describe the configured timeout as a default. Keep the shipped generic and gotham policy timeout values of 120 and their current completion settings.
 Mod: messages.commandResults or authoritative protocol guidance // Describe selection information, durable output and the independent prompt truncation safeguard.
 
 File: instructions.yaml
 
 Mod: texts.mezhs_default // Keep the plain command example. Refer to the authoritative policy protocol for optional parameters without duplicating their rules.
 
-Files: .docs/architecture/AgentToolsAndCommandProtocol.md, AgentRuntime.md, ExecutorRuntime.md, ExecutorCli.md
+Files: .gotham/docs/architecture/AgentToolsAndCommandProtocol.md, AgentRuntime.md, ExecutorRuntime.md, ExecutorCli.md
 
 Mod: Relevant contract sections // Describe parameters, authorization, selection and retrieval. In AgentRuntime.md, distinguish whole-batch structural and policy validation before execution from SH-specific parameter validation at each sequential execution slot. Update other architecture documents only if their existing contracts need correction. AgentRecovery.md is a preserved historical design record, not a current contract; do not modify it.
 
 Files: tests/agent-protocol-result.ps1, tests/policy-decoder.ps1
 
-Mod: Existing parser and policy/interpreter regression probes // Verify parameter forwarding, SH validation, policy defaults and result selection. Preserve malformed syntax, authorization, placement and completion tests.
+Mod: Existing parser and policy/interpreter regression probes // Verify parameter forwarding, SH validation, policy defaults and result selection. Preserve malformed syntax, authorization, placement and completion tests. Move the unsupported SH attribute assertion from parser rejection to handler rejection. Align production policy assertions with current generic and gotham configuration; retain DONE-required coverage using an explicit test policy. Do not restore the retired development policy.
 
 Files: tests/agent-cancel-recovery.ps1, tests/agent-executor-evidence.ps1, tests/executor-lifecycle.ps1
 
@@ -184,7 +184,7 @@ explicit counts greater than the limit using overflow-safe arithmetic.
 Cap an implicit count at remaining capacity. If both counts are implicit
 and their sum exceeds the limit, allocate half to each (extra line to
 start), cap at each default, then assign unused capacity to the other up
-to its default. Do not increase a preview above its requested count.
+to its default. Do not increase a preview above its requested count. Policy preview defaults remain implicit for this calculation, including explicitly configured policy values. Validate their individual ranges during policy compilation; do not reject a policy merely because its implicit previews need fitting.
 Zero preview counts are valid.
 
 Validate the pattern before launching the shell. Use culture-invariant
@@ -194,7 +194,7 @@ matches. Apply the same pattern validation to policy defaults.
 If evaluation exceeds either time bound after execution, return the
 original output with a separate selection warning. Preserve actual
 execution status and ID. Never return partial filtering as complete.
-Do not catch cancellation as a validation or selection error.
+Check cancellation before and during output selection, including between regex matches. Do not catch cancellation as a validation or selection error.
 
 ### Result delivery
 
@@ -220,7 +220,7 @@ return selected output and nonzero counts
 Previews do not overlap. Keep filtered and abbreviated counts distinct.
 Return the original string unchanged when selection does not change it.
 Join changed output with the host newline. Keep omitted counts outside
-the output text. Return metadata even when no lines remain. Never filter
+the output text. Return metadata even when no lines remain. Generate retrieval guidance whenever filtering or abbreviation removes lines. Preserve the existing Succeeded, ExitCode and Error result fields; the complete Executor status remains available in the durable record. Never filter
 the durable error or exit code.
 
 The unique execution identity remains ChatId + TriggerMessageId +
@@ -228,7 +228,7 @@ CommandIndex. Preserve the existing environment and workspace.
 Executor returns the existing record on recovery without starting the
 original process again. Reparse the same assistant message and select the
 recorded result using the effective policy. With unchanged policy and
-successful regex evaluation this gives the same selection. Do not add
+successful regex evaluation this gives the same selection. If effective policy changes, do not claim identical selection or timeout behavior. The existing durable execution identity must still prevent relaunch of an already recorded shell action. Do not add
 policy snapshot or restart semantics. Preserve cancellation and restart
 lineage.
 
@@ -238,7 +238,7 @@ Give the Agent the existing execution ID and an actual Executor Get
 invocation using the deployed Executor assembly location, with
 shell-appropriate quoting. AgentPromptBuilder resolves the path from
 `typeof(ExecutorApplication).Assembly.Location`; the Agent project
-already references `Mezhs.Executor`. Do not assume the command working
+already references the `Mezhs.Console.Executor` project. The namespace is `Mezhs.Console.Executor`; the deployed assembly name remains `Mezhs.Executor.dll`. Do not assume the command working
 directory is the application directory or that Executor is on PATH.
 For example:
 
