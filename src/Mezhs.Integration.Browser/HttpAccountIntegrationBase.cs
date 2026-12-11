@@ -39,7 +39,7 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
         cancellationToken.ThrowIfCancellationRequested();
         var turn = await Endpoints.CreateTurnAsync(http, Connection, chat, request, newChat, accountMarker, cancellationToken);
         void Report(BrowserOperationProgress progress) =>
-            chat.ReportActivity?.Invoke(new(progress.State, progress.Detail, progress.Analysis));
+            chat.ReportActivity?.Invoke(new(progress.State, progress.Detail));
         async Task Call(BrowserCall<JsonElement>? call)
         {
             if (call is not null)
