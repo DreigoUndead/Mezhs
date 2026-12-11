@@ -18,10 +18,6 @@
     ".docs/backlog/agent-execution-ux-and-efficiency.md",
     ".docs/changes/current/agent-policy-foundation/plan.md",
     ".docs/changes/current/sandboxed-agent-jobs/plan.md",
-    ".docs/changes/current/sh-command-parameters/changes.md",
-    ".docs/changes/current/sh-command-parameters/design.md",
-    ".docs/changes/current/sh-command-parameters/specification.md",
-    ".docs/changes/current/sh-command-parameters/steps.md",
     ".docs/changes/implemented/agent-chat-management/plan.md",
     ".docs/changes/implemented/agent-instructions-local-config/plan.md",
     ".docs/changes/implemented/agent-prompt-templates/changes.md",
@@ -99,6 +95,10 @@
     ".github/workflows/mezhs-core.yml",
     ".gotham/Cleanup.md",
     ".gotham/Run.md",
+    ".gotham/docs/changes/current/sh-command-parameters/changes.md",
+    ".gotham/docs/changes/current/sh-command-parameters/design.md",
+    ".gotham/docs/changes/current/sh-command-parameters/specification.md",
+    ".gotham/docs/changes/current/sh-command-parameters/steps.md",
     ".gotham/finalize.md",
     ".gotham/project.md",
     ".gotham/workflow/Analysis/Debug.md",
@@ -528,7 +528,7 @@
       "from": 12,
       "to": {
         "type": "file",
-        "path": 90
+        "path": 86
       },
       "raw": "../routine/Credentials.md"
     },
@@ -536,7 +536,7 @@
       "from": 12,
       "to": {
         "type": "file",
-        "path": 92
+        "path": 88
       },
       "raw": "../routine/IsolatedInstance.md"
     },
@@ -597,103 +597,7 @@
       "raw": "../agent-policy-foundation/plan.md"
     },
     {
-      "from": 20,
-      "to": {
-        "type": "external",
-        "name": "https://github.com/DreigoUndead/Mezhs/blob/feature/sh-command-parameters/specifications/planned/sh-command-parameters/plan.md"
-      },
-      "raw": "https://github.com/DreigoUndead/Mezhs/blob/feature/sh-command-parameters/specifications/planned/sh-command-parameters/plan.md"
-    },
-    {
-      "from": 20,
-      "to": {
-        "type": "file",
-        "path": 1
-      },
-      "raw": "../../../architecture/AgentRecovery.md"
-    },
-    {
-      "from": 20,
-      "to": {
-        "type": "file",
-        "path": 12
-      },
-      "raw": "../../../architecture/SecurityBoundaries.md"
-    },
-    {
-      "from": 20,
-      "to": {
-        "type": "file",
-        "path": 13
-      },
-      "raw": "../../../architecture/SupportedRichUi.md"
-    },
-    {
-      "from": 20,
-      "to": {
-        "type": "file",
-        "path": 2
-      },
-      "raw": "../../../architecture/AgentRuntime.md"
-    },
-    {
-      "from": 20,
-      "to": {
-        "type": "file",
-        "path": 3
-      },
-      "raw": "../../../architecture/AgentToolsAndCommandProtocol.md"
-    },
-    {
-      "from": 20,
-      "to": {
-        "type": "file",
-        "path": 7
-      },
-      "raw": "../../../architecture/ExecutorCli.md"
-    },
-    {
-      "from": 20,
-      "to": {
-        "type": "file",
-        "path": 8
-      },
-      "raw": "../../../architecture/ExecutorRuntime.md"
-    },
-    {
-      "from": 20,
-      "to": {
-        "type": "file",
-        "path": 88
-      },
-      "raw": "../../../routine/Build.md"
-    },
-    {
-      "from": 20,
-      "to": {
-        "type": "file",
-        "path": 90
-      },
-      "raw": "../../../routine/Credentials.md"
-    },
-    {
-      "from": 20,
-      "to": {
-        "type": "file",
-        "path": 92
-      },
-      "raw": "../../../routine/IsolatedInstance.md"
-    },
-    {
-      "from": 20,
-      "to": {
-        "type": "file",
-        "path": 94
-      },
-      "raw": "../../../routine/Testing.md"
-    },
-    {
-      "from": 23,
+      "from": 19,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/43717572046"
@@ -701,7 +605,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/43717572046"
     },
     {
-      "from": 30,
+      "from": 26,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/43514409019"
@@ -709,7 +613,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/43514409019"
     },
     {
-      "from": 30,
+      "from": 26,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/pull/56#pullrequestreview-5898615213"
@@ -717,7 +621,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/pull/56#pullrequestreview-5898615213"
     },
     {
-      "from": 33,
+      "from": 29,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/44621124771"
@@ -725,7 +629,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/44621124771"
     },
     {
-      "from": 33,
+      "from": 29,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/44621353914"
@@ -733,7 +637,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/44621353914"
     },
     {
-      "from": 33,
+      "from": 29,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/44621399864"
@@ -741,12 +645,36 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/44621399864"
     },
     {
-      "from": 33,
+      "from": 29,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/44622858631"
       },
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/44622858631"
+    },
+    {
+      "from": 49,
+      "to": {
+        "type": "file",
+        "path": 50
+      },
+      "raw": "plan.md"
+    },
+    {
+      "from": 52,
+      "to": {
+        "type": "file",
+        "path": 49
+      },
+      "raw": "changes.md"
+    },
+    {
+      "from": 52,
+      "to": {
+        "type": "file",
+        "path": 50
+      },
+      "raw": "plan.md"
     },
     {
       "from": 53,
@@ -757,39 +685,15 @@
       "raw": "plan.md"
     },
     {
-      "from": 56,
+      "from": 54,
       "to": {
         "type": "file",
         "path": 53
       },
-      "raw": "changes.md"
-    },
-    {
-      "from": 56,
-      "to": {
-        "type": "file",
-        "path": 54
-      },
-      "raw": "plan.md"
-    },
-    {
-      "from": 57,
-      "to": {
-        "type": "file",
-        "path": 58
-      },
-      "raw": "plan.md"
-    },
-    {
-      "from": 58,
-      "to": {
-        "type": "file",
-        "path": 57
-      },
       "raw": "architecture.md"
     },
     {
-      "from": 77,
+      "from": 73,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/43736150527"
@@ -797,7 +701,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/43736150527"
     },
     {
-      "from": 77,
+      "from": 73,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/43751700456"
@@ -805,7 +709,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/43751700456"
     },
     {
-      "from": 77,
+      "from": 73,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/43752357212"
@@ -813,7 +717,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/43752357212"
     },
     {
-      "from": 77,
+      "from": 73,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/43753190142"
@@ -821,7 +725,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/43753190142"
     },
     {
-      "from": 77,
+      "from": 73,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/43753948517"
@@ -829,7 +733,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/43753948517"
     },
     {
-      "from": 77,
+      "from": 73,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/43754442171"
@@ -837,7 +741,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/43754442171"
     },
     {
-      "from": 77,
+      "from": 73,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/43754845060"
@@ -845,7 +749,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/43754845060"
     },
     {
-      "from": 77,
+      "from": 73,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/43755452345"
@@ -853,7 +757,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/43755452345"
     },
     {
-      "from": 77,
+      "from": 73,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/43756009094"
@@ -861,7 +765,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/43756009094"
     },
     {
-      "from": 77,
+      "from": 73,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/43756567293"
@@ -869,7 +773,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/43756567293"
     },
     {
-      "from": 77,
+      "from": 73,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/pull/53#pullrequestreview-5912373579"
@@ -877,7 +781,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/pull/53#pullrequestreview-5912373579"
     },
     {
-      "from": 78,
+      "from": 74,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/44441217139"
@@ -885,7 +789,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/44441217139"
     },
     {
-      "from": 82,
+      "from": 78,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/44591703016"
@@ -893,7 +797,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/44591703016"
     },
     {
-      "from": 82,
+      "from": 78,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/pull/64#pullrequestreview-5967323293"
@@ -901,7 +805,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/pull/64#pullrequestreview-5967323293"
     },
     {
-      "from": 82,
+      "from": 78,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/pull/64#pullrequestreview-5981371040"
@@ -909,7 +813,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/pull/64#pullrequestreview-5981371040"
     },
     {
-      "from": 84,
+      "from": 80,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Gotham/blob/main/AGENTS.md"
@@ -917,15 +821,15 @@
       "raw": "https://github.com/DreigoUndead/Gotham/blob/main/AGENTS.md"
     },
     {
-      "from": 84,
+      "from": 80,
       "to": {
         "type": "file",
-        "path": 86
+        "path": 82
       },
       "raw": "testing-evidence.md"
     },
     {
-      "from": 85,
+      "from": 81,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/46628974707"
@@ -933,7 +837,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/46628974707"
     },
     {
-      "from": 85,
+      "from": 81,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/46856010426"
@@ -941,7 +845,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/46856010426"
     },
     {
-      "from": 85,
+      "from": 81,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/46856445792"
@@ -949,7 +853,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/46856445792"
     },
     {
-      "from": 85,
+      "from": 81,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/46857064552"
@@ -957,7 +861,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/46857064552"
     },
     {
-      "from": 85,
+      "from": 81,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/actions/runs/46857518146"
@@ -965,7 +869,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/actions/runs/46857518146"
     },
     {
-      "from": 85,
+      "from": 81,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/pull/76"
@@ -973,15 +877,15 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/pull/76"
     },
     {
-      "from": 85,
+      "from": 81,
       "to": {
         "type": "file",
-        "path": 84
+        "path": 80
       },
       "raw": "plan.md"
     },
     {
-      "from": 87,
+      "from": 83,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/pull/70"
@@ -989,7 +893,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/pull/70"
     },
     {
-      "from": 88,
+      "from": 84,
       "to": {
         "type": "file",
         "path": 107
@@ -997,7 +901,7 @@
       "raw": "../../README.md"
     },
     {
-      "from": 89,
+      "from": 85,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Mezhs/pull/21"
@@ -1005,7 +909,7 @@
       "raw": "https://github.com/DreigoUndead/Mezhs/pull/21"
     },
     {
-      "from": 91,
+      "from": 87,
       "to": {
         "type": "file",
         "path": 3
@@ -1013,23 +917,23 @@
       "raw": "../architecture/AgentToolsAndCommandProtocol.md"
     },
     {
-      "from": 91,
+      "from": 87,
       "to": {
         "type": "file",
-        "path": 89
+        "path": 85
       },
       "raw": "ChatGptBrowserIntegrationDiagnostics.md"
     },
     {
-      "from": 92,
+      "from": 88,
       "to": {
         "type": "file",
-        "path": 90
+        "path": 86
       },
       "raw": "Credentials.md"
     },
     {
-      "from": 93,
+      "from": 89,
       "to": {
         "type": "file",
         "path": 105
@@ -1037,7 +941,7 @@
       "raw": "../../CHANGELOG.md"
     },
     {
-      "from": 93,
+      "from": 89,
       "to": {
         "type": "file",
         "path": 108
@@ -1045,31 +949,31 @@
       "raw": "../../VERSION"
     },
     {
-      "from": 94,
+      "from": 90,
       "to": {
         "type": "file",
-        "path": 90
+        "path": 86
       },
       "raw": "Credentials.md"
     },
     {
-      "from": 94,
+      "from": 90,
       "to": {
         "type": "file",
-        "path": 92
+        "path": 88
       },
       "raw": "IsolatedInstance.md"
     },
     {
-      "from": 94,
+      "from": 90,
       "to": {
         "type": "file",
-        "path": 96
+        "path": 92
       },
       "raw": "../../.github/workflows/mezhs-core.yml"
     },
     {
-      "from": 95,
+      "from": 91,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Gotham/blob/main/workflow.md"
@@ -1077,12 +981,108 @@
       "raw": "https://github.com/DreigoUndead/Gotham/blob/main/workflow.md"
     },
     {
-      "from": 95,
+      "from": 91,
       "to": {
         "type": "file",
-        "path": 93
+        "path": 89
       },
       "raw": "../.docs/routine/Release.md"
+    },
+    {
+      "from": 97,
+      "to": {
+        "type": "external",
+        "name": "../../../architecture/AgentRecovery.md"
+      },
+      "raw": "../../../architecture/AgentRecovery.md"
+    },
+    {
+      "from": 97,
+      "to": {
+        "type": "external",
+        "name": "../../../architecture/AgentRuntime.md"
+      },
+      "raw": "../../../architecture/AgentRuntime.md"
+    },
+    {
+      "from": 97,
+      "to": {
+        "type": "external",
+        "name": "../../../architecture/AgentToolsAndCommandProtocol.md"
+      },
+      "raw": "../../../architecture/AgentToolsAndCommandProtocol.md"
+    },
+    {
+      "from": 97,
+      "to": {
+        "type": "external",
+        "name": "../../../architecture/ExecutorCli.md"
+      },
+      "raw": "../../../architecture/ExecutorCli.md"
+    },
+    {
+      "from": 97,
+      "to": {
+        "type": "external",
+        "name": "../../../architecture/ExecutorRuntime.md"
+      },
+      "raw": "../../../architecture/ExecutorRuntime.md"
+    },
+    {
+      "from": 97,
+      "to": {
+        "type": "external",
+        "name": "../../../architecture/SecurityBoundaries.md"
+      },
+      "raw": "../../../architecture/SecurityBoundaries.md"
+    },
+    {
+      "from": 97,
+      "to": {
+        "type": "external",
+        "name": "../../../architecture/SupportedRichUi.md"
+      },
+      "raw": "../../../architecture/SupportedRichUi.md"
+    },
+    {
+      "from": 97,
+      "to": {
+        "type": "external",
+        "name": "../../../routine/Build.md"
+      },
+      "raw": "../../../routine/Build.md"
+    },
+    {
+      "from": 97,
+      "to": {
+        "type": "external",
+        "name": "../../../routine/Credentials.md"
+      },
+      "raw": "../../../routine/Credentials.md"
+    },
+    {
+      "from": 97,
+      "to": {
+        "type": "external",
+        "name": "../../../routine/IsolatedInstance.md"
+      },
+      "raw": "../../../routine/IsolatedInstance.md"
+    },
+    {
+      "from": 97,
+      "to": {
+        "type": "external",
+        "name": "../../../routine/Testing.md"
+      },
+      "raw": "../../../routine/Testing.md"
+    },
+    {
+      "from": 97,
+      "to": {
+        "type": "external",
+        "name": "https://github.com/DreigoUndead/Mezhs/blob/feature/sh-command-parameters/specifications/planned/sh-command-parameters/plan.md"
+      },
+      "raw": "https://github.com/DreigoUndead/Mezhs/blob/feature/sh-command-parameters/specifications/planned/sh-command-parameters/plan.md"
     },
     {
       "from": 100,
@@ -1096,7 +1096,7 @@
       "from": 100,
       "to": {
         "type": "file",
-        "path": 90
+        "path": 86
       },
       "raw": "../.docs/routine/Credentials.md"
     },
@@ -1104,7 +1104,7 @@
       "from": 100,
       "to": {
         "type": "file",
-        "path": 92
+        "path": 88
       },
       "raw": "../.docs/routine/IsolatedInstance.md"
     },
@@ -1168,7 +1168,7 @@
       "from": 105,
       "to": {
         "type": "file",
-        "path": 39
+        "path": 35
       },
       "raw": ".docs/changes/implemented/chat-error-retry/steps.md"
     },
@@ -1176,7 +1176,7 @@
       "from": 105,
       "to": {
         "type": "file",
-        "path": 72
+        "path": 68
       },
       "raw": ".docs/changes/implemented/integration-request-history/steps.md"
     },
