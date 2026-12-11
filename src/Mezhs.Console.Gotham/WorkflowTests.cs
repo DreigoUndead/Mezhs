@@ -55,7 +55,21 @@ internal static class WorkflowTests
             Has(Start("main", "main.yaml"), "Establish shared");
             Has(store.Response("main", "known", null), "Native null");
             Has(store.Resume("main"), "Empty is not null");
+            var choosePrompt = string.Join(Environment.NewLine, "Choose", "1 - first", "2 - second");
+            if (store.Resume("main", includePreviousOutput: false) != choosePrompt)
+                throw new InvalidOperationException("Compact Resume should show only the pending question.");
             Has(store.Response("main", "1", null), "known first");
+            var doPrompt = store.Resume("main", includePreviousOutput: false);
+            Has(doPrompt, "Result description required.");
+            Has(doPrompt, "2 - Fail");
+            try
+            {
+                store.Response("main", "1", null);
+                throw new InvalidOperationException("A Do response without a result should fail.");
+            }
+            catch (ArgumentException) { }
+            if (store.Resume("main", includePreviousOutput: false) != doPrompt)
+                throw new InvalidOperationException("Rejecting a response should preserve the prompt.");
             Has(store.StepBack("main", 2), "Choose");
             Has(store.Response("main", "2", null), "known second");
             Has(store.Response("main", "2", "failed"), "Work");

@@ -51,6 +51,15 @@ internal sealed class PendingInstruction
     public bool RequiresResult { get; set; }
     public string? Variable { get; set; }
     public string? Default { get; set; }
+
+    internal IEnumerable<string> DisplayLines()
+    {
+        yield return Prompt;
+        if (Default is not null)
+            yield return $"Default: {Default}";
+        for (var i = 0; i < Options.Length; i++)
+            yield return $"{i + 1} - {Options[i]}";
+    }
 }
 
 internal sealed record InstructionResult(

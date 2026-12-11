@@ -9,9 +9,26 @@ Generic YAML workflow interpreter. Start with any syntactically valid YAML instr
     Gotham StepBack 1
     Gotham Execute other.yaml
 
-No arguments opens interactive mode and asks for the initial YAML file. Command mode
-uses the MEŽS execution context when available, otherwise the current directory identifies
-the session. Start on an existing session requests restart confirmation.
+Run `Gotham` without arguments and enter a YAML file to start, or enter an existing
+session ID to resume. Save the ID printed on startup to recover the same prompt after
+closing the terminal. For example, with the printed ID in the PowerShell variable
+`$sessionId`:
+
+    Gotham Resume $sessionId
+    Gotham Response 1 "Result description." $sessionId
+    Gotham Response 1 null $sessionId
+    Gotham StepBack 1 $sessionId
+    Gotham Execute other.yaml $sessionId
+
+The `null` result is a placeholder for a question that needs only an answer. With an
+explicit session ID, `Resume` displays the pending question, options and result requirement;
+`Gotham Resume $sessionId true` includes the previous command's full output.
+
+Command mode without an explicit ID uses the MEŽS chat, parent execution or execution
+context, in that order. The current directory identifies the session when none is set.
+Implicit resume retains its previous output by default. Start on an existing session
+requests restart confirmation. Rejected command-mode requests exit nonzero; an accepted
+response such as reporting a Do failure can leave a prompt pending and still exit successfully.
 
 Set assigns a scalar/list/native null; Ask with Set assigns a response. Global declarations
 register execution-wide variables and frame-scoped fallback handlers. Missing values request

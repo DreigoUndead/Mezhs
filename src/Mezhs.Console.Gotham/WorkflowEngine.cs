@@ -288,11 +288,8 @@ internal sealed class WorkflowEngine(WorkflowState state,
 
     private void Show(PendingInstruction pending)
     {
-        Print(pending.Prompt);
-        if (pending.Default is not null)
-            Print($"Default: {pending.Default}");
-        for (var i = 0; i < pending.Options.Length; i++)
-            Print($"{i + 1} - {pending.Options[i]}");
+        foreach (var line in pending.DisplayLines())
+            Print(line);
     }
 
     private void Return(bool hasValue, string[]? value, Instruction? instruction = null)

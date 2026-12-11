@@ -56,12 +56,13 @@ internal sealed class WorkflowStore
             initial: existing is null ? null : new InstructionResult("Gotham", "Restart", path, "Complete", null));
     }
 
-    public string Resume(string id) => Display(ReadState(id));
-    internal PendingInstruction? GetPending(string id)
-    {
-        var state = ReadState(id);
-        return state.RestartFile is { } path ? RestartQuestion(path) : state.Pending;
-    }
+    public string Resume(string id, bool includePreviousOutput = true) =>
+        Display(ReadState(id), includePreviousOutput);
+
+    internal PendingInstruction? GetPending(string id) => GetPending(ReadState(id));
+
+    private static PendingInstruction? GetPending(WorkflowState state) =>
+        state.RestartFile is { } path ? RestartQuestion(path) : state.Pending;
 
     public string Response(string id, string? response, string? result)
     {
@@ -210,12 +211,16 @@ internal sealed class WorkflowStore
         Options = ["Yes, restart", "No, resume"]
     };
 
-    private static string Display(WorkflowState state)
+    private static string Display(WorkflowState state, bool includePreviousOutput = true)
     {
-        if (state.RestartFile is not { } path)
+        if (includePreviousOutput && state.RestartFile is null)
             return state.LastOutput;
-        var question = RestartQuestion(path);
-        return question.Prompt + Environment.NewLine +
-            string.Join(Environment.NewLine, question.Options.Select((option, i) => $"{i + 1} - {option}"));
+        if (GetPending(state) is not { } pending)
+            return state.LastOutput;
+
+        var lines = pending.DisplayLines();
+        if (pending.RequiresResult)
+            lines = lines.Append("Result description required.");
+        return string.Join(Environment.NewLine, lines);
     }
 }
