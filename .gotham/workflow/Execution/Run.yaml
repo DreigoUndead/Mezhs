@@ -1,4 +1,4 @@
-- Read: "[projectPath]/.docs/routine/IsolatedInstance.md"
+- Read: "[projectPath]/.gotham/docs/routine/IsolatedInstance.md"
 
 - Do: |
     Confirm [workspace] is the task branch [branch] and contains a

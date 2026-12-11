@@ -8,8 +8,8 @@ version, changelog entry and tag.
 - One completed, owner-approved task produces one release
   version, regardless of its commits, fixes or review cycles.
 - Planning-only changes do not create a release.
-- Do not modify [VERSION](../../VERSION) or
-  [CHANGELOG.md](../../CHANGELOG.md) in development commits.
+- Do not modify [VERSION](../../../VERSION) or
+  [CHANGELOG.md](../../../CHANGELOG.md) in development commits.
 - Propose a bump type (MAJOR, MINOR or PATCH), but determine
   the actual version from the latest `main` at release time.
 - Include all release metadata in the release commit.
@@ -27,7 +27,7 @@ configuration schema versions.
 
 ## Changelog
 
-Follow the existing [Changelog](../../CHANGELOG.md) format.
+Follow the existing [Changelog](../../../CHANGELOG.md) format.
 
 Add the newest release at the top, after the introduction,
 using a version and release date.

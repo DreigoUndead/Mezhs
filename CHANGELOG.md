@@ -11,7 +11,7 @@ This changelog records project releases. One approved implementation merge creat
 
 ### Verification and approval
 
-- The candidate passed independent Code Review. The integrated release passed the Agent API and both Web builds, 154 Node tests, three Chromium checks, and the typed integration and isolated Electron-to-Core probes. The owner approved this minor release. See the [verification record](.docs/changes/implemented/integration-request-history/steps.md).
+- The candidate passed independent Code Review. The integrated release passed the Agent API and both Web builds, 154 Node tests, three Chromium checks, and the typed integration and isolated Electron-to-Core probes. The owner approved this minor release. See the [verification record](.gotham/docs/changes/implemented/integration-request-history/steps.md).
 
 ### Known limitations
 
@@ -26,7 +26,7 @@ This changelog records project releases. One approved implementation merge creat
 
 ### Verification and approval
 
-- Independent live testing verified Core Retry and keyboard disclosure in both Web interfaces. Agent warning rendering was verified with a seeded activity event. Independent Code Review passed and the owner approved the implementation for release. See the [verification record](.docs/changes/implemented/chat-error-retry/steps.md).
+- Independent live testing verified Core Retry and keyboard disclosure in both Web interfaces. Agent warning rendering was verified with a seeded activity event. Independent Code Review passed and the owner approved the implementation for release. See the [verification record](.gotham/docs/changes/implemented/chat-error-retry/steps.md).
 - The integrated release passed both Web builds, the Core API build and smoke test, and 57 chat, model, and rich UI regression checks.
 
 ### Known limitations
@@ -123,7 +123,7 @@ This changelog records project releases. One approved implementation merge creat
 ### Changed
 - Adopt Gotham as the shared source for MEŽS agent workflow, role, skill and repository conventions.
 - Add value-driven planning, code-level Research & Design, owner confirmation before Development and Finalization, role-specific recursive validation, and post-finalization Workflow Reflection.
-- Keep MEŽS-specific project, credential and isolated-testing instructions; move documentation and specifications under `.docs/`.
+- Keep MEŽS-specific project, credential and isolated-testing instructions; move documentation and specifications under `.gotham/docs/`.
 - No application runtime behavior changed.
 
 ### Verification and approval

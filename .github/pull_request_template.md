@@ -1,5 +1,5 @@
 Use this template to record evidence. Follow [Workflow](https://github.com/DreigoUndead/Gotham/blob/main/workflow.md)
-for execution and approval rules and [MEŽS release procedure](../.docs/routine/Release.md)
+for execution and approval rules and [MEŽS release procedure](../.gotham/docs/routine/Release.md)
 for release metadata rules.
 
 ## Change
@@ -19,7 +19,7 @@ Summary:
 - [ ] Owner confirmed plan and design before implementation
 - [ ] Developer verification and selected validation steps completed
 - [ ] Evidence records exact revision, design deviations and known limitations
-- [ ] Task folder, if present, remains in .docs/changes/current/ until owner-approved Finalization
+- [ ] Task folder, if present, remains in .gotham/docs/changes/current/ until owner-approved Finalization
 - [ ] Release summary and suggested bump type documented; current specs updated if needed
 - [ ] VERSION and CHANGELOG.md unchanged on this branch
 

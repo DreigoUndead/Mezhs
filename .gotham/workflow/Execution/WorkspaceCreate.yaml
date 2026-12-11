@@ -1,6 +1,6 @@
 - Execute: "[workflowPath]/Execution/WorkspaceCreate.yaml"
 
-- Read: "[projectPath]/.docs/routine/Credentials.md"
+- Read: "[projectPath]/.gotham/docs/routine/Credentials.md"
 
 - Do: |
     When the authorized ignored chatgpt-auth.json exists at [projectPath],

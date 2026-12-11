@@ -1,4 +1,4 @@
-- Read: "[projectPath]/.docs/routine/IsolatedInstance.md"
+- Read: "[projectPath]/.gotham/docs/routine/IsolatedInstance.md"
 
 - Do: |
     Inspect the test evidence and stop only the identified isolated

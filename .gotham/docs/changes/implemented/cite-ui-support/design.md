@@ -189,6 +189,6 @@ The native search_result_groups structure is retained. No normalized source sche
 
 Documentation updates before finalization:
 
-- `.docs/architecture/integrations.md`: document the optional generic `PromptResult.Data` contract and producer responsibility.
-- `.docs/architecture/core.md`: document `StoredMessage.Data` persistence and projection behavior.
-- `.docs/reference/supported-rich-ui.md`: document resolved Cite links and the unavailable fallback.
+- `.gotham/docs/architecture/integrations.md`: document the optional generic `PromptResult.Data` contract and producer responsibility.
+- `.gotham/docs/architecture/core.md`: document `StoredMessage.Data` persistence and projection behavior.
+- `.gotham/docs/reference/supported-rich-ui.md`: document resolved Cite links and the unavailable fallback.

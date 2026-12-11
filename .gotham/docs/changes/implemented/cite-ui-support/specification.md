@@ -11,7 +11,7 @@ The shared renderer currently shows an unavailable-source indicator for every Ci
 - The integration result, Core message storage and message projection must carry the necessary message-scoped data.
 - The existing API message contracts and Web hosts must forward optional native message data.
 - The shared Cite TSX component must resolve references and render links.
-- See .docs/architecture/web.md, .docs/reference/supported-rich-ui.md, .docs/routine/testing.md, and .docs/changes/implemented/rich-model-ui-rendering/plan.md.
+- See .gotham/docs/architecture/web.md, .gotham/docs/reference/supported-rich-ui.md, .gotham/docs/routine/testing.md, and .gotham/docs/changes/implemented/rich-model-ui-rendering/plan.md.
 
 ## Requirements
 - Keep the Cite contract provider-independent. Do not put Cite-specific logic in provider integrations. Providers may optionally supply native source evidence in a separate task.

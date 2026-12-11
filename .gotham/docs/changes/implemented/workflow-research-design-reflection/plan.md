@@ -49,14 +49,14 @@ copies. Reference Gotham from root AGENTS.md and active consumers.
 Keep project-specific instructions in `.agents/project.md`.
 Keep `.agents/mezhs-testing.md` for isolation and `.agents/credentials.md`
 for authorized credential sharing. Move integration diagnostics to
-`.docs/reference/`. Use the Gotham MEŽS environment profile for agent
+`.gotham/docs/reference/`. Use the Gotham MEŽS environment profile for agent
 creation, history and completion policy. Use Gotham's documentation
 structure and default repository strategy. Retain the current behavior
-specifications in `.docs/specifications/current/`.
+specifications in `.gotham/docs/specifications/current/`.
 
 Update the README, PR template, agent tool reference, backlog and active
 plans that reference removed instruction files. Move documentation and
-specifications into `.docs/`. Update affected links, runtime instruction
+specifications into `.gotham/docs/`. Update affected links, runtime instruction
 URLs and tests that read documentation. Preserve historical task records
 and agreed task-specific verification obligations.
 
@@ -97,7 +97,7 @@ may request fresh review or further verification.
 - Reviewed MEŽS project instructions and active references in
   `AGENTS.md`, `README.md`, `instructions.yaml`, the PR template and
   relocated technical references. They route shared workflow ownership to
-  Gotham and use the `.docs/` documentation structure.
+  Gotham and use the `.gotham/docs/` documentation structure.
 - Compared the prior Testing instructions with
   `.agents/credentials.md`, `.agents/mezhs-testing.md` and the archived
   testing evidence. Credential secrecy, inactive-profile isolation,
@@ -222,7 +222,7 @@ change or live agent execution is claimed.
 ### 2026-12-01 — Adopt the Gotham documentation structure
 
 **Change:** Move documentation, technical references and all specifications
-to `.docs/`. Remove the project path overrides. Add a documentation index.
+to `.gotham/docs/`. Remove the project path overrides. Add a documentation index.
 Update active path references, runtime instruction URLs and the rich-UI
 documentation test.
 **Reason:** Owner requested the complete documentation relocation rather
@@ -258,7 +258,7 @@ repository strategy.
 ### 2026-12-02 — Owner approval and finalization
 
 **Change:** Record the owner's explicit deployment approval. Archive this
-task folder under `.docs/specifications/implemented/` and complete the
+task folder under `.gotham/docs/specifications/implemented/` and complete the
 approved integration and release.
 **Reason:** The owner requested deployment after reviewing the workflow
 candidate.

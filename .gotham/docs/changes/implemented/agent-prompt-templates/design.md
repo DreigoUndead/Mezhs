@@ -267,7 +267,7 @@ File: tests/architecture.ps1, tests/agent-architecture.ps1
 
 - Mod: configuration structure assertions // Verify shared immutable container, static roots, separation of Agent and Core, Agent API listener composition and removal of obsolete loaders and duplicate models.
 
-File: .docs/architecture/core.md, .docs/architecture/agent.md, .docs/specifications/current/agent-runtime.md
+File: .gotham/docs/architecture/core.md, .gotham/docs/architecture/agent.md, .gotham/docs/specifications/current/agent-runtime.md
 
 - Mod: configuration and prompt contracts.
 

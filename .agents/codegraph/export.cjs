@@ -9,7 +9,7 @@ const generatedDir = '.agents/codegraph/';
 const raw = execSync(
   'codegraph graph --root . --json --stdout --no-progress ' +
   '--ignore-glob ".agents/codegraph/**" ' +
-  '--ignore-glob ".docs/changes/**"',
+  '--ignore-glob ".gotham/docs/changes/**"',
   { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }
 );
 const graph = JSON.parse(raw);

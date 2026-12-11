@@ -4,4 +4,4 @@ Follow [Gotham](https://github.com/DreigoUndead/Gotham/blob/gotham-console/AGENT
 
 Start the installed console with `Gotham.exe Start .gotham/workflow/init.yaml`.
 Gotham reads [.gotham/project.md](.gotham/project.md) during main workflow initialization.
-Use [MEŽS documentation](.docs/architecture/Overall.md) for project knowledge.
+Use [MEŽS documentation](.gotham/docs/architecture/Overall.md) for project knowledge.

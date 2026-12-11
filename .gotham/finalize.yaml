@@ -1,4 +1,4 @@
-- Read: "[projectPath]/.docs/routine/Release.md"
+- Read: "[projectPath]/.gotham/docs/routine/Release.md"
 - Do: "Fetch current remote main and release tags."
 - Ask: "Has the approved task already been integrated into remote main?"
   Options: ["Yes","No","Unknown"]
