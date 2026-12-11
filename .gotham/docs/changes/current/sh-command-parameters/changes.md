@@ -64,3 +64,12 @@ Execution: exec_ce1b409abea64e8e8c1eda3ce7115e01
 - Updated architecture documentation and model instructions.
 - Extended regression coverage and corrected test harness issues with standalone publish, Windows path serialization and scripted mock completion.
 - Release build and all five related automated suites passed on Windows; independent live and Linux verification remain pending.
+
+### 2026-12-11 — 8 — Testing
+
+Execution: exec_b440bc514e84435aaadd76eb45db7809
+
+- Independently verified candidate d0f1864d with a Windows Release build and six related automated suites.
+- Verified actual Executor Get retrieval in an isolated application with a scripted provider and inherited output selection defaults.
+- Owner approved the Windows verification results and accepted the unverified real-provider and Linux scenarios in execution exec_c9ee8020b5a8493ba57d6ebca8cf4219.
+- No functional requirements, technical design or application code changed.
