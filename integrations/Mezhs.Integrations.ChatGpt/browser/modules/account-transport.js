@@ -471,10 +471,36 @@ function parseRetryAfterMs(value) {
 }
 
 
+// Diagnostic codes and field types are safe to carry into history. Message text
+// and all values in unrecognized response fields stay in the browser process.
+function prepareResponseSummary(body, validation) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return;
+  const fields = ["code", "error_code", "reason", "failure_reason", "skip_reason", "status", "type", "retryable",
+    "message", "error", "detail"];
+  const parts = [];
+  for (const [prefix, object] of [["", body], ["error.", body.error], ["detail.", body.detail]]) {
+    if (!object || typeof object !== "object" || Array.isArray(object)) continue;
+    for (const field of fields) {
+      if (!Object.hasOwn(object, field)) continue;
+      const value = object[field];
+      let label = value === null ? "null" : Array.isArray(value) ? "array" : typeof value;
+      if (typeof value === "boolean" && field === "retryable") label = String(value);
+      if (typeof value === "string" && !["message", "error", "detail"].includes(field) &&
+          value.length <= 48 && /^(?:[a-z]{2,20}(?:_[a-z]{1,20}){1,5}|ok|success|failed|skipped|rejected|pending|blocked|unavailable)$/.test(value))
+        label = value;
+      parts.push(prefix + field + " " + label);
+    }
+  }
+  const extraFields = Object.keys(body).filter(key => key !== "conduit_token" && !fields.includes(key)).length;
+  if (extraFields) parts.push("other fields " + extraFields);
+  if (parts.length === 0) return validation === "valid" ? undefined : "No diagnostic fields";
+  return parts.join(" / ").slice(0, 384);
+}
+
 // Browser-native requirements are created for this one POST only. The logical
 // prepare payload is built by C#; credentials and Sentinel remain in Electron.
 async function nativeAccountTurnHeaders({ window, session, args, endpoint, signal, reportProgress,
-  providerFetch, annotateResponse }) {
+  providerFetch, annotateResponse, body, replaceBody }) {
   if (endpoint !== API.conversation || !args || typeof args !== "object" ||
       !args.prepare || typeof args.clientSessionId !== "string" ||
       !/^[0-9a-f-]{36}$/i.test(args.clientSessionId))
@@ -506,15 +532,18 @@ async function nativeAccountTurnHeaders({ window, session, args, endpoint, signa
     field === undefined ? "field_absent" : field === null ? "field_null" :
     Array.isArray(field) ? "field_array" : "field_" + typeof field;
   const conduit = typeof field === "string" ? field.trim() : null;
+  const noConduit = prepareResponse.status === 200 && prepared?.status === "ok" && field === null &&
+    Object.keys(prepared).length === 2;
   let validation = "valid";
-  if (prepared === undefined) validation = "empty_body";
+  if (noConduit) validation = "no_conduit";
+  else if (prepared === undefined) validation = "empty_body";
   else if (field === undefined) validation = "token_missing";
   else if (conduit === null) validation = "token_wrong_type";
   else if (/[\r\n]/.test(field)) validation = "token_line_break";
   else if (!conduit) validation = "token_blank";
   else if (conduit.length > 8192) validation = "token_too_long";
-  annotateResponse?.(prepareResponse, validation, shape);
-  if (validation !== "valid") {
+  annotateResponse?.(prepareResponse, validation, shape, prepareResponseSummary(prepared, validation));
+  if (validation !== "valid" && !noConduit) {
     const reason = prepared == null ? "empty_response" : {
       token_missing: "missing_field",
       token_blank: "empty_value",
@@ -524,6 +553,16 @@ async function nativeAccountTurnHeaders({ window, session, args, endpoint, signa
     reportProgress?.({ state: "preparing",
       detail: "ChatGPT conversation prepare returned an invalid token (" + reason + ")." });
     throw new Error("ChatGPT conversation prepare did not return a valid conduit token.");
+  }
+  if (noConduit) {
+    let submission;
+    try { submission = JSON.parse(body); }
+    catch { /* Keep malformed payload text out of the error. */ }
+    if (!submission || typeof submission !== "object" || Array.isArray(submission))
+      throw new Error("Invalid ChatGPT conversation submission body.");
+    // The browser uses sent when it submits before a conduit is available.
+    submission.client_prepare_state = "sent";
+    replaceBody(JSON.stringify(submission));
   }
 
   signal?.throwIfAborted();
@@ -548,7 +587,7 @@ async function nativeAccountTurnHeaders({ window, session, args, endpoint, signa
   }
   const headers = await webApiHeaders(session, endpoint, args.clientSessionId, {
     ...requirements,
-    "x-conduit-token": conduit,
+    ...(conduit === null ? {} : { "x-conduit-token": conduit }),
     "x-oai-turn-trace-id": traceId
   });
   signal?.throwIfAborted();

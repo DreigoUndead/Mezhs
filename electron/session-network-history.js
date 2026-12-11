@@ -25,12 +25,16 @@ function createNetworkHistory(output) {
   let routes = new Set();
   let templates = [];
   let rendererSubmissions = new Set();
+  let describeRequest;
+  let describeRequestHeaders;
 
   function configureProvider({ homeUrl, requestHistory }) {
     providerOrigin = new URL(homeUrl).origin;
     rendererSubmissions = new Set(requestHistory?.rendererSubmissions);
     routes = new Set(requestHistory?.routes);
     templates = requestHistory?.templates ?? [];
+    describeRequest = requestHistory?.describeRequest;
+    describeRequestHeaders = requestHistory?.describeRequestHeaders;
   }
 
   function safeRoute({ origin, pathname }, category) {
@@ -78,20 +82,25 @@ function createNetworkHistory(output) {
           marker: previous?.marker };
         if (row.marker) row.marker.row = row;
         requests.set(details.id, row);
+        const requestSummary = url.origin === providerOrigin && details.method === "POST" &&
+            (routes.has(url.pathname) || rendererSubmissions.has(url.pathname))
+          ? describeRequest?.(url.pathname, details.uploadData) : undefined;
+        row.requestSummary = requestSummary;
+        row.route = safeRoute(url, category);
         observation(row, { startedAt: row.startedAt, messageId: row.messageId,
           method: methods.has(details.method) ? details.method : "OTHER",
-          route: safeRoute(url, category), category });
+          route: row.route, category, requestSummary });
       } finally { callback({}); }
     });
 
     session.webRequest.onBeforeSendHeaders((details, callback) => {
       const requestHeaders = details.requestHeaders;
       try {
+        const row = requests.get(details.id);
         for (const name of Object.keys(requestHeaders)) {
           if (name.toLowerCase() !== markerHeader) continue;
           const marker = markers.get(requestHeaders[name]);
           delete requestHeaders[name];
-          const row = requests.get(details.id);
           if (marker && row) {
             row.marker = marker;
             marker.row = row;
@@ -103,6 +112,10 @@ function createNetworkHistory(output) {
         }
         if (details.url.startsWith("https:") && identity.clientHints)
           Object.assign(requestHeaders, identity.clientHints);
+        if (row?.requestSummary && describeRequestHeaders) {
+          const headerSummary = describeRequestHeaders(row.route, Object.keys(requestHeaders));
+          if (headerSummary) observation(row, { requestSummary: row.requestSummary + " / " + headerSummary });
+        }
       } finally { callback({ requestHeaders }); }
     });
 
@@ -163,11 +176,13 @@ function createNetworkHistory(output) {
     };
   }
 
-  function annotate(response, validation, responseShape) {
+  function annotate(response, validation, responseShape, responseSummary) {
     const entry = responses.get(response);
     if (!entry || typeof validation !== "string" || typeof responseShape !== "string" ||
         !annotationLabel.test(validation) || !annotationLabel.test(responseShape)) return;
-    entry.state.observation(entry.marker.row, { validation, responseShape });
+    const summary = typeof responseSummary === "string" && /^[a-z0-9 /_.-]{1,384}$/i.test(responseSummary)
+      ? responseSummary : undefined;
+    entry.state.observation(entry.marker.row, { validation, responseShape, responseSummary: summary });
     responses.delete(response);
   }
 

@@ -19,7 +19,7 @@ const nativeWindow = { webContents: { executeJavaScript: async () => ({
 const turnArgs = {
   method: "POST", path: "/backend-api/f/conversation", accept: "text/event-stream",
   stream: true,
-  body: JSON.stringify({ action: "next", messages: [{ id: "id" }] }),
+  body: JSON.stringify({ action: "next", messages: [{ id: "id" }], client_prepare_state: "success" }),
   nativeHook: "chatgptTurn",
   nativeArgs: {
     clientSessionId: "b534dc12-6ee8-4f33-886b-dc112c04801a",
@@ -89,11 +89,43 @@ test("a failed session lookup stops the turn before submission", async () => {
   assert.deepEqual(requests, ["/api/auth/session"]);
 });
 
+test("an explicit ok response without a conduit submits once with native account requirements", async () => {
+  const calls = [];
+  const annotations = [];
+  const actor = session(async (url, options) => {
+    const endpoint = new URL(url).pathname;
+    calls.push(endpoint);
+    if (endpoint === "/api/auth/session") return json({ accessToken: "mock-account" });
+    if (endpoint === "/backend-api/f/conversation/prepare") return json({ status: "ok", conduit_token: null });
+    assert.equal(endpoint, "/backend-api/f/conversation");
+    assert.equal(options.headers.Authorization, "Bearer mock-account");
+    assert.equal(options.headers["openai-sentinel-chat-requirements-token"], "native-requirements");
+    assert.ok(!Object.hasOwn(options.headers, "x-conduit-token"));
+    assert.deepEqual(JSON.parse(options.body), { ...JSON.parse(turnArgs.body), client_prepare_state: "sent" });
+    return new Response('data: {"conversation_id":"continued"}\n\n', {
+      headers: { "content-type": "text/event-stream" }
+    });
+  });
+  const events = [];
+  await executeBrowserHttp({ window: nativeWindow, session: actor, args: turnArgs,
+    annotateResponse: (_response, ...data) => annotations.push(data),
+    reportEvent: data => events.push(JSON.parse(data)) }, chatgpt.http);
+  assert.deepEqual(calls, ["/api/auth/session", "/backend-api/f/conversation/prepare", "/backend-api/f/conversation"]);
+  assert.deepEqual(annotations, [["no_conduit", "field_null", "status ok"]]);
+  assert.deepEqual(events, [{ conversation_id: "continued" }]);
+});
+
 test("prepare response diagnostics distinguish invalid fields without sending a conversation", async () => {
   const cases = [
     [() => json({}), "token_missing", "field_absent"],
     [() => json({ conduit_token: 7 }), "token_wrong_type", "field_number"],
     [() => json({ conduit_token: { privateValue: "hidden" } }), "token_wrong_type", "field_object"],
+    [() => json({ conduit_token: null, status: "ok", error: { code: "access_denied" } }),
+      "token_wrong_type", "field_null", "status ok / error object / error.code access_denied"],
+    [() => json({ conduit_token: null, status: "skipped", unrelated: "private response value",
+      detail: { code: "prepare_not_ready", reason: "some private response text", message: "private_message" } }),
+    "token_wrong_type", "field_null",
+    "status skipped / detail object / detail.code prepare_not_ready / detail.reason string / detail.message string / other fields 1"],
     [() => json({ conduit_token: "  " }), "token_blank", "field_string"],
     [() => json({ conduit_token: "x\n" }), "token_line_break", "field_string"],
     [() => json({ conduit_token: "x".repeat(8193) }), "token_too_long", "field_string"],
@@ -101,7 +133,7 @@ test("prepare response diagnostics distinguish invalid fields without sending a 
     [() => new Response(new Uint8Array([0xff])), "invalid_utf8", "unparsed"],
     [() => new Response(null, { status: 204 }), "missing_body", "unparsed"]
   ];
-  for (const [prepare, reason, shape] of cases) {
+  for (const [prepare, reason, shape, summary = shape === "unparsed" ? undefined : "No diagnostic fields"] of cases) {
     let submits = 0;
     const observed = [];
     const actor = session(async url => {
@@ -114,18 +146,18 @@ test("prepare response diagnostics distinguish invalid fields without sending a 
     await assert.rejects(executeBrowserHttp({ window: nativeWindow, session: actor, args: turnArgs,
       annotateResponse: (_response, ...detail) => observed.push(detail), reportEvent() {} }, chatgpt.http),
     error => error.code === "request_not_submitted" && !error.message.includes("private"));
-    assert.deepEqual(observed, [[reason, shape]]);
+    assert.deepEqual(observed, [shape === "unparsed" ? [reason, shape] : [reason, shape, summary]]);
     assert.equal(submits, 0);
   }
 });
 
-test("native preparation failure is classified before conversation submission", async () => {
+test("native requirements failure after a null conduit stops conversation submission", async () => {
   let submitted = 0;
   const actor = session(async url => {
     const endpoint = new URL(String(url)).pathname;
     if (endpoint === "/api/auth/session") return json({ accessToken: "token" });
     if (endpoint === "/backend-api/f/conversation/prepare")
-      return json({ conduit_token: "conduit" });
+      return json({ status: "ok", conduit_token: null });
     if (endpoint === "/backend-api/f/conversation") submitted++;
     throw Error("Unexpected endpoint");
   });
