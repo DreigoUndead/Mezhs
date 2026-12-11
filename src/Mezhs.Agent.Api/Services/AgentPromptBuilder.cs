@@ -2,6 +2,7 @@ using System.Text.Json;
 using Mezhs.Agent.Commands;
 using Mezhs.Agent.Models;
 using Mezhs.Agent.Policy;
+using Mezhs.Console.Executor;
 
 namespace Mezhs.Agent.Services;
 
@@ -36,14 +37,23 @@ public sealed class AgentPromptBuilder
         IReadOnlyList<Result> results,
         PolicyContext policy)
     {
-        var payload = results.Select(result => new
+        var payload = results.Select(result =>
         {
-            command = result.Name,
-            executionId = result.ExecutionId,
-            succeeded = result.Succeeded,
-            exitCode = result.ExitCode,
-            output = string.IsNullOrEmpty(result.Output) ? null : Truncate(result.Output, policy.Settings.Messages.TruncationNotice),
-            error = string.IsNullOrWhiteSpace(result.Error) ? null : result.Error
+            var item = new Dictionary<string, object?>
+            {
+                ["command"] = result.Name,
+                ["executionId"] = result.ExecutionId,
+                ["succeeded"] = result.Succeeded,
+                ["exitCode"] = result.ExitCode,
+                ["output"] = string.IsNullOrEmpty(result.Output) ? null : Truncate(result.Output, policy.Settings.Messages.TruncationNotice),
+                ["error"] = string.IsNullOrWhiteSpace(result.Error) ? null : result.Error
+            };
+            if (result.FilteredLineCount is int filtered) item["filteredLineCount"] = filtered;
+            if (result.AbbreviatedLineCount is int abbreviated) item["abbreviatedLineCount"] = abbreviated;
+            if (result.SelectionWarning is not null) item["selectionWarning"] = result.SelectionWarning;
+            if (result.ExecutionId is not null && (result.FilteredLineCount > 0 || result.AbbreviatedLineCount > 0))
+                item["retrieveFullRecord"] = BuildRetrievalCommand(result.ExecutionId);
+            return item;
         });
         var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
         return new AgentPrompt(
@@ -51,6 +61,15 @@ public sealed class AgentPromptBuilder
                 Format(policy.Settings.Messages.CommandResults, ("continue", policy.Settings.Messages.Continue.TrimEnd()), ("json", json)),
                 policy),
             "command-result");
+    }
+
+    private static string BuildRetrievalCommand(string id)
+    {
+        var path = typeof(ExecutorApplication).Assembly.Location;
+        var quotedPath = OperatingSystem.IsWindows()
+            ? "\"" + path + "\""
+            : "'" + path.Replace("'", "'\"'\"'", StringComparison.Ordinal) + "'";
+        return $"<SH limit=\"0\" regex=\"\">dotnet {quotedPath} Get {id}" + "<" + "/SH>";
     }
 
     private string BuildBootstrap(PolicyContext policy)

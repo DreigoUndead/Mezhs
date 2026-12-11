@@ -55,3 +55,12 @@ Execution: exec_ce1b409abea64e8e8c1eda3ce7115e01
 - Clarify preview default fitting, retrieval after filtering, cancellation during selection and recovery with changed effective policy.
 - Keep the existing command architecture and durable Executor interfaces. No application implementation was changed.
 - Retain the independent automated and isolated live verification requirements.
+
+### 2026-12-11 - 7 - Development
+
+- Implemented generic normalized command parameter forwarding without command-specific permission flags.
+- Implemented SH timeout overrides, policy defaults, bounded regex filtering and line abbreviation.
+- Preserved full Executor records and supplied executable retrieval guidance without replaying commands.
+- Updated architecture documentation and model instructions.
+- Extended regression coverage and corrected test harness issues with standalone publish, Windows path serialization and scripted mock completion.
+- Release build and all five related automated suites passed on Windows; independent live and Linux verification remain pending.
