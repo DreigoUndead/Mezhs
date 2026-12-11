@@ -26,7 +26,7 @@ await TestOverlappingModelSelections();
 await TestStreamReply(false);
 await TestStreamReply(true);
 await TestContinuationIdentityOnMismatchedStream();
-await TestStreamAnalysisReconciles();
+await TestStreamWithAnalysisCompletesWithoutRead();
 await TestPatchedStreamVisibilityRevalidated();
 await TestSingleRecoveryRead(false);
 await TestSingleRecoveryRead(true);
@@ -81,8 +81,6 @@ static async Task TestNewChatMetadataAndCitations()
         "native per-turn security hook or scoped Stop identity missing");
     Verify(activities.Any(a => a.State == "thinking"), "stream reasoning progress missing");
     Verify(activities.Any(a => a.State == "responding"), "stream final-channel progress missing");
-    Verify(activities.Any(a => a.State == "completed" && a.Analysis == "Analysis summary"),
-        "final analysis propagation missing");
     Verify(activities.Any(a => a.Detail?.Contains("reasoning 3.5s") == true),
         "stream reasoning metadata not merged");
     Verify(activities.Any(a => a.Detail?.Contains("tools web.run") == true),
@@ -123,19 +121,22 @@ static async Task TestContinuationIdentityOnMismatchedStream()
     Verify(host.Posts == 1, "conversation identity reconciliation replayed the prompt");
 }
 
-static async Task TestStreamAnalysisReconciles()
+static async Task TestStreamWithAnalysisCompletesWithoutRead()
 {
     var host = new FakeHost { StreamReply = true, StreamAnalysis = true };
     await using var integration = NewIntegration(host);
     var activities = new List<IntegrationActivity>();
     var result = await integration.PromptAsync(Chat(activities.Add),
         new PromptRequest(integration.CreateMessageId(), "hello with analysis", "auto", []));
-    Verify(result.MessageId == "assistant-final", "analysis reconciliation selected the wrong assistant reply");
-    Verify(activities.Any(a => a.State == "completed" && a.Analysis == "Analysis summary"),
-        "stream-first completion dropped the current turn's analysis activity");
-    Verify(host.Calls.Count(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1") == 1,
-        "analysis-bearing stream did not use one conversation reconciliation read");
-    Verify(host.Posts == 1, "analysis reconciliation replayed the prompt");
+    Verify(result.MessageId == "assistant-final", "analysis-bearing stream selected the wrong assistant reply");
+    Verify(result.Text == "Hello world! [Example](https://example.org)", "analysis-bearing stream lost final text");
+    Verify(result.Model == "served-model::thinking-effort=high", "analysis-bearing stream lost model metadata");
+    Verify(activities.Any(a => a.State == "thinking") && activities.Any(a => a.State == "responding") &&
+        activities.Any(a => a.State == "completed" && a.Detail?.Contains("reasoning 3.5s") == true),
+        "reasoning or completion activity lost");
+    Verify(host.Calls.Count(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1") == 0,
+        "analysis-bearing complete stream triggered a conversation read");
+    Verify(host.Posts == 1, "analysis-bearing stream replayed the prompt");
 }
 
 static async Task TestPatchedStreamVisibilityRevalidated()
@@ -624,7 +625,7 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         if (host.StreamAnalysis) Event(JsonSerializer.Serialize(new { v = new { message = new {
             id = "analysis-stream", author = new { role = "assistant" }, channel = "analysis",
             status = "finished_successfully",
-            content = new { content_type = "text", parts = new[] { "Analysis summary" } }
+            content = new { content_type = "text", parts = new[] { "ignored provider diagnostic text" } }
         } } }));
         if (host.MalformedEvent)
             Event("{malformed-json");
@@ -710,7 +711,7 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         object m2 = new {
             id = "analysis", author = new { role = "assistant" }, channel = "analysis",
             status = "finished_successfully",
-            content = new { content_type = "text", parts = host.StreamAnalysis ? new[] { "Analysis summary" } : Array.Empty<string>() },
+            content = new { content_type = "text", parts = host.StreamAnalysis ? new[] { "ignored provider diagnostic text" } : Array.Empty<string>() },
             metadata = new { tool_name = "web.run", model_slug = host.ConflictingAssistantModels ? "wrong-analysis-model" : null, thinking_effort = host.ConflictingAssistantModels ? "minimal" : null }
         };
         object hidden = new {
