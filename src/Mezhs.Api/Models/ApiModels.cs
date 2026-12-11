@@ -48,7 +48,6 @@ public sealed class StoredMessage
     public string? Error { get; set; }
     public string? Activity { get; set; }
     public string? ActivityDetail { get; set; }
-    public string? Analysis { get; set; }
     public DateTimeOffset? ActivityAt { get; set; }
     public List<MessageActivity> ActivityHistory { get; init; } = [];
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;

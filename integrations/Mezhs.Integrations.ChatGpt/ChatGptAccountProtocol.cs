@@ -58,7 +58,7 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
     }
 
     private void Report(BrowserOperationProgress progress) =>
-        chat.ReportActivity?.Invoke(new(progress.State, progress.Detail, progress.Analysis));
+        chat.ReportActivity?.Invoke(new(progress.State, progress.Detail));
 
     public override bool IsUnavailable(IntegrationHttpException error) =>
         error.StatusCode == HttpStatusCode.NotFound && error.ProviderCode == "conversation_inaccessible";
@@ -105,7 +105,7 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
     private PromptResult MapReply(ChatGptConversationResult reply)
     {
         final = reply;
-        Report(new("completed", execution.CompletionDetail(), reply.Analysis));
+        Report(new("completed", execution.CompletionDetail()));
         return new PromptResult(reply.Text, reply.ParentMessageId, reply.Model ?? request.Model ?? "default",
             ConversationId, [], reply.ParentMessageId, "https://chatgpt.com/c/"+ Uri.EscapeDataString(ConversationId!));
     }

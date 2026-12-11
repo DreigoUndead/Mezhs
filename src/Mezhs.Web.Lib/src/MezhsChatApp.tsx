@@ -1125,12 +1125,6 @@ useEffect(() => () => providerRegistry.current.dispose(), []);
                   {message.error && <ErrorBox error={message.error}
                     onRetry={canReplay ? () => void replay(message.messageId) : undefined}
                     retryDisabled={sending} />}
-                  {message.analysis && (
-                    <details className="message-analysis">
-                      <summary>Model analysis</summary>
-                      <pre>{message.analysis}</pre>
-                    </details>
-                  )}
                   {canReplay && !message.error && (
                     <button className="replay" onClick={() => void replay(message.messageId)} disabled={sending}>Replay request</button>
                   )}

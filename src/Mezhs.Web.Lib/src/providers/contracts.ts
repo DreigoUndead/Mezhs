@@ -50,7 +50,6 @@ export type ChatMessage = {
   replayOfMessageId?: string;
   activity?: string | null;
   activityDetail?: string | null;
-  analysis?: string | null;
   activityAt?: string | null;
   activityHistory?: MessageActivity[] | null;
   reply?: ChatMessage;
