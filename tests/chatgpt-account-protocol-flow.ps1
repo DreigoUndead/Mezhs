@@ -29,6 +29,7 @@ await TestContinuationIdentityOnMismatchedStream();
 await TestProjectStream("g-p-test", false);
 await TestProjectStream("g-p-wrong", true);
 await TestUnsupportedContentDelta();
+await TestReusedDeltaChannel();
 await TestUnrelatedCompletedReply();
 await TestStreamWithAnalysisCompletesWithoutRead(false);
 await TestStreamWithAnalysisCompletesWithoutRead(true);
@@ -158,6 +159,20 @@ static async Task TestUnsupportedContentDelta()
     Verify(!host.Calls.Any(c => c.Method == "GET" && c.Path.StartsWith("/backend-api/conversation/")),
         "unsupported content delta was silently reconciled");
     Verify(host.Posts == 1, "unsupported content delta replayed the prompt");
+}
+
+static async Task TestReusedDeltaChannel()
+{
+    var host = new FakeHost { StreamReply = true, ReuseReplyChannel = true };
+    await using var integration = NewIntegration(host);
+    var result = await integration.PromptAsync(Chat(),
+        new PromptRequest(integration.CreateMessageId(), "channel reuse", "auto", []));
+    Verify(result.MessageId == "assistant-final" &&
+        result.Text == "Hello world! [Example](https://example.org)",
+        "a later message on the same delta channel mutated the completed reply");
+    Verify(!host.Calls.Any(c => c.Method == "GET" && c.Path.StartsWith("/backend-api/conversation/")),
+        "unrelated delta channel reuse triggered a conversation read");
+    Verify(host.Posts == 1, "channel reuse replayed the prompt");
 }
 
 static async Task TestUnrelatedCompletedReply()
@@ -580,7 +595,7 @@ sealed class FakeHost : IBrowserIntegrationHost
     public string AccountMarker = "test-account";
     public string StreamConversationId = "conv-1";
     public bool StreamReply, StreamAnalysis, HideStreamReplyViaPatch, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery;
-    public bool Workspace, UnsupportedContentDelta, UnrelatedReply;
+    public bool Workspace, UnsupportedContentDelta, UnrelatedReply, ReuseReplyChannel;
     public string? StreamProjectId;
     public Func<HttpTransportRequest, CancellationToken, Task>? BeforeStream;
     public int Posts;
@@ -746,6 +761,11 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
                 Event("""{"p":"/message/metadata/is_visually_hidden_from_conversation","o":"add","v":true}""");
             if (host.HideStreamReply)
                 Event("""{"p":"","o":"add","c":3,"v":{"message":{"id":"assistant-final","author":{"role":"assistant"},"weight":0}}}""");
+            if (host.ReuseReplyChannel)
+            {
+                Event("""{"p":"","o":"add","c":3,"v":{"message":{"id":"later-system","author":{"role":"system"},"content":{"content_type":"text","parts":[""]}}}}""");
+                Event("""{"p":"/message/content/parts/0","o":"append","v":"must not appear in reply"}""");
+            }
             if (!host.IncompleteStream)
                 Event("""{"type":"message_stream_complete"}""");
         }
