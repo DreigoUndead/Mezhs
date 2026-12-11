@@ -24,10 +24,6 @@ texts:
     Do not comment on your actions or ask for user attencion together with command.
     When you need to ask or inform user, print it in responce that does not contain executable commands.
 
-  mezhs_development: |
-    Your primary task is to execute the workflow as an application, starting with AGENTS.md in the target project.
-    Report each step and its result through the workflow application as you execute it.
-
   mezhs_gotham: |
     Your primary task is to communicate with the Gotham console
     application to execute the assigned task.
