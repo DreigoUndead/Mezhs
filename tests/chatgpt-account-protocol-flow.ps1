@@ -26,7 +26,8 @@ await TestOverlappingModelSelections();
 await TestStreamReply(false);
 await TestStreamReply(true);
 await TestContinuationIdentityOnMismatchedStream();
-await TestStreamWithAnalysisCompletesWithoutRead();
+await TestStreamWithAnalysisCompletesWithoutRead(false);
+await TestStreamWithAnalysisCompletesWithoutRead(true);
 await TestPatchedStreamVisibilityRevalidated();
 await TestSingleRecoveryRead(false);
 await TestSingleRecoveryRead(true);
@@ -121,12 +122,12 @@ static async Task TestContinuationIdentityOnMismatchedStream()
     Verify(host.Posts == 1, "conversation identity reconciliation replayed the prompt");
 }
 
-static async Task TestStreamWithAnalysisCompletesWithoutRead()
+static async Task TestStreamWithAnalysisCompletesWithoutRead(bool followUp)
 {
     var host = new FakeHost { StreamReply = true, StreamAnalysis = true };
     await using var integration = NewIntegration(host);
     var activities = new List<IntegrationActivity>();
-    var result = await integration.PromptAsync(Chat(activities.Add),
+    var result = await integration.PromptAsync(Chat(activities.Add, continuation: followUp),
         new PromptRequest(integration.CreateMessageId(), "hello with analysis", "auto", []));
     Verify(result.MessageId == "assistant-final", "analysis-bearing stream selected the wrong assistant reply");
     Verify(result.Text == "Hello world! [Example](https://example.org)", "analysis-bearing stream lost final text");
@@ -134,7 +135,7 @@ static async Task TestStreamWithAnalysisCompletesWithoutRead()
     Verify(activities.Any(a => a.State == "thinking") && activities.Any(a => a.State == "responding") &&
         activities.Any(a => a.State == "completed" && a.Detail?.Contains("reasoning 3.5s") == true),
         "reasoning or completion activity lost");
-    Verify(host.Calls.Count(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1") == 0,
+    Verify(!host.Calls.Any(c => c.Method == "GET" && c.Path.StartsWith("/backend-api/conversation/", StringComparison.Ordinal)),
         "analysis-bearing complete stream triggered a conversation read");
     Verify(host.Posts == 1, "analysis-bearing stream replayed the prompt");
 }
