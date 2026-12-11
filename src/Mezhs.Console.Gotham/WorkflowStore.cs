@@ -146,13 +146,13 @@ internal sealed class WorkflowStore
             if (command.ExecuteNonQuery() != 1)
                 throw new InvalidOperationException("The workflow advanced concurrently. Execute Resume.");
         }
-        if (truncateAfter is { } position)
+        if (truncateAfter is { } lastPosition)
         {
             using var command = connection.CreateCommand();
             command.Transaction = transaction;
             command.CommandText = "DELETE FROM workflow_checkpoints WHERE execution_id = $id AND position > $position;";
             command.Parameters.AddWithValue("$id", id);
-            command.Parameters.AddWithValue("$position", position);
+            command.Parameters.AddWithValue("$position", lastPosition);
             command.ExecuteNonQuery();
         }
         foreach (var (position, snapshot) in checkpoints)

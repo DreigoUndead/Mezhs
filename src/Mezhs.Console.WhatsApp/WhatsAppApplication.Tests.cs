@@ -8,7 +8,7 @@ namespace Mezhs.Console.WhatsApp;
 internal sealed partial class WhatsAppApplication
 {
     [Command(Description = "Run the WhatsApp CLI regression suite without contacting WhatsApp.")]
-    public string Test()
+    public override string Test()
     {
         var tests = new (string Name, Action Body)[]
         {
