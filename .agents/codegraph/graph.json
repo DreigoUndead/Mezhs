@@ -614,9 +614,9 @@
       "from": 29,
       "to": {
         "type": "external",
-        "name": "https://github.com/DreigoUndead/Gotham/blob/gotham-console/AGENTS.md"
+        "name": "https://github.com/DreigoUndead/Gotham/blob/main/AGENTS.md"
       },
-      "raw": "https://github.com/DreigoUndead/Gotham/blob/gotham-console/AGENTS.md"
+      "raw": "https://github.com/DreigoUndead/Gotham/blob/main/AGENTS.md"
     },
     {
       "from": 29,
@@ -718,9 +718,9 @@
       "from": 32,
       "to": {
         "type": "external",
-        "name": "https://github.com/DreigoUndead/Gotham/blob/main/workflow/Wayne/Batman.md"
+        "name": "https://github.com/DreigoUndead/Gotham/blob/main/workflow/Wayne/Batman.yaml"
       },
-      "raw": "https://github.com/DreigoUndead/Gotham/blob/main/workflow/Wayne/Batman.md"
+      "raw": "https://github.com/DreigoUndead/Gotham/blob/main/workflow/Wayne/Batman.yaml"
     },
     {
       "from": 32,
