@@ -102,6 +102,7 @@ try
     };
     var oldMessageJson = JsonNode.Parse(Serialize(legacyReply))!.AsObject();
     oldMessageJson.Remove("data");
+    oldMessageJson["analysis"] = "obsolete diagnostic field";
     Write(Path.Combine(Path.GetDirectoryName(legacyFile)!, "messages.jsonl"),
         oldMessageJson.ToJsonString() + "\n");
 
@@ -124,6 +125,8 @@ try
         restored.Activity == "answer complete", "Last JSONL status version or attachments lost.");
     var legacy = store.GetChat("chat_legacy")!;
     Check(legacy.Title == "Legacy title", "Legacy title was not preserved.");
+    Check(!JsonNode.Parse(Serialize(store.GetMessage(legacyReply.MessageId)!))!.AsObject().ContainsKey("analysis"),
+        "Obsolete diagnostic field survived legacy message import.");
     Check(store.GetMessage(legacyReply.MessageId)!.Data is null,
         "An old message without data did not retain the null default.");
     Check(legacy.RemoteStates.Single().LastLocalMessageId == legacyReply.MessageId,
