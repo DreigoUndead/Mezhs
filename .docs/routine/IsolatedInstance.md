@@ -22,7 +22,7 @@ application storage or browser profile.
 
 ## Windows startup and cleanup
 
-Gotham's shared Run and Cleanup procedures use the MEŽS Bash overrides to synchronize the branch worktree, invoke these existing scripts, wait for their result and pass the instance identifier to cleanup. The commands below remain available for direct diagnostics.
+Gotham's Run and Cleanup project overrides direct the agent to invoke these existing PowerShell scripts in the task workspace, wait for their result and pass the instance identifier to cleanup. Use a process-scoped execution policy bypass when needed; do not change system policy. The scripts remain available for direct diagnostics.
 
 Run from the candidate repository. The branch must have a committed local
 revision. The script starts a supervisor that creates a detached worktree,

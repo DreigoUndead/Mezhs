@@ -1,2 +1,7 @@
-- Execute: "[workflow]/Execution/Cleanup.sh"
-  Arguments: ["[project]", "[arguments]"]
+- Read: "[projectPath]/.docs/routine/IsolatedInstance.md"
+
+- Do: |
+    From [workspace], use the documented isolated-instance cleanup
+    procedure for instance [arguments]. Use a process-scoped execution
+    policy bypass when needed. Verify Removed, preserve evidence and
+    never stop the owner's running application or delete its resources.

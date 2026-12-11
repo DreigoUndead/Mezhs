@@ -12,13 +12,13 @@ internal sealed class WorkflowStore
     {
         _database = new SqliteDatabase(path);
         _database.Initialize("""
-            CREATE TABLE IF NOT EXISTS executions (
+            CREATE TABLE IF NOT EXISTS workflow_executions (
                 id TEXT PRIMARY KEY,
                 state TEXT NOT NULL
             );
-            CREATE TABLE IF NOT EXISTS results (
+            CREATE TABLE IF NOT EXISTS workflow_results (
                 id INTEGER PRIMARY KEY,
-                execution_id TEXT NOT NULL REFERENCES executions(id),
+                execution_id TEXT NOT NULL REFERENCES workflow_executions(id),
                 source TEXT NOT NULL,
                 action TEXT NOT NULL,
                 instruction TEXT NOT NULL,
@@ -26,194 +26,196 @@ internal sealed class WorkflowStore
                 result TEXT,
                 recorded_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS workflow_checkpoints (
+                execution_id TEXT NOT NULL REFERENCES workflow_executions(id),
+                position INTEGER NOT NULL,
+                state TEXT NOT NULL,
+                PRIMARY KEY (execution_id, position)
+            );
             """);
     }
 
-    public string Start(string executionId, string project, bool interactive = false,
-        string? entryPoint = "init.yaml") =>
-        Run(executionId, new WorkflowStart(project, entryPoint, interactive), null, null, confirmRestart: true);
-
-    internal string ResumeOrStart(string executionId, string project, string? entryPoint) =>
-        Run(executionId, new WorkflowStart(project, entryPoint, true), null, null);
-
-    public string Resume(string executionId) =>
-        Display(ReadState(executionId));
-
-    public string Response(string executionId, string response, string? result) =>
-        Run(executionId, null, response, result);
-
-    private WorkflowState ReadState(string id) =>
-        JsonSerializer.Deserialize<WorkflowState>(Load(id)
-            ?? throw new InvalidOperationException($"No workflow found for context '{id}'."))!;
-
-    private static PendingInstruction RestartQuestion(WorkflowStart request) => new()
+    public string Start(string id, string filePath)
     {
-        Prompt = $"An existing workflow execution was found. Do you really want to restart from the beginning ({request.EntryPoint ?? "select entry point"})?",
-        Options = ["Yes, restart", "No, resume"]
-    };
+        var existing = Load(id);
+        var path = WorkflowFiles.Resolve(filePath, null);
+        if (existing is not null)
+        {
+            var state = Deserialize(existing);
+            state.RestartFile = path;
+            Persist(id, existing, state, [], []);
+            return Display(state);
+        }
+        return Begin(id, existing, path);
+    }
 
+    private string Begin(string id, string? existing, string path)
+    {
+        var state = WorkflowEngine.StartState(path);
+        return Run(id, existing, state, engine => engine.Start(), truncateAfter: -1,
+            initial: existing is null ? null : new InstructionResult("Gotham", "Restart", path, "Complete", null));
+    }
+
+    public string Resume(string id) => Display(ReadState(id));
     internal PendingInstruction? GetPending(string id)
     {
         var state = ReadState(id);
-        return state.Restart is { } restart ? RestartQuestion(restart) : state.Pending;
+        return state.RestartFile is { } path ? RestartQuestion(path) : state.Pending;
     }
 
-    private static string Display(WorkflowState state)
+    public string Response(string id, string? response, string? result)
     {
-        if (state.Restart is not { } restart)
-            return state.LastOutput;
-        var question = RestartQuestion(restart);
-        return question.Prompt + Environment.NewLine
-            + string.Join(Environment.NewLine, question.Options.Select((option, i) => $"{i + 1} - {option}"));
-    }
-
-    private string Run(string id, WorkflowStart? start, string? response, string? result,
-        bool confirmRestart = false)
-    {
-        var existing = Load(id);
-        var previous = existing is null ? null : JsonSerializer.Deserialize<WorkflowState>(existing)!;
-
-        if (previous is not null && start is not null)
+        var existing = Require(id);
+        var state = Deserialize(existing);
+        if (state.RestartFile is { } path)
         {
-            if (!confirmRestart || previous.Restart is not null)
-                return Display(previous);
-
-            previous.Restart = start with { EntryPoint = start.EntryPoint is null
-                ? null : WorkflowFiles.NormalizeEntryPoint(start.EntryPoint) };
-            previous.Revision++;
-            Persist(id, existing, previous, []);
-            return Display(previous);
-        }
-
-        if (previous is null && start is null)
-            throw new InvalidOperationException($"No workflow found for context '{id}'.");
-
-        var results = new List<InstructionResult>();
-        if (previous?.Restart is { } restart)
-        {
-            if (response == "2")
-            {
-                previous.Restart = null;
-                previous.Revision++;
-                Persist(id, existing, previous, []);
-                return Display(previous);
-            }
-            if (response != "1")
+            if (response == "1")
+                return Begin(id, existing, path);
+            if (response != "2")
                 throw new ArgumentException("Select one of the displayed option numbers.");
-            start = restart;
-            results.Add(new InstructionResult("Gotham", "Restart",
-                "Restart the workflow from the beginning.", "Complete", restart.EntryPoint));
+            state.RestartFile = null;
+            Persist(id, existing, state, [], []);
+            return Display(state);
         }
+        return Run(id, existing, state, engine => engine.Respond(response, result));
+    }
 
-        var state = start is null
-            ? previous!
-            : WorkflowEngine.Bootstrap(start.Project, start.Interactive, start.EntryPoint);
-        if (start is not null && previous is not null)
-        {
-            // Previous results remain in SQLite. A new run exports only its own results.
-            state.Revision = previous.Revision;
-            state.ExportedResults = LoadResults(id).Count;
-        }
+    public string Execute(string id, string filePath)
+    {
+        var existing = Require(id);
+        var state = Deserialize(existing);
+        if (state.RestartFile is not null)
+            throw new InvalidOperationException("Resolve the restart question first.");
+        return Run(id, existing, state, engine => engine.Execute(filePath));
+    }
 
-        // Persist the console capability for sessions started before it was added.
-        if (state.Frames.Count != 0)
-            state.Frames[0].Variables["gothamConsole"] = ["true"];
+    public string StepBack(string id, int count = 1)
+    {
+        if (count < 1)
+            throw new ArgumentOutOfRangeException(nameof(count), "StepBack count must be positive.");
+        var existing = Require(id);
+        var current = Deserialize(existing);
+        if (current.RestartFile is not null)
+            throw new InvalidOperationException("Resolve the restart question first.");
+        var target = current.Position - count + (current.Ended ? 1 : 0);
+        if (target < 0)
+            throw new InvalidOperationException("There is no earlier instruction at that distance.");
+        using var connection = _database.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT state FROM workflow_checkpoints WHERE execution_id = $id AND position = $position;";
+        command.Parameters.AddWithValue("$id", id);
+        command.Parameters.AddWithValue("$position", target);
+        var restored = Deserialize(command.ExecuteScalar() as string ??
+            throw new InvalidOperationException("The requested checkpoint is unavailable."));
+        return Run(id, existing, restored, engine => engine.Restore(), truncateAfter: target,
+            initial: new InstructionResult("Gotham", "StepBack", count.ToString(), "Complete",
+                $"Restored checkpoint {target}; external actions not undone."));
+    }
 
-        // Advance outside the write transaction: instructions may perform network I/O.
-        var engine = new WorkflowEngine(state, results.Add, (path, heading, details) =>
-        {
-            var history = LoadResults(id);
-            history.AddRange(results);
-            var unexported = history.Skip(state.ExportedResults).ToArray();
-            if (unexported.Length == 0)
-                return;
-            WorkflowExport.Write(path, id, state.ExportedResults, heading, details, unexported);
-            state.ExportedResults = history.Count;
-        });
-        var output = start is not null ? engine.Start(start.Interactive) : engine.Respond(response!, result);
-        state.Revision++;
-
-        Persist(id, existing, state, results);
+    private string Run(string id, string? existing, WorkflowState state,
+        Func<WorkflowEngine, string> action, long? truncateAfter = null, InstructionResult? initial = null)
+    {
+        var results = new List<InstructionResult>();
+        if (initial is not null)
+            results.Add(initial);
+        var checkpoints = new List<(long Position, string State)>();
+        var engine = new WorkflowEngine(state, results.Add, snapshot =>
+            checkpoints.Add((snapshot.Position, JsonSerializer.Serialize(snapshot))));
+        // Advance outside the write transaction; reads may perform network I/O.
+        var output = action(engine);
+        Persist(id, existing, state, results, checkpoints, truncateAfter);
         return output;
     }
 
-    private void Persist(string id, string? existing, WorkflowState state, IReadOnlyList<InstructionResult> results)
+    private void Persist(string id, string? existing, WorkflowState state,
+        IReadOnlyList<InstructionResult> results, IReadOnlyList<(long Position, string State)> checkpoints,
+        long? truncateAfter = null)
     {
         using var connection = _database.Open();
         using var transaction = connection.BeginTransaction();
-        Save(connection, transaction, id, existing, state);
+        using (var command = connection.CreateCommand())
+        {
+            command.Transaction = transaction;
+            command.CommandText = existing is null
+                ? "INSERT INTO workflow_executions(id, state) VALUES ($id, $state) ON CONFLICT(id) DO NOTHING;"
+                : "UPDATE workflow_executions SET state = $state WHERE id = $id AND state = $existing;";
+            command.Parameters.AddWithValue("$id", id);
+            command.Parameters.AddWithValue("$state", JsonSerializer.Serialize(state));
+            if (existing is not null)
+                command.Parameters.AddWithValue("$existing", existing);
+            if (command.ExecuteNonQuery() != 1)
+                throw new InvalidOperationException("The workflow advanced concurrently. Execute Resume.");
+        }
+        if (truncateAfter is { } position)
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "DELETE FROM workflow_checkpoints WHERE execution_id = $id AND position > $position;";
+            command.Parameters.AddWithValue("$id", id);
+            command.Parameters.AddWithValue("$position", position);
+            command.ExecuteNonQuery();
+        }
+        foreach (var (position, snapshot) in checkpoints)
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                INSERT INTO workflow_checkpoints(execution_id, position, state)
+                VALUES ($id, $position, $state);
+                """;
+            command.Parameters.AddWithValue("$id", id);
+            command.Parameters.AddWithValue("$position", position);
+            command.Parameters.AddWithValue("$state", snapshot);
+            command.ExecuteNonQuery();
+        }
         foreach (var entry in results)
-            Record(connection, transaction, id, entry);
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                INSERT INTO workflow_results(execution_id, source, action, instruction, outcome, result, recorded_at)
+                VALUES ($id, $source, $action, $instruction, $outcome, $result, $time);
+                """;
+            command.Parameters.AddWithValue("$id", id);
+            command.Parameters.AddWithValue("$source", entry.Source);
+            command.Parameters.AddWithValue("$action", entry.Action);
+            command.Parameters.AddWithValue("$instruction", entry.Instruction);
+            command.Parameters.AddWithValue("$outcome", entry.Outcome);
+            command.Parameters.AddWithValue("$result", (object?)entry.Result ?? DBNull.Value);
+            command.Parameters.AddWithValue("$time", DateTimeOffset.UtcNow.ToString("O"));
+            command.ExecuteNonQuery();
+        }
         transaction.Commit();
-    }
-
-    private List<InstructionResult> LoadResults(string id)
-    {
-        using var connection = _database.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            SELECT source, action, instruction, outcome, result
-            FROM results WHERE execution_id = $id ORDER BY id;
-            """;
-        command.Parameters.AddWithValue("$id", id);
-        using var reader = command.ExecuteReader();
-        var results = new List<InstructionResult>();
-        while (reader.Read())
-            results.Add(new InstructionResult(reader.GetString(0), reader.GetString(1),
-                reader.GetString(2), reader.GetString(3), reader.IsDBNull(4) ? null : reader.GetString(4)));
-        return results;
     }
 
     private string? Load(string id)
     {
         using var connection = _database.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT state FROM executions WHERE id = $id;";
+        command.CommandText = "SELECT state FROM workflow_executions WHERE id = $id;";
         command.Parameters.AddWithValue("$id", id);
         return command.ExecuteScalar() as string;
     }
 
-    private static void Save(SqliteConnection connection, SqliteTransaction transaction,
-        string id, string? existing, WorkflowState state)
-    {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        if (existing is null)
-        {
-            command.CommandText = """
-                INSERT INTO executions(id, state) VALUES ($id, $state)
-                ON CONFLICT(id) DO NOTHING;
-                """;
-        }
-        else
-        {
-            command.CommandText = """
-                UPDATE executions SET state = $state WHERE id = $id AND state = $existing;
-                """;
-            command.Parameters.AddWithValue("$existing", existing);
-        }
+    private string Require(string id) => Load(id) ??
+        throw new InvalidOperationException($"No workflow found for context '{id}'. Execute Start first.");
 
-        command.Parameters.AddWithValue("$id", id);
-        command.Parameters.AddWithValue("$state", JsonSerializer.Serialize(state));
-        if (command.ExecuteNonQuery() != 1)
-            throw new InvalidOperationException("The workflow advanced concurrently. Execute Resume to see the current instruction.");
-    }
+    private WorkflowState ReadState(string id) => Deserialize(Require(id));
+    private static WorkflowState Deserialize(string json) =>
+        JsonSerializer.Deserialize<WorkflowState>(json) ?? throw new InvalidOperationException("Invalid stored workflow state.");
 
-    private static void Record(SqliteConnection connection, SqliteTransaction transaction, string id, InstructionResult entry)
+    private static PendingInstruction RestartQuestion(string path) => new()
     {
-        using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = """
-            INSERT INTO results(execution_id, source, action, instruction, outcome, result, recorded_at)
-            VALUES ($id, $source, $action, $instruction, $outcome, $result, $time);
-            """;
-        command.Parameters.AddWithValue("$id", id);
-        command.Parameters.AddWithValue("$source", entry.Source);
-        command.Parameters.AddWithValue("$action", entry.Action);
-        command.Parameters.AddWithValue("$instruction", entry.Instruction);
-        command.Parameters.AddWithValue("$outcome", entry.Outcome);
-        command.Parameters.AddWithValue("$result", (object?)entry.Result ?? DBNull.Value);
-        command.Parameters.AddWithValue("$time", DateTimeOffset.UtcNow.ToString("O"));
-        command.ExecuteNonQuery();
+        Prompt = $"Restart the current workflow from '{path}'?",
+        Options = ["Yes, restart", "No, resume"]
+    };
+
+    private static string Display(WorkflowState state)
+    {
+        if (state.RestartFile is not { } path)
+            return state.LastOutput;
+        var question = RestartQuestion(path);
+        return question.Prompt + Environment.NewLine +
+            string.Join(Environment.NewLine, question.Options.Select((option, i) => $"{i + 1} - {option}"));
     }
 }

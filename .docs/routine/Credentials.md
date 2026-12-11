@@ -8,7 +8,7 @@ needs authenticated access, not only during Testing.
 
 ## Set up a new worktree
 
-Gotham branch creation automatically links the documented, ignored `chatgpt-auth.json` when present at the project root. The MEŽS branch lifecycle override creates a native file symbolic link and checks its target; it never copies credentials. Branch removal unlinks it before generic worktree removal. Windows must permit native symbolic link creation. This does not establish authentication or share active browser profiles. The following manual procedure remains applicable to separately created runtime worktrees and other authorized credential sources.
+Gotham workspace creation links the documented, ignored `chatgpt-auth.json` when present at the project root. The MEŽS WorkspaceCreate override requests a native file symbolic link and checks its target; it never copies credentials. WorkspaceRemove unlinks it before generic worktree removal. Windows must permit native symbolic link creation. This does not establish authentication or share active browser profiles. The following manual procedure remains applicable to separately created runtime worktrees and other authorized credential sources.
 
 1. Identify the main checkout with `git worktree list` and the credential
    source documented below or explicitly approved by the owner. Git does

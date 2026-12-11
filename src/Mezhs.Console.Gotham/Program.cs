@@ -1,7 +1,7 @@
 using Mezhs.Console;
 using Mezhs.Console.Gotham;
 
-return args.Length == 0 && !MezhsExecutionContext.IsAvailable
+return args.Length == 0
     ? GothamApplication.RunInteractive()
     : new GothamApplication().Run();
 
@@ -9,122 +9,69 @@ namespace Mezhs.Console.Gotham
 {
     internal sealed class GothamApplication : ConsoleApplication
     {
-        internal static string ContextId => MezhsExecutionContext.ChatId
+        // Context identifies a session, not a workflow variable or project.
+        private static string ContextId => MezhsExecutionContext.ChatId
             ?? MezhsExecutionContext.ParentExecutionId
             ?? MezhsExecutionContext.ExecutionId
-            ?? throw new InvalidOperationException("Gotham requires a MEŽS context ID.");
+            ?? "standalone:" + Path.GetFullPath(Environment.CurrentDirectory);
 
         private static WorkflowStore Store => new(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Mezhs", "gotham.sqlite"));
+
+        private static string RunCommand(Func<string> action)
+        {
+            try { return action(); }
+            catch (Exception ex) { return $"ERROR: {ex.Message}"; }
+        }
+
+        [Command(Description = "Start the specified YAML file, relative to the current directory or absolute.")]
+        public string Start(string filePath) => RunCommand(() => Store.Start(ContextId, filePath));
+
+        [Command(Description = "Redisplay the pending instruction.")]
+        public string Resume() => RunCommand(() => Store.Resume(ContextId));
+
+        [Command(Description = "Respond with an option number or value. For Do include a result description.")]
+        public string Response(string? response, string? result = null) =>
+            RunCommand(() => Store.Response(ContextId, response, result));
+
+        [Command(Description = "Restore the state before an earlier instruction. Does not undo external actions.")]
+        public string StepBack(int count = 1) => RunCommand(() => Store.StepBack(ContextId, count));
+
+        [Command(Description = "Execute a YAML procedure and resume the suspended instruction when it returns.")]
+        public string Execute(string filePath) => RunCommand(() => Store.Execute(ContextId, filePath));
+
+        [Command(Description = "Run interpreter regression tests.")]
+        public override string Test() => WorkflowTests.Run();
 
         internal static int RunInteractive()
         {
             var input = global::System.Console.In;
             var output = global::System.Console.Out;
             var id = Guid.NewGuid().ToString("N");
-            var project = InteractiveWorkflow.SelectProject(Environment.CurrentDirectory, input, output);
-            if (project is null)
-                return 0;
-
+            var store = Store;
             while (true)
             {
-                try
-                {
-                    InteractiveWorkflow.Run(Store, id, project, input, output);
-                    break;
-                }
-                catch (Exception ex)
-                {
-                    if (!InteractiveWorkflow.Retry(ex, input, output))
-                        return 4;
-                }
-            }
-
-            if (!global::System.Console.IsInputRedirected)
-            {
-                output.WriteLine("Press Enter to close.");
-                input.ReadLine();
-            }
-            return 0;
-        }
-
-        [Command(Description = "Start a workflow at the specified relative entry point, or request restart confirmation.")]
-        public string Start(string entryPoint = "init.yaml") => Store.Start(ContextId,
-            MezhsExecutionContext.Workspace ?? Environment.CurrentDirectory, entryPoint: entryPoint);
-
-        [Command(Description = "Show the current pending workflow instruction without requesting a restart.")]
-        public string Resume() => Store.Resume(ContextId);
-
-        [Command(Description = "Answer the current instruction. Select an option by number or provide the requested value. For Do, include the result description.")]
-        public string Response(string response, string? result = null) =>
-            Store.Response(ContextId, response, result);
-
-        [Command(Description = "Run Gotham interpreter regression tests.")]
-        public override string Test() => WorkflowTests.Run();
-    }
-
-    internal static class InteractiveWorkflow
-    {
-        internal static string? SelectProject(string workingDirectory, TextReader input, TextWriter output)
-        {
-            string? suggested = null;
-            for (var directory = new DirectoryInfo(workingDirectory); directory is not null; directory = directory.Parent)
-            {
-                var git = Path.Combine(directory.FullName, ".git");
-                if (Directory.Exists(git) || File.Exists(git))
-                {
-                    suggested = directory.FullName;
-                    break;
-                }
-            }
-
-            while (true)
-            {
-                output.Write(suggested is null
-                    ? "Target project directory: "
-                    : $"Target project directory [{suggested}]: ");
+                output.Write("Initial YAML file: ");
                 output.Flush();
-                var value = input.ReadLine();
-                if (value is null)
-                    return null;
+                var path = input.ReadLine();
+                if (path is null)
+                    return 0;
                 try
                 {
-                    var path = string.IsNullOrWhiteSpace(value) ? suggested : value.Trim();
-                    if (path is null)
-                        throw new ArgumentException("Enter the target project directory.");
-                    var fullPath = Path.GetFullPath(path, workingDirectory);
-                    using var entries = Directory.EnumerateFileSystemEntries(fullPath).GetEnumerator();
-                    entries.MoveNext();
-                    return fullPath;
+                    output.WriteLine(store.Start(id, path));
+                    break;
                 }
-                catch (Exception ex)
-                {
-                    output.WriteLine($"ERROR: {ex.Message}");
-                }
+                catch (Exception ex) { output.WriteLine($"ERROR: {ex.Message}"); }
             }
-        }
 
-        internal static bool Retry(Exception error, TextReader input, TextWriter output)
-        {
-            output.WriteLine($"ERROR: {error.Message}");
-            output.Write("Press Enter to retry, or end input to exit: ");
-            output.Flush();
-            return input.ReadLine() is not null;
-        }
-
-        internal static void Run(WorkflowStore store, string id, string project,
-            TextReader input, TextWriter output, string? entryPoint = null)
-        {
-            output.WriteLine(store.ResumeOrStart(id, project, entryPoint));
             while (store.GetPending(id) is { } pending)
             {
                 output.Write("Response: ");
                 output.Flush();
                 var response = input.ReadLine();
                 if (response is null)
-                    return;
-
+                    return 0;
                 string? result = null;
                 if (pending.RequiresResult)
                 {
@@ -132,21 +79,16 @@ namespace Mezhs.Console.Gotham
                     output.Flush();
                     result = input.ReadLine();
                     if (result is null)
-                        return;
+                        return 0;
                 }
-
-                try
-                {
-                    output.WriteLine(store.Response(id, response, result));
-                }
+                try { output.WriteLine(store.Response(id, response, result)); }
                 catch (Exception ex)
                 {
                     output.WriteLine($"ERROR: {ex.Message}");
-                    output.WriteLine(pending.Prompt);
-                    for (var i = 0; i < pending.Options.Length; i++)
-                        output.WriteLine($"{i + 1} - {pending.Options[i]}");
+                    output.WriteLine(store.Resume(id));
                 }
             }
+            return 0;
         }
     }
 }

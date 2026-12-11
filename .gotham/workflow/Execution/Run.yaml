@@ -1,4 +1,14 @@
-- Execute: "[workflow]/Execution/Run.sh"
-  Arguments: ["[project]", "[branch]"]
-  Set: "instance"
-- Return: "instance"
+- Read: "[projectPath]/.docs/routine/IsolatedInstance.md"
+
+- Do: |
+    From [workspace], use the documented isolated-instance startup
+    procedure for the committed candidate revision. Run PowerShell with
+    a process-scoped execution policy bypass when needed; do not change
+    machine policy. Verify the exact revision and Ready state, record
+    the instance ID and runtime endpoints, and preserve test isolation.
+    Do not use the owner's active storage or profiles.
+
+- Ask: Provide the started instance identifier.
+  Set: instance
+
+- Return: instance
