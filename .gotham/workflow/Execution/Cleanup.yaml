@@ -1,5 +1,3 @@
-- Read: "[projectPath]/.gotham/docs/routine/IsolatedInstance.md"
-
 - Do: |
     Inspect the test evidence and stop only the identified isolated
     instance. Execute:

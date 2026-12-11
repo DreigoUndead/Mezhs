@@ -206,8 +206,13 @@ internal sealed class WorkflowEngine(WorkflowState state,
             case "Read":
             {
                 var file = WorkflowFiles.Read(instruction.Value, Lookup, Source);
-                Print($"--- {file.Path} ---");
-                Print(file.Content);
+                if (instruction.Property("Set") is { } target)
+                    Assign(target, [file.Content.Trim()]);
+                else
+                {
+                    Print($"--- {file.Path} ---");
+                    Print(file.Content);
+                }
                 Complete(instruction, instruction.Value, "Complete", file.Path);
                 break;
             }

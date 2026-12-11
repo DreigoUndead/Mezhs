@@ -1,7 +1,5 @@
 - Execute: "[workflowPath]/Execution/WorkspaceCreate.yaml"
 
-- Read: "[projectPath]/.gotham/docs/routine/Credentials.md"
-
 - Do: |
     When the authorized ignored chatgpt-auth.json exists at [projectPath],
     ensure the task workspace [workspace] has a native file symbolic link

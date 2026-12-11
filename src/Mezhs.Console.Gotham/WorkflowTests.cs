@@ -91,6 +91,38 @@ internal static class WorkflowTests
             Has(Start("paths", "paths.yaml"), "last");
             Has(store.Resume("paths"), "first");
 
+            Write("version.txt", "1.1.0\r\n");
+            Write("project-version.txt", "1.1.0\n");
+            Write("read-set.yaml", """
+                - Read: version.txt
+                  Set: gothamVersion
+                - Read: project-version.txt
+                  Set: projectVersion
+                - If: "gothamVersion = [projectVersion]"
+                  Yes:
+                    - Print: Versions match
+                  No:
+                    - Print: Versions differ
+                - End
+                """);
+            var readResult = Start("read-set", "read-set.yaml");
+            Has(readResult, "Versions match");
+            if (readResult.Contains("1.1.0", StringComparison.Ordinal))
+                throw new InvalidOperationException("Read with Set must not print file content.");
+
+            Write("project-version.txt", "1.0.0\n");
+            Has(Start("read-set-different", "read-set.yaml"), "Versions differ");
+
+            Write("read-set-retry.yaml", """
+                - Read: missing-version.txt
+                  Set: version
+                - Print: "[version]"
+                - End
+                """);
+            Has(Start("read-set-retry", "read-set-retry.yaml"), "Retry");
+            Write("missing-version.txt", "recovered-version\n");
+            Has(store.Response("read-set-retry", "1", null), "recovered-version");
+
             Write("missing.yaml", """
                 - Global:
                     - Ask: Custom question

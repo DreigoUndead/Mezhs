@@ -18,8 +18,8 @@ internal sealed record Instruction(string Action, JsonObject Data)
             _ => throw new FormatException("An instruction must be a mapping or action name.")
         };
         var names = data.Select(pair => pair.Key).Where(Actions.Contains).ToArray();
-        // Set is an assignment target of Ask and Execute as well as a standalone action.
-        if (names.Contains("Ask") || names.Contains("Execute"))
+        // Set is an assignment target of Ask, Execute and Read as well as a standalone action.
+        if (names.Contains("Ask") || names.Contains("Execute") || names.Contains("Read"))
             names = names.Where(name => name != "Set").ToArray();
         if (names.Length != 1)
             throw new FormatException("Each instruction must contain exactly one action.");
@@ -73,6 +73,7 @@ internal sealed record Instruction(string Action, JsonObject Data)
             "Do" => new[] { "Options" },
             "Set" => new[] { "Value", "Validate", "Nullable" },
             "Execute" => new[] { "Arguments", "Set", "Validate", "Nullable" },
+            "Read" => new[] { "Set" },
             _ => Array.Empty<string>()
         };
         foreach (var pair in Data)
