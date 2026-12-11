@@ -114,7 +114,6 @@ public sealed class AgentDebugLogBuilder(
                     log.AppendLine($"  [{Format(activity.At)}] {activity.State}{detail} | observedSeconds={durationSeconds.ToString("0.000", CultureInfo.InvariantCulture)}");
                 }
             }
-            AppendBlock(log, "analysis", message.Analysis);
             AppendBlock(log, "content", message.Content);
             AppendBlock(log, "error", message.Error);
             log.AppendLine();
