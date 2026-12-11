@@ -1,32 +1,32 @@
 {
   "files": [
-    ".docs/architecture/AgentDesignPrinciples.md",
-    ".docs/architecture/AgentRecovery.md",
-    ".docs/architecture/AgentRuntime.md",
-    ".docs/architecture/AgentToolsAndCommandProtocol.md",
-    ".docs/architecture/ArchitecturePrinciples.md",
-    ".docs/architecture/ConsoleFramework.md",
-    ".docs/architecture/CoreApiAndPersistence.md",
-    ".docs/architecture/ExecutorCli.md",
-    ".docs/architecture/ExecutorRuntime.md",
-    ".docs/architecture/ExternalEventsAndDomainTools.md",
-    ".docs/architecture/IntegrationRuntime.md",
-    ".docs/architecture/Overall.md",
-    ".docs/architecture/SecurityBoundaries.md",
-    ".docs/architecture/SupportedRichUi.md",
-    ".docs/architecture/WebArchitecture.md",
-    ".docs/backlog/agent-execution-ux-and-efficiency.md",
-    ".docs/changes/implemented/chat-error-retry/steps.md",
-    ".docs/changes/implemented/integration-request-history/steps.md",
-    ".docs/routine/Build.md",
-    ".docs/routine/ChatGptBrowserIntegrationDiagnostics.md",
-    ".docs/routine/Credentials.md",
-    ".docs/routine/Diagnostics.md",
-    ".docs/routine/IsolatedInstance.md",
-    ".docs/routine/Release.md",
-    ".docs/routine/Testing.md",
     ".github/pull_request_template.md",
     ".github/workflows/mezhs-core.yml",
+    ".gotham/docs/architecture/AgentDesignPrinciples.md",
+    ".gotham/docs/architecture/AgentRecovery.md",
+    ".gotham/docs/architecture/AgentRuntime.md",
+    ".gotham/docs/architecture/AgentToolsAndCommandProtocol.md",
+    ".gotham/docs/architecture/ArchitecturePrinciples.md",
+    ".gotham/docs/architecture/ConsoleFramework.md",
+    ".gotham/docs/architecture/CoreApiAndPersistence.md",
+    ".gotham/docs/architecture/ExecutorCli.md",
+    ".gotham/docs/architecture/ExecutorRuntime.md",
+    ".gotham/docs/architecture/ExternalEventsAndDomainTools.md",
+    ".gotham/docs/architecture/IntegrationRuntime.md",
+    ".gotham/docs/architecture/Overall.md",
+    ".gotham/docs/architecture/SecurityBoundaries.md",
+    ".gotham/docs/architecture/SupportedRichUi.md",
+    ".gotham/docs/architecture/WebArchitecture.md",
+    ".gotham/docs/backlog/agent-execution-ux-and-efficiency.md",
+    ".gotham/docs/changes/implemented/chat-error-retry/steps.md",
+    ".gotham/docs/changes/implemented/integration-request-history/steps.md",
+    ".gotham/docs/routine/Build.md",
+    ".gotham/docs/routine/ChatGptBrowserIntegrationDiagnostics.md",
+    ".gotham/docs/routine/Credentials.md",
+    ".gotham/docs/routine/Diagnostics.md",
+    ".gotham/docs/routine/IsolatedInstance.md",
+    ".gotham/docs/routine/Release.md",
+    ".gotham/docs/routine/Testing.md",
     ".gotham/project.md",
     ".gotham/version.md",
     "AGENTS.md",
@@ -339,247 +339,7 @@
   ],
   "fileEdges": [
     {
-      "from": 2,
-      "to": {
-        "type": "file",
-        "path": 0
-      },
-      "raw": "AgentDesignPrinciples.md"
-    },
-    {
-      "from": 2,
-      "to": {
-        "type": "file",
-        "path": 1
-      },
-      "raw": "AgentRecovery.md"
-    },
-    {
-      "from": 2,
-      "to": {
-        "type": "file",
-        "path": 12
-      },
-      "raw": "SecurityBoundaries.md"
-    },
-    {
-      "from": 2,
-      "to": {
-        "type": "file",
-        "path": 8
-      },
-      "raw": "ExecutorRuntime.md"
-    },
-    {
-      "from": 3,
-      "to": {
-        "type": "external",
-        "name": "https://github.com/DreigoUndead/Gotham/blob/main/environments/mezhs/workflow/Execution/Handoff.md"
-      },
-      "raw": "https://github.com/DreigoUndead/Gotham/blob/main/environments/mezhs/workflow/Execution/Handoff.md"
-    },
-    {
-      "from": 3,
-      "to": {
-        "type": "file",
-        "path": 10
-      },
-      "raw": "IntegrationRuntime.md#provider-request-history"
-    },
-    {
-      "from": 3,
-      "to": {
-        "type": "file",
-        "path": 11
-      },
-      "raw": "Overall.md"
-    },
-    {
-      "from": 3,
-      "to": {
-        "type": "file",
-        "path": 13
-      },
-      "raw": "SupportedRichUi.md"
-    },
-    {
-      "from": 3,
-      "to": {
-        "type": "file",
-        "path": 2
-      },
-      "raw": "AgentRuntime.md"
-    },
-    {
-      "from": 3,
-      "to": {
-        "type": "file",
-        "path": 29
-      },
-      "raw": "../../AGENTS.md"
-    },
-    {
-      "from": 5,
-      "to": {
-        "type": "file",
-        "path": 3
-      },
-      "raw": "AgentToolsAndCommandProtocol.md"
-    },
-    {
-      "from": 8,
-      "to": {
-        "type": "file",
-        "path": 2
-      },
-      "raw": "AgentRuntime.md"
-    },
-    {
-      "from": 8,
-      "to": {
-        "type": "file",
-        "path": 6
-      },
-      "raw": "CoreApiAndPersistence.md"
-    },
-    {
-      "from": 8,
-      "to": {
-        "type": "file",
-        "path": 7
-      },
-      "raw": "ExecutorCli.md"
-    },
-    {
-      "from": 10,
-      "to": {
-        "type": "file",
-        "path": 3
-      },
-      "raw": "AgentToolsAndCommandProtocol.md#request-history"
-    },
-    {
-      "from": 12,
-      "to": {
-        "type": "file",
-        "path": 20
-      },
-      "raw": "../routine/Credentials.md"
-    },
-    {
-      "from": 12,
-      "to": {
-        "type": "file",
-        "path": 22
-      },
-      "raw": "../routine/IsolatedInstance.md"
-    },
-    {
-      "from": 14,
-      "to": {
-        "type": "file",
-        "path": 13
-      },
-      "raw": "SupportedRichUi.md"
-    },
-    {
-      "from": 15,
-      "to": {
-        "type": "external",
-        "name": "../reference/chatgpt-private-api-debugging.md"
-      },
-      "raw": "../reference/chatgpt-private-api-debugging.md"
-    },
-    {
-      "from": 15,
-      "to": {
-        "type": "file",
-        "path": 29
-      },
-      "raw": "../../AGENTS.md"
-    },
-    {
-      "from": 18,
-      "to": {
-        "type": "file",
-        "path": 32
-      },
-      "raw": "../../README.md"
-    },
-    {
-      "from": 19,
-      "to": {
-        "type": "external",
-        "name": "https://github.com/DreigoUndead/Mezhs/pull/21"
-      },
-      "raw": "https://github.com/DreigoUndead/Mezhs/pull/21"
-    },
-    {
-      "from": 21,
-      "to": {
-        "type": "file",
-        "path": 19
-      },
-      "raw": "ChatGptBrowserIntegrationDiagnostics.md"
-    },
-    {
-      "from": 21,
-      "to": {
-        "type": "file",
-        "path": 3
-      },
-      "raw": "../architecture/AgentToolsAndCommandProtocol.md"
-    },
-    {
-      "from": 22,
-      "to": {
-        "type": "file",
-        "path": 20
-      },
-      "raw": "Credentials.md"
-    },
-    {
-      "from": 23,
-      "to": {
-        "type": "file",
-        "path": 30
-      },
-      "raw": "../../CHANGELOG.md"
-    },
-    {
-      "from": 23,
-      "to": {
-        "type": "file",
-        "path": 33
-      },
-      "raw": "../../VERSION"
-    },
-    {
-      "from": 24,
-      "to": {
-        "type": "file",
-        "path": 20
-      },
-      "raw": "Credentials.md"
-    },
-    {
-      "from": 24,
-      "to": {
-        "type": "file",
-        "path": 22
-      },
-      "raw": "IsolatedInstance.md"
-    },
-    {
-      "from": 24,
-      "to": {
-        "type": "file",
-        "path": 26
-      },
-      "raw": "../../.github/workflows/mezhs-core.yml"
-    },
-    {
-      "from": 25,
+      "from": 0,
       "to": {
         "type": "external",
         "name": "https://github.com/DreigoUndead/Gotham/blob/main/workflow.md"
@@ -587,12 +347,252 @@
       "raw": "https://github.com/DreigoUndead/Gotham/blob/main/workflow.md"
     },
     {
+      "from": 0,
+      "to": {
+        "type": "file",
+        "path": 25
+      },
+      "raw": "../.gotham/docs/routine/Release.md"
+    },
+    {
+      "from": 4,
+      "to": {
+        "type": "file",
+        "path": 10
+      },
+      "raw": "ExecutorRuntime.md"
+    },
+    {
+      "from": 4,
+      "to": {
+        "type": "file",
+        "path": 14
+      },
+      "raw": "SecurityBoundaries.md"
+    },
+    {
+      "from": 4,
+      "to": {
+        "type": "file",
+        "path": 2
+      },
+      "raw": "AgentDesignPrinciples.md"
+    },
+    {
+      "from": 4,
+      "to": {
+        "type": "file",
+        "path": 3
+      },
+      "raw": "AgentRecovery.md"
+    },
+    {
+      "from": 5,
+      "to": {
+        "type": "external",
+        "name": "https://github.com/DreigoUndead/Gotham/blob/main/environments/mezhs/workflow/Execution/Handoff.md"
+      },
+      "raw": "https://github.com/DreigoUndead/Gotham/blob/main/environments/mezhs/workflow/Execution/Handoff.md"
+    },
+    {
+      "from": 5,
+      "to": {
+        "type": "file",
+        "path": 12
+      },
+      "raw": "IntegrationRuntime.md#provider-request-history"
+    },
+    {
+      "from": 5,
+      "to": {
+        "type": "file",
+        "path": 13
+      },
+      "raw": "Overall.md"
+    },
+    {
+      "from": 5,
+      "to": {
+        "type": "file",
+        "path": 15
+      },
+      "raw": "SupportedRichUi.md"
+    },
+    {
+      "from": 5,
+      "to": {
+        "type": "file",
+        "path": 29
+      },
+      "raw": "../../../AGENTS.md"
+    },
+    {
+      "from": 5,
+      "to": {
+        "type": "file",
+        "path": 4
+      },
+      "raw": "AgentRuntime.md"
+    },
+    {
+      "from": 7,
+      "to": {
+        "type": "file",
+        "path": 5
+      },
+      "raw": "AgentToolsAndCommandProtocol.md"
+    },
+    {
+      "from": 10,
+      "to": {
+        "type": "file",
+        "path": 4
+      },
+      "raw": "AgentRuntime.md"
+    },
+    {
+      "from": 10,
+      "to": {
+        "type": "file",
+        "path": 8
+      },
+      "raw": "CoreApiAndPersistence.md"
+    },
+    {
+      "from": 10,
+      "to": {
+        "type": "file",
+        "path": 9
+      },
+      "raw": "ExecutorCli.md"
+    },
+    {
+      "from": 12,
+      "to": {
+        "type": "file",
+        "path": 5
+      },
+      "raw": "AgentToolsAndCommandProtocol.md#request-history"
+    },
+    {
+      "from": 14,
+      "to": {
+        "type": "file",
+        "path": 22
+      },
+      "raw": "../routine/Credentials.md"
+    },
+    {
+      "from": 14,
+      "to": {
+        "type": "file",
+        "path": 24
+      },
+      "raw": "../routine/IsolatedInstance.md"
+    },
+    {
+      "from": 16,
+      "to": {
+        "type": "file",
+        "path": 15
+      },
+      "raw": "SupportedRichUi.md"
+    },
+    {
+      "from": 17,
+      "to": {
+        "type": "external",
+        "name": "../reference/chatgpt-private-api-debugging.md"
+      },
+      "raw": "../reference/chatgpt-private-api-debugging.md"
+    },
+    {
+      "from": 17,
+      "to": {
+        "type": "file",
+        "path": 29
+      },
+      "raw": "../../../AGENTS.md"
+    },
+    {
+      "from": 20,
+      "to": {
+        "type": "file",
+        "path": 32
+      },
+      "raw": "../../../README.md"
+    },
+    {
+      "from": 21,
+      "to": {
+        "type": "external",
+        "name": "https://github.com/DreigoUndead/Mezhs/pull/21"
+      },
+      "raw": "https://github.com/DreigoUndead/Mezhs/pull/21"
+    },
+    {
+      "from": 23,
+      "to": {
+        "type": "file",
+        "path": 21
+      },
+      "raw": "ChatGptBrowserIntegrationDiagnostics.md"
+    },
+    {
+      "from": 23,
+      "to": {
+        "type": "file",
+        "path": 5
+      },
+      "raw": "../architecture/AgentToolsAndCommandProtocol.md"
+    },
+    {
+      "from": 24,
+      "to": {
+        "type": "file",
+        "path": 22
+      },
+      "raw": "Credentials.md"
+    },
+    {
       "from": 25,
       "to": {
         "type": "file",
-        "path": 23
+        "path": 30
       },
-      "raw": "../.docs/routine/Release.md"
+      "raw": "../../../CHANGELOG.md"
+    },
+    {
+      "from": 25,
+      "to": {
+        "type": "file",
+        "path": 33
+      },
+      "raw": "../../../VERSION"
+    },
+    {
+      "from": 26,
+      "to": {
+        "type": "file",
+        "path": 1
+      },
+      "raw": "../../../.github/workflows/mezhs-core.yml"
+    },
+    {
+      "from": 26,
+      "to": {
+        "type": "file",
+        "path": 22
+      },
+      "raw": "Credentials.md"
+    },
+    {
+      "from": 26,
+      "to": {
+        "type": "file",
+        "path": 24
+      },
+      "raw": "IsolatedInstance.md"
     },
     {
       "from": 27,
@@ -606,17 +606,17 @@
       "from": 27,
       "to": {
         "type": "file",
-        "path": 20
+        "path": 22
       },
-      "raw": "../.docs/routine/Credentials.md"
+      "raw": "docs/routine/Credentials.md"
     },
     {
       "from": 27,
       "to": {
         "type": "file",
-        "path": 22
+        "path": 24
       },
-      "raw": "../.docs/routine/IsolatedInstance.md"
+      "raw": "docs/routine/IsolatedInstance.md"
     },
     {
       "from": 29,
@@ -630,9 +630,9 @@
       "from": 29,
       "to": {
         "type": "file",
-        "path": 11
+        "path": 13
       },
-      "raw": ".docs/architecture/Overall.md"
+      "raw": ".gotham/docs/architecture/Overall.md"
     },
     {
       "from": 29,
@@ -678,25 +678,25 @@
       "from": 30,
       "to": {
         "type": "file",
-        "path": 16
+        "path": 18
       },
-      "raw": ".docs/changes/implemented/chat-error-retry/steps.md"
+      "raw": ".gotham/docs/changes/implemented/chat-error-retry/steps.md"
     },
     {
       "from": 30,
       "to": {
         "type": "file",
-        "path": 17
+        "path": 19
       },
-      "raw": ".docs/changes/implemented/integration-request-history/steps.md"
+      "raw": ".gotham/docs/changes/implemented/integration-request-history/steps.md"
     },
     {
       "from": 32,
       "to": {
         "type": "external",
-        "name": ".docs/architecture/"
+        "name": ".gotham/docs/architecture/"
       },
-      "raw": ".docs/architecture/"
+      "raw": ".gotham/docs/architecture/"
     },
     {
       "from": 32,
@@ -742,17 +742,17 @@
       "from": 32,
       "to": {
         "type": "file",
-        "path": 11
+        "path": 10
       },
-      "raw": ".docs/architecture/Overall.md"
+      "raw": ".gotham/docs/architecture/ExecutorRuntime.md"
     },
     {
       "from": 32,
       "to": {
         "type": "file",
-        "path": 2
+        "path": 13
       },
-      "raw": ".docs/architecture/AgentRuntime.md"
+      "raw": ".gotham/docs/architecture/Overall.md"
     },
     {
       "from": 32,
@@ -790,6 +790,14 @@
       "from": 32,
       "to": {
         "type": "file",
+        "path": 4
+      },
+      "raw": ".gotham/docs/architecture/AgentRuntime.md"
+    },
+    {
+      "from": 32,
+      "to": {
+        "type": "file",
         "path": 44
       },
       "raw": "instructions.yaml"
@@ -801,14 +809,6 @@
         "path": 67
       },
       "raw": "mezhs.yaml"
-    },
-    {
-      "from": 32,
-      "to": {
-        "type": "file",
-        "path": 8
-      },
-      "raw": ".docs/architecture/ExecutorRuntime.md"
     },
     {
       "from": 37,
