@@ -118,7 +118,6 @@ public static class AgentApiMapper
             message.CompletedAt,
             message.Activity,
             message.ActivityDetail,
-            message.Analysis,
             message.ActivityAt,
             protocolCommands,
             completionClaimed,
