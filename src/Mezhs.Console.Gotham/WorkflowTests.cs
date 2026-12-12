@@ -123,6 +123,20 @@ internal static class WorkflowTests
             Write("missing-version.txt", "recovered-version\n");
             Has(store.Response("read-set-retry", "1", null), "recovered-version");
 
+            Write("read-ignore.yaml", """
+                - Set: version
+                  Value: previous
+                - Read: never-created-version.txt
+                  Set: version
+                - Print: "After ignore: [version]"
+                - End
+                """);
+            Has(Start("read-ignore", "read-ignore.yaml"), "2 - Ignore");
+            Has(store.Resume("read-ignore"), "2 - Ignore");
+            var ignoredRead = store.Response("read-ignore", "2", null);
+            Has(ignoredRead, "After ignore: previous");
+            Has(ignoredRead, "Execution ended.");
+
             Write("missing.yaml", """
                 - Global:
                     - Ask: Custom question
@@ -147,6 +161,9 @@ internal static class WorkflowTests
                 """);
             Has(Start("failure", "failure.yaml"), "Recover");
             Has(store.Response("failure", "1", "recovered"), "Retry");
+            Has(Start("failure-ignore", "failure.yaml"), "Recover");
+            Has(store.Response("failure-ignore", "1", "recovered"), "2 - Ignore");
+            Has(store.Response("failure-ignore", "2", null), "After");
             Write("absent.yaml", "- Print: Found");
             Has(store.Response("failure", "1", null), "After");
 
