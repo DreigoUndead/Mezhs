@@ -18,13 +18,15 @@ register execution-wide variables and frame-scoped fallback handlers. Missing va
 input, IsSet tests assignment without prompting, and null is distinct from empty. Ask defaults
 to Yes, No, Unknown, Do to Complete, Fail; Ask with Set without Options accepts text.
 Default supplies a suggested response. Validators ValidLocalDir and ValidGitLocalDir validate
-directories and normalize GitHub tree URLs. Errors do not advance the failed instruction.
+directories and normalize GitHub tree URLs. Errors do not advance the failed instruction unless the user selects Ignore.
 
 Relative Execute/Read/Exists paths resolve against the containing file; Start resolves
 against the current directory. File path lists are searched last-to-first. Execute invokes
 only YAML, with optional Arguments and a Set return target. Return exits a frame; End
 ends the workflow. Scoped handler lookup uses the local outcome first, then the innermost
-matching frame. Failed Execute recovery returns to an explicit retry; failed Do remains pending.
+matching frame. Failed automatic instructions offer Retry (1) or Ignore (2), including after Execute recovery.
+Ignore records the instruction as Ignored and advances without assigning a result or running a
+success handler. Failed Do responses remain pending.
 StepBack restores state before an earlier YAML instruction. It cannot undo external side effects.
 Restoring an automatic instruction requires Continue before executing it again.
 

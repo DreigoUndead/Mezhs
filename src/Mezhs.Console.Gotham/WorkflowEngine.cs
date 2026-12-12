@@ -72,6 +72,12 @@ internal sealed class WorkflowEngine(WorkflowState state,
         {
             state.Pending = null;
             Block.RetryPrompt = null;
+            if (pending.Kind == "Retry" && selected == "Ignore")
+            {
+                var ignored = Current;
+                Record(ignored, DisplayValue(ignored), "Ignored", pending.Prompt);
+                Block.Index++;
+            }
             return Advance(skipCheckpoint: pending.Kind == "Continue");
         }
         if (pending.Kind == "Variable")
@@ -276,8 +282,8 @@ internal sealed class WorkflowEngine(WorkflowState state,
     private void PauseRetry(string error) => Pause(new PendingInstruction
     {
         Kind = "Retry",
-        Prompt = $"ERROR: {error}\nResolve the error before retrying {Current.Action} {DisplayValue(Current)}.",
-        Options = ["Retry"]
+        Prompt = $"ERROR: {error}\nResolve the error and retry, or ignore {Current.Action} {DisplayValue(Current)}.",
+        Options = ["Retry", "Ignore"]
     });
 
     private void Pause(PendingInstruction pending)
