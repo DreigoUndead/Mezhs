@@ -201,8 +201,25 @@ internal sealed class WorkflowStore
         throw new InvalidOperationException($"No workflow found for context '{id}'. Execute Start first.");
 
     private WorkflowState ReadState(string id) => Deserialize(Require(id));
-    private static WorkflowState Deserialize(string json) =>
-        JsonSerializer.Deserialize<WorkflowState>(json) ?? throw new InvalidOperationException("Invalid stored workflow state.");
+    private static WorkflowState Deserialize(string json)
+    {
+        var state = JsonSerializer.Deserialize<WorkflowState>(json) ??
+            throw new InvalidOperationException("Invalid stored workflow state.");
+        // Existing sessions may have persisted the original Retry-only menu.
+        if (AddIgnoreOption(state.Pending))
+            state.LastOutput = state.LastOutput.TrimEnd() + Environment.NewLine + "2 - Ignore";
+        foreach (var frame in state.Frames)
+            AddIgnoreOption(frame.Suspended);
+        return state;
+    }
+
+    private static bool AddIgnoreOption(PendingInstruction? pending)
+    {
+        if (pending is not { Kind: "Retry", Options: ["Retry"] })
+            return false;
+        pending.Options = ["Retry", "Ignore"];
+        return true;
+    }
 
     private static PendingInstruction RestartQuestion(string path) => new()
     {
