@@ -35,7 +35,7 @@ internal sealed class WorkflowStore
             """);
     }
 
-    public string Start(string id, string filePath)
+    public string Start(string id, string filePath, string[]? arguments = null)
     {
         var existing = Load(id);
         var path = WorkflowFiles.Resolve(filePath, null);
@@ -43,15 +43,16 @@ internal sealed class WorkflowStore
         {
             var state = Deserialize(existing);
             state.RestartFile = path;
+            state.RestartArguments = arguments ?? [];
             Persist(id, existing, state, [], []);
             return Display(state);
         }
-        return Begin(id, existing, path);
+        return Begin(id, existing, path, arguments);
     }
 
-    private string Begin(string id, string? existing, string path)
+    private string Begin(string id, string? existing, string path, string[]? arguments)
     {
-        var state = WorkflowEngine.StartState(path);
+        var state = WorkflowEngine.StartState(path, arguments);
         return Run(id, existing, state, engine => engine.Start(), truncateAfter: -1,
             initial: existing is null ? null : new InstructionResult("Gotham", "Restart", path, "Complete", null));
     }
@@ -70,10 +71,11 @@ internal sealed class WorkflowStore
         if (state.RestartFile is { } path)
         {
             if (response == "1")
-                return Begin(id, existing, path);
+                return Begin(id, existing, path, state.RestartArguments);
             if (response != "2")
                 throw new ArgumentException("Select one of the displayed option numbers.");
             state.RestartFile = null;
+            state.RestartArguments = [];
             Persist(id, existing, state, [], []);
             return Display(state);
         }
@@ -205,6 +207,29 @@ internal sealed class WorkflowStore
     {
         var state = JsonSerializer.Deserialize<WorkflowState>(json) ??
             throw new InvalidOperationException("Invalid stored workflow state.");
+        // Migrate old frame handler registrations in outer-to-inner order.
+        using (var document = JsonDocument.Parse(json))
+        {
+            if (!document.RootElement.TryGetProperty("GlobalHandlers", out _) &&
+                document.RootElement.TryGetProperty("Frames", out var frames))
+            {
+                foreach (var frame in frames.EnumerateArray())
+                {
+                    if (!frame.TryGetProperty("Handlers", out var handlers))
+                        continue;
+                    var source = frame.GetProperty("Source").GetString()!;
+                    var frameId = frame.GetProperty("Id").GetString()!;
+                    foreach (var entry in handlers.EnumerateObject())
+                    {
+                        state.GlobalHandlers[entry.Name] = new GlobalHandler(source,
+                            JsonSerializer.Deserialize<System.Text.Json.Nodes.JsonArray>(entry.Value.GetRawText())!);
+                        foreach (var block in state.Frames.SelectMany(active => active.Blocks))
+                            if (block.HandlerId == frameId + ":" + entry.Name)
+                                block.HandlerId = "global:" + entry.Name;
+                    }
+                }
+            }
+        }
         // Existing sessions may have persisted the original Retry-only menu.
         if (AddIgnoreOption(state.Pending))
             state.LastOutput = state.LastOutput.TrimEnd() + Environment.NewLine + "2 - Ignore";

@@ -26,7 +26,8 @@ namespace Mezhs.Console.Gotham
         }
 
         [Command(Description = "Start the specified YAML file, relative to the current directory or absolute.")]
-        public string Start(string filePath) => RunCommand(() => Store.Start(ContextId, filePath));
+        public string Start(string filePath, params string[] variables) =>
+            RunCommand(() => Store.Start(ContextId, filePath, variables));
 
         [Command(Description = "Redisplay the pending instruction.")]
         public string Resume() => RunCommand(() => Store.Resume(ContextId));

@@ -126,7 +126,8 @@ public abstract class ConsoleApplication
     private static object?[] BindArguments(MethodInfo method, IReadOnlyList<ValueNode> values)
     {
         var parameters = method.GetParameters();
-        if (values.Count > parameters.Length)
+        var variadic = parameters.LastOrDefault()?.GetCustomAttribute<ParamArrayAttribute>() is not null;
+        if (!variadic && values.Count > parameters.Length)
             throw new FormatException($"Expected at most {parameters.Length} parameters but received {values.Count}.");
 
         var result = new object?[parameters.Length];
@@ -134,6 +135,14 @@ public abstract class ConsoleApplication
         for (var i = 0; i < parameters.Length; i++)
         {
             var parameter = parameters[i];
+            if (variadic && i == parameters.Length - 1)
+            {
+                var remaining = values.Skip(i).ToArray();
+                var list = remaining.Length == 1 && remaining[0] is ListNode supplied
+                    ? supplied : new ListNode(remaining);
+                result[i] = ValueBinder.Bind(list, parameter.ParameterType);
+                continue;
+            }
             if (i < values.Count)
             {
                 if (values[i] is ScalarNode { Value: var value, Quoted: false } &&

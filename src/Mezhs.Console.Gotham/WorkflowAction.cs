@@ -18,8 +18,8 @@ internal sealed record Instruction(string Action, JsonObject Data)
             _ => throw new FormatException("An instruction must be a mapping or action name.")
         };
         var names = data.Select(pair => pair.Key).Where(Actions.Contains).ToArray();
-        // Set is an assignment target of Ask, Execute and Read as well as a standalone action.
-        if (names.Contains("Ask") || names.Contains("Execute") || names.Contains("Read"))
+        // Set is an assignment target of Ask, Do, Execute and Read as well as a standalone action.
+        if (names.Contains("Ask") || names.Contains("Do") || names.Contains("Execute") || names.Contains("Read"))
             names = names.Where(name => name != "Set").ToArray();
         if (names.Length != 1)
             throw new FormatException("Each instruction must contain exactly one action.");
@@ -70,8 +70,8 @@ internal sealed record Instruction(string Action, JsonObject Data)
         var properties = Action switch
         {
             "Ask" => new[] { "Set", "Options", "Default", "Validate", "Nullable" },
-            "Do" => new[] { "Options" },
-            "Set" => new[] { "Value", "Validate", "Nullable" },
+            "Do" => new[] { "Options", "Set", "Validate", "Nullable" },
+            "Set" => new[] { "Value", "Validate", "Nullable", "From", "Exclude", "Format" },
             "Execute" => new[] { "Arguments", "Set", "Validate", "Nullable" },
             "Read" => new[] { "Set" },
             _ => Array.Empty<string>()
@@ -83,6 +83,13 @@ internal sealed record Instruction(string Action, JsonObject Data)
             if (pair.Value is not JsonArray block)
                 throw new FormatException($"Unsupported {Action} property '{pair.Key}'.");
             ValidateList(block);
+        }
+        if (Action == "Set" && (Data.ContainsKey("From") || Data.ContainsKey("Exclude") || Data.ContainsKey("Format")))
+        {
+            if (Property("From") != "Globals" || Property("Format") != "Arguments" || Data.ContainsKey("Value"))
+                throw new FormatException("Set From Globals requires Format: Arguments and no Value.");
+            if (Data["Exclude"] is { } excludes)
+                _ = Values(excludes);
         }
         if (Data.ContainsKey("Validate") && Property("Validate") is not ("ValidLocalDir" or "ValidGitLocalDir"))
             throw new FormatException($"Unknown validator '{Property("Validate")}'.");

@@ -200,7 +200,7 @@ internal static class WorkflowTests
                 """);
             Has(Start("scope", "scoped.yaml"), "Inner question");
             Has(store.Response("scope", "3", null), "Inner");
-            Has(store.Response("scope", "3", null), "Outer");
+            Has(store.Response("scope", "3", null), "Inner");
 
             Write("rewind.yaml", """
                 - Global:
@@ -229,6 +229,68 @@ internal static class WorkflowTests
                 - Return
                 """);
             Has(Start("local", "local.yaml"), "parent");
+
+            Write("registered.yaml", """
+                - Global:
+                    - Do: Any
+                      Fail:
+                        - Read: recovery.txt
+                        - Do: Recover from failure
+                """);
+            Write("recovery.txt", "Recovery guidance");
+            Write("inherited.yaml", """
+                - Execute: registered.yaml
+                - Do: Task
+                  Set: output
+                - Print: "Result: [output]"
+                """);
+            Has(Start("inherited", "inherited.yaml"), "Task");
+            Has(store.Response("inherited", "2", "failure"), "Recovery guidance");
+            Has(store.Response("inherited", "2", "recovery failed"), "already active");
+            Has(store.Response("inherited", "1", "recovered"), "Task");
+            Has(store.Response("inherited", "1", "done"), "Result: done");
+
+            Write("args.yaml", """
+                - Global:
+                    - Ask: Directory
+                      Set: directory
+                      Validate: ValidLocalDir
+                    - Set: list
+                    - Set: missing
+                    - Set: empty
+                - Set: forwarded
+                  From: Globals
+                  Exclude: [directory, environment]
+                  Format: Arguments
+                - Print: "[forwarded]"
+                - Ask: Continue
+                """);
+            var arguments = new[] { "directory=" + root, "list=a b", "list=c=d", "missing", "empty[]" };
+            var argsOutput = store.Start("arguments", Path.Combine(root, "args.yaml"), arguments);
+            Has(argsOutput, "\"list=a b\" \"list=c=d\"");
+            Has(argsOutput, "\"missing\"");
+            Has(argsOutput, "\"empty[]\"");
+            Has(store.Start("arguments", Path.Combine(root, "args.yaml"), arguments), "Restart");
+            Has(store.Response("arguments", "1", null), "\"list=a b\"");
+
+            Write("read-once.yaml", """
+                - Read: repeat.txt
+                - Read: repeat.txt
+                - Ask: Change document
+                - Read: repeat.txt
+                - Read: repeat.txt
+                - Read: repeat.txt
+                  Set: content
+                - Print: "[content]"
+                """);
+            Write("repeat.txt", "Original document");
+            var firstRead = Start("read-once", "read-once.yaml");
+            if (firstRead.Split("Original document").Length != 2)
+                throw new InvalidOperationException("Unchanged document must be printed once.");
+            Write("repeat.txt", "Changed document");
+            var secondRead = store.Response("read-once", "1", null);
+            if (secondRead.Split("Changed document").Length != 3)
+                throw new InvalidOperationException("Changed document and Read Set must both be available.");
 
             return "Gotham interpreter regression scenarios passed.";
         }
