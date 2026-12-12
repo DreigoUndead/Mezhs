@@ -1,5 +1,5 @@
 - Do: |
-    Fetch remote feature and task branch [branch]. Confirm feature exists
+    Fetch remote feature and task branch [taskName]. Confirm feature exists
     and the task revision matches the owner-approved changes. Do not
     switch a shared checkout or modify main. If feature is missing, stop
     and resolve the blocker with the owner.

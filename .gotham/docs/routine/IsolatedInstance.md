@@ -22,7 +22,7 @@ application storage or browser profile.
 
 ## Windows startup and cleanup
 
-Gotham's Run and Cleanup project overrides direct the agent to invoke these existing PowerShell scripts in the task workspace, wait for their result and pass the instance identifier to cleanup. Use a process-scoped execution policy bypass when needed; do not change system policy. The scripts remain available for direct diagnostics.
+The agent manages application startup, status polling and cleanup using the existing PowerShell scripts when live verification requires an isolated MEŽS instance. Use a process-scoped execution policy bypass when needed; do not change system policy. Preserve the instance identifier and clean up partially started instances as well as successful ones.
 
 Run from the candidate repository. The branch must have a committed local
 revision. The script starts a supervisor that creates a detached worktree,
@@ -36,11 +36,13 @@ while ($instance.state -eq 'Starting') {
 }
 ```
 
-Replace `<branch>` with the local operating branch name. Each status call waits
+Replace `<branch>` with the local task branch name. Ensure the candidate revision is committed, the tracked changes are clean and the revision matches the intended test candidate before startup. Each status call waits
 up to 60 seconds by default; use `-WaitSeconds 0` for an immediate status.
 Startup reports failure if the supervisor exits or startup exceeds 30 minutes.
 A Ready result contains the exact revision, worktree, storage, API and Web
-URLs, and log directory. Ready verifies host health, not provider login.
+URLs, and log directory. Verify the exact candidate revision and runtime endpoints.
+Ready verifies host health, not provider login. If startup fails, clean up only
+the identified instance using the cleanup script.
 
 The supervisor owns a Windows Job Object with kill-on-close. The job
 contains the launched hosts and their descendants. If the job cannot be
@@ -51,7 +53,9 @@ Do not automatically copy or link the owner's credentials or active profiles.
 When authenticated access is required, follow [Credentials](Credentials.md)
 and verify real provider operations.
 
-Inspect startup or test evidence before removing the instance. Use the
+After any code correction, make sure the tested instance represents the corrected
+candidate; rebuild or restart when necessary. Inspect startup or test evidence
+before removing the instance. Use the
 returned identifier to stop its verified supervisor, remove the detached
 worktree and delete only its temporary directory:
 

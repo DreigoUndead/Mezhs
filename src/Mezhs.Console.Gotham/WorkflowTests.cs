@@ -250,6 +250,18 @@ internal static class WorkflowTests
             Has(store.Response("inherited", "1", "recovered"), "Task");
             Has(store.Response("inherited", "1", "done"), "Result: done");
 
+            Write("local-handler.yaml", """
+                - Execute: registered.yaml
+                - Do: Local task
+                  Fail:
+                    - Print: Local recovery
+                """);
+            Has(Start("local-handler", "local-handler.yaml"), "Local task");
+            var localRecovery = store.Response("local-handler", "2", "failure");
+            Has(localRecovery, "Local recovery");
+            if (localRecovery.Contains("Recovery guidance", StringComparison.Ordinal))
+                throw new InvalidOperationException("Local handler must take precedence.");
+
             Write("args.yaml", """
                 - Global:
                     - Ask: Directory
@@ -267,6 +279,9 @@ internal static class WorkflowTests
                 """);
             var arguments = new[] { "directory=" + root, "list=a b", "list=c=d", "missing", "empty[]" };
             var argsOutput = store.Start("arguments", Path.Combine(root, "args.yaml"), arguments);
+            var invalidArgsOutput = store.Start("invalid-arguments", Path.Combine(root, "args.yaml"),
+                ["directory=" + Path.Combine(root, "does-not-exist")]);
+            Has(invalidArgsOutput, "Retry");
             Has(argsOutput, "\"list=a b\" \"list=c=d\"");
             Has(argsOutput, "\"missing\"");
             Has(argsOutput, "\"empty[]\"");

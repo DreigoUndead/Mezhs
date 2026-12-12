@@ -38,3 +38,9 @@ and name[] for an empty list. MEŽS execution context supplies environment=mezhs
 validate imported values. Do with Set assigns the exact result only on Complete. Set From: Globals,
 Format: Arguments, Exclude: [...] serializes assigned globals for handoffs. Exclude derived and sensitive
 values. Read displays unchanged content only once per execution; Read with Set always assigns.
+
+Command exceptions are reported by ConsoleApplication with nonzero exit status. Restart retains supplied startup arguments. For example:
+
+    Gotham Start role.yaml "role=Design" "step=2" "taskName=my-task"
+
+For migration, finish or restart existing workflows before using Gotham 2.0. The persisted state migration retains active global fallback handlers in registration order, but previously loaded YAML frames do not change.

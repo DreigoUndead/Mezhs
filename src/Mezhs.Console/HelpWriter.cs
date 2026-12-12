@@ -62,9 +62,11 @@ internal static class HelpWriter
             var width = parameters.Max(x => x.Name?.Length ?? 0);
             foreach (var parameter in parameters)
             {
-                var requirement = IsOptional(parameter)
-                    ? $"optional  default: {DefaultValue(parameter)}"
-                    : "required";
+                var requirement = parameter.GetCustomAttribute<ParamArrayAttribute>() is not null
+                    ? "optional, repeated arguments or collection"
+                    : IsOptional(parameter)
+                        ? $"optional  default: {DefaultValue(parameter)}"
+                        : "required";
                 global::System.Console.WriteLine($"  {(parameter.Name ?? "").PadRight(width)}  {ValueBinder.Describe(parameter.ParameterType, syntax)}  {requirement}");
             }
         }
@@ -82,9 +84,11 @@ internal static class HelpWriter
     private static string Usage(CommandDescriptor command)
     {
         var parts = command.Method.GetParameters()
-            .Select(parameter => IsOptional(parameter)
-                ? $"[{parameter.Name}={DefaultValue(parameter)}]"
-                : $"<{parameter.Name}>");
+            .Select(parameter => parameter.GetCustomAttribute<ParamArrayAttribute>() is not null
+                ? $"[{parameter.Name} ...]"
+                : IsOptional(parameter)
+                    ? $"[{parameter.Name}={DefaultValue(parameter)}]"
+                    : $"<{parameter.Name}>");
         return string.Join(' ', new[] { command.Name }.Concat(parts));
     }
 

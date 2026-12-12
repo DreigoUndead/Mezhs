@@ -435,10 +435,12 @@ internal sealed class WorkflowEngine(WorkflowState state,
                 };
                 if (definition.Data.ContainsKey("Value"))
                     registered = registered with { Assigned = true,
-                        Value = Validate(Evaluate(definition.Data["Value"]), registered.Validator, registered.Nullable) };
+                        Value = Validate(Evaluate(definition.Data["Value"]), registered.Validator,
+                            definition.Action == "Set" || registered.Nullable) };
                 else if (registered.Assigned)
                 {
-                    var value = Validate(registered.Value, registered.Validator, registered.Nullable || registered.Validator is null && registered.Options is not { Length: > 0 });
+                    var value = Validate(registered.Value, registered.Validator,
+                        registered.Nullable || registered.Validator is null && registered.Question is null);
                     if (registered.Options is { Length: > 0 } options &&
                         (value is not { Length: 1 } || !options.Contains(value[0], StringComparer.Ordinal)))
                         throw new ArgumentException($"Invalid value for workflow variable '{name}'.");
@@ -460,7 +462,7 @@ internal sealed class WorkflowEngine(WorkflowState state,
         excluded.Add(instruction.Value);
         return string.Join(" ", state.Globals.OrderBy(pair => pair.Key, StringComparer.Ordinal)
             .Where(pair => pair.Value.Assigned && !excluded.Contains(pair.Key))
-            .SelectMany(pair => pair.Value.Value switch
+            .SelectMany<KeyValuePair<string, Variable>, string>(pair => pair.Value.Value switch
             {
                 null => new[] { QuoteArgument(pair.Key) },
                 [] => new[] { QuoteArgument(pair.Key + "[]") },

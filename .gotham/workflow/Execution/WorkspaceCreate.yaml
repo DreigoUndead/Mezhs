@@ -1,9 +1,12 @@
 - Execute: "[workflowPath]/Execution/WorkspaceCreate.yaml"
-
-- Do: |
-    When the authorized ignored chatgpt-auth.json exists at [projectPath],
-    ensure the task workspace [workspace] has a native file symbolic link
-    to it. Verify the destination is ignored, the link points to the
-    intended source and is not tracked. Never copy or display credentials
-    or link the owner's active browser profile. If a link is unavailable,
-    use an approved configured source path or resolve the blocker.
+- If: "Exists([projectPath]/chatgpt-auth.json)"
+  Yes:
+    - Do: |
+        Ensure [workspace]/chatgpt-auth.json is a native
+        file symbolic link to [projectPath]/chatgpt-auth.json.
+        Verify that the destination is ignored, is not
+        tracked and points to the intended source.
+        Do not copy or display credentials.
+        Do not link the owner's active browser profile.
+        Reuse an existing valid link.
+- Read: "[workspace]/.gotham/docs/routine/IsolatedInstance.md"
