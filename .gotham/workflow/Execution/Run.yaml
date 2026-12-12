@@ -1,0 +1,24 @@
+- Do: |
+    Confirm [workspace] is the task branch [branch] and contains a
+    committed candidate revision.
+
+    Ensure tracked changes are clean and synchronize:
+      git -C "[workspace]" pull --ff-only origin [branch]
+
+    Start the isolated instance:
+      powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "[projectPath]/.gotham/scripts/instance-start.ps1" -Branch "[branch]"
+
+    While state is Starting, poll using the returned instanceId:
+      powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "[projectPath]/.gotham/scripts/instance-start.ps1" -InstanceId "<instanceId>"
+
+    Verify Ready, exact candidate revision and runtime endpoints.
+
+    If startup fails, clean up only the identified instance:
+      powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "[projectPath]/.gotham/scripts/instance-cleanup.ps1" -InstanceId "<instanceId>"
+
+    Do not discard changes or use the owner's active storage or profiles.
+
+- Ask: Provide the started instance identifier.
+  Set: instance
+
+- Return: instance

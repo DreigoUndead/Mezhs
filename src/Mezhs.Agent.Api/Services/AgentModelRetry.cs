@@ -1,7 +1,7 @@
 using Mezhs.Agent.Models;
 using Mezhs.Agent.Persistence;
 using Mezhs.Api.Contracts;
-using Mezhs.Executor;
+using Mezhs.Console.Executor;
 using Mezhs.Integrations;
 using Mezhs.Models;
 using Mezhs.Services;

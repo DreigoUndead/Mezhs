@@ -1,0 +1,241 @@
+namespace Mezhs.Console.Gotham;
+
+internal static class WorkflowTests
+{
+    public static string Run()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "gotham-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var store = new WorkflowStore(Path.Combine(root, "workflow.sqlite"));
+            void Write(string name, string contents)
+            {
+                var path = Path.Combine(root, name);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllText(path, contents);
+            }
+            string Start(string id, string path) => store.Start(id, Path.Combine(root, path));
+            void Has(string output, string expected)
+            {
+                if (!output.Contains(expected, StringComparison.Ordinal))
+                    throw new InvalidOperationException($"Expected '{expected}' in '{output}'.");
+            }
+
+            Write("global.yaml", """
+                - Global:
+                    - Set: shared
+                - If: "IsSet(shared)"
+                  No:
+                    - Ask: Establish shared
+                      Set: shared
+                """);
+            Write("main.yaml", """
+                - Execute: global.yaml
+                - Execute: global.yaml
+                - Set: value
+                  Value: null
+                - If: "IsSet(value)"
+                  Yes:
+                    - If: "value = null"
+                      Yes:
+                        - Print: Native null
+                - Set: value
+                  Value: ""
+                - If: "value != null"
+                  Yes:
+                    - Print: Empty is not null
+                - Ask: Choose
+                  Set: decision
+                  Options: [first, second]
+                - Print: "[shared] [decision]"
+                - Do: Work
+                - End
+                """);
+            Has(Start("main", "main.yaml"), "Establish shared");
+            Has(store.Response("main", "known", null), "Native null");
+            Has(store.Resume("main"), "Empty is not null");
+            Has(store.Response("main", "1", null), "known first");
+            Has(store.StepBack("main", 2), "Choose");
+            Has(store.Response("main", "2", null), "known second");
+            Has(store.Response("main", "2", "failed"), "Work");
+            Has(store.Response("main", "1", "done"), "Execution ended.");
+
+            Write("child.yaml", """
+                - Set: result
+                  Value: [a, b]
+                - Return: result
+                """);
+            Write("return.yaml", """
+                - Execute: child.yaml
+                  Set: returned
+                - Print: "[returned]"
+                - Ask: Suspended
+                """);
+            Has(Start("return", "return.yaml"), "a, b");
+            Write("external.yaml", """
+                - Ask: Nested procedure
+                """);
+            Has(store.Execute("return", "external.yaml"), "Nested procedure");
+            Has(store.Response("return", "1", null), "Suspended");
+
+            Write("first/value.txt", "first");
+            Write("last/value.txt", "last");
+            Write("paths.yaml", """
+                - Set: roots
+                  Value: [first, last]
+                - Read: "[roots]/value.txt"
+                - Read: first/../first/value.txt
+                - End
+                """);
+            Has(Start("paths", "paths.yaml"), "last");
+            Has(store.Resume("paths"), "first");
+
+            Write("version.txt", "1.1.0\r\n");
+            Write("project-version.txt", "1.1.0\n");
+            Write("read-set.yaml", """
+                - Read: version.txt
+                  Set: gothamVersion
+                - Read: project-version.txt
+                  Set: projectVersion
+                - If: "gothamVersion = [projectVersion]"
+                  Yes:
+                    - Print: Versions match
+                  No:
+                    - Print: Versions differ
+                - End
+                """);
+            var readResult = Start("read-set", "read-set.yaml");
+            Has(readResult, "Versions match");
+            if (readResult.Contains("1.1.0", StringComparison.Ordinal))
+                throw new InvalidOperationException("Read with Set must not print file content.");
+
+            Write("project-version.txt", "1.0.0\n");
+            Has(Start("read-set-different", "read-set.yaml"), "Versions differ");
+
+            Write("read-set-retry.yaml", """
+                - Read: missing-version.txt
+                  Set: version
+                - Print: "[version]"
+                - End
+                """);
+            Has(Start("read-set-retry", "read-set-retry.yaml"), "Retry");
+            Write("missing-version.txt", "recovered-version\n");
+            Has(store.Response("read-set-retry", "1", null), "recovered-version");
+
+            Write("read-ignore.yaml", """
+                - Set: version
+                  Value: previous
+                - Read: never-created-version.txt
+                  Set: version
+                - Print: "After ignore: [version]"
+                - End
+                """);
+            Has(Start("read-ignore", "read-ignore.yaml"), "2 - Ignore");
+            Has(store.Resume("read-ignore"), "2 - Ignore");
+            var ignoredRead = store.Response("read-ignore", "2", null);
+            Has(ignoredRead, "After ignore: previous");
+            Has(ignoredRead, "Execution ended.");
+
+            Write("missing.yaml", """
+                - Global:
+                    - Ask: Custom question
+                      Set: declared
+                      Default: good
+                - Print: "[declared]"
+                - Print: "[missing]"
+                - End
+                """);
+            Has(Start("missing", "missing.yaml"), "Custom question");
+            Has(store.Response("missing", "", null), "good");
+            Has(store.Resume("missing"), "Set value for workflow variable missing");
+            Has(store.Response("missing", "filled", null), "filled");
+
+            Write("failure.yaml", """
+                - Global:
+                    - Execute: Any
+                      Fail:
+                        - Do: Recover
+                - Execute: absent.yaml
+                - Print: After
+                """);
+            Has(Start("failure", "failure.yaml"), "Recover");
+            Has(store.Response("failure", "1", "recovered"), "Retry");
+            Has(Start("failure-ignore", "failure.yaml"), "Recover");
+            Has(store.Response("failure-ignore", "1", "recovered"), "2 - Ignore");
+            Has(store.Response("failure-ignore", "2", null), "After");
+            Write("absent.yaml", "- Print: Found");
+            Has(store.Response("failure", "1", null), "After");
+
+            Write("validator.yaml", """
+                - Ask: Directory
+                  Set: directory
+                  Validate: ValidLocalDir
+                - Print: "[directory]"
+                """);
+            Has(Start("validator", "validator.yaml"), "Directory");
+            try
+            {
+                store.Response("validator", Path.Combine(root, "does-not-exist"), null);
+                throw new InvalidOperationException("Validation should have failed.");
+            }
+            catch (DirectoryNotFoundException) { }
+            Has(store.Resume("validator"), "Directory");
+            Has(store.Response("validator", root, null), "Execution ended.");
+
+            Write("scoped.yaml", """
+                - Global:
+                    - Ask: Any
+                      Unknown:
+                        - Print: Outer
+                - Execute: handler.yaml
+                - Ask: Outer question
+                """);
+            Write("handler.yaml", """
+                - Global:
+                    - Ask: Any
+                      Unknown:
+                        - Print: Inner
+                - Ask: Inner question
+                """);
+            Has(Start("scope", "scoped.yaml"), "Inner question");
+            Has(store.Response("scope", "3", null), "Inner");
+            Has(store.Response("scope", "3", null), "Outer");
+
+            Write("rewind.yaml", """
+                - Global:
+                    - Set: scoped
+                - Set: scoped
+                  Value: before
+                - Set: scoped
+                  Value: after
+                - Ask: Checkpoint
+                """);
+            Has(Start("rewind", "rewind.yaml"), "Checkpoint");
+            Has(store.StepBack("rewind"), "Restored instruction: Set scoped");
+            Has(store.Response("rewind", "1", null), "Checkpoint");
+            Has(store.Start("rewind", Path.Combine(root, "paths.yaml")), "Restart");
+            Has(store.Response("rewind", "2", null), "Checkpoint");
+
+            Write("local.yaml", """
+                - Set: local
+                  Value: parent
+                - Execute: local-child.yaml
+                - Print: "[local]"
+                """);
+            Write("local-child.yaml", """
+                - Set: local
+                  Value: child
+                - Return
+                """);
+            Has(Start("local", "local.yaml"), "parent");
+
+            return "Gotham interpreter regression scenarios passed.";
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(root, true);
+        }
+    }
+}

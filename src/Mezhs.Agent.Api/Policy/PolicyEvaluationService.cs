@@ -2,7 +2,7 @@ using System.Globalization;
 using Mezhs.Agent.Commands;
 using Mezhs.Agent.Models;
 using Mezhs.Agent.Persistence;
-using Mezhs.Executor;
+using Mezhs.Console.Executor;
 
 namespace Mezhs.Agent.Policy;
 

@@ -71,7 +71,6 @@ type AgentChatMessage = {
   error?: string;
   activity?: string;
   activityDetail?: string;
-  analysis?: string;
   activityAt?: string;
   activityHistory?: ChatSurfaceMessage["activityHistory"];
   createdAt: string;
@@ -307,7 +306,6 @@ function toSharedMessage(message: AgentChatMessage, executions: Execution[]): Ch
     error: message.error,
     activity: message.activity,
     activityDetail: message.activityDetail,
-    analysis: message.analysis,
     activityAt: message.activityAt,
     activityHistory: message.activityHistory,
   };

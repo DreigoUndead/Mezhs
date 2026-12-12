@@ -237,7 +237,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Start') {
     Set-State $directory 'Starting' 'Launching instance supervisor.'
     try {
         $shell = (Get-Process -Id $PID).Path
-        $process = Start-Process -FilePath $shell -ArgumentList @('-NoProfile', '-NonInteractive', '-File', ('"' + $PSCommandPath + '"'), '-InstanceId', $InstanceId, '-Worker') -WorkingDirectory $directory -RedirectStandardOutput (Join-Path $directory 'supervisor.out.log') -RedirectStandardError (Join-Path $directory 'supervisor.err.log') -WindowStyle Hidden -PassThru
+        $process = Start-Process -FilePath $shell -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $PSCommandPath + '"'), '-InstanceId', $InstanceId, '-Worker') -WorkingDirectory $directory -RedirectStandardOutput (Join-Path $directory 'supervisor.out.log') -RedirectStandardError (Join-Path $directory 'supervisor.err.log') -WindowStyle Hidden -PassThru
         try {
             Write-InstanceJson (Join-Path $directory 'launcher.json') @{
                 processId = $process.Id

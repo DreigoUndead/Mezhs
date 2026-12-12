@@ -39,21 +39,13 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
         cancellationToken.ThrowIfCancellationRequested();
         var turn = await Endpoints.CreateTurnAsync(http, Connection, chat, request, newChat, accountMarker, cancellationToken);
         void Report(BrowserOperationProgress progress) =>
-            chat.ReportActivity?.Invoke(new(progress.State, progress.Detail, progress.Analysis));
+            chat.ReportActivity?.Invoke(new(progress.State, progress.Detail));
         async Task Call(BrowserCall<JsonElement>? call)
         {
             if (call is not null)
                 await http.CallAsync(call.Definition, call.Request, cancellationToken: cancellationToken);
         }
 
-        var preferenceScope = (Connection.Limits?.MaxParallel ?? 1) == 1 ? accountMarker : null;
-        await ApplyCachedModelPreferenceAsync(preferenceScope, turn.PreferenceKey,
-            async token =>
-            {
-                var preference = turn.Preference ?? throw new InvalidOperationException("Missing model preference endpoint.");
-                await http.CallAsync(preference.Definition, preference.Request, cancellationToken: token);
-            },
-            cancellationToken);
         await turn.UploadAsync(http, cancellationToken);
         await Call(turn.Initialize);
         var send = turn.Send;
@@ -61,6 +53,7 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
         if (send.Definition.Format is HttpResultFormat.ServerSentEvents or HttpResultFormat.Ndjson)
         {
             var streamFinished = false;
+            string? recoveryReason = null;
             try
             {
                 await http.CallStreamAsync(send.Definition, send.Request, turn.ObserveEvent,
@@ -80,17 +73,18 @@ public abstract class HttpAccountIntegrationBase<TEndpoints>(
                 if (turn.Conversation is null)
                     throw new InvalidOperationException(
                         "Stream failed after submission; delivery may have succeeded, so the turn must not be resent.", error);
+                recoveryReason = $"stream interrupted ({error.GetType().Name})";
                 Report(new("waiting", "Stream interrupted; reconciling existing conversation."));
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            var completed = streamFinished ? turn.CompleteStream() : null;
+            var completed = streamFinished ? turn.CompleteStream(out recoveryReason) : null;
             if (completed is not null) result = completed;
             else
             {
                 var conversation = turn.Conversation ?? throw new InvalidOperationException(
                     "Provider did not return a conversation id. The submission outcome is uncertain and must not be replayed.");
-                Report(new("retrieving", "Retrieving final response."));
+                Report(new("retrieving", $"Retrieving final response: {recoveryReason ?? "provider requires conversation reconciliation"}."));
                 var recovered = turn.PollConversation
                     ? await http.PollAsync(conversation, null, turn.ObserveConversation,
                         turn.PollIntervalMs, turn.InactivityTimeoutMs, turn.TimeoutMessage, cancellationToken)

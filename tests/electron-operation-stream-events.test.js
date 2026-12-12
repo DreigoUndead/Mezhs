@@ -148,7 +148,7 @@ test("stream failure progress exposes only whitelisted categories", () => {
   });
   assert.equal(known.state, "retrieving");
   assert.equal(known.detail, "Browser HTTP stream failed (sse_event_oversized).");
-  assert.equal(known.analysis, null);
+  assert.deepEqual(Object.keys(known).sort(), ["detail", "state"]);
   const unknown = queue.streamFailureProgress({
     code: "stream_delivery_failed", reason: "private response fragment",
     message: "private response fragment"

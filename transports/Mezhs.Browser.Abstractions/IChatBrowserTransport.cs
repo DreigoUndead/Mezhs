@@ -69,8 +69,7 @@ public sealed record BrowserTransportOptions(
 
 public sealed record BrowserOperationProgress(
     string State,
-    string? Detail = null,
-    string? Analysis = null);
+    string? Detail = null);
 
 public sealed record BrowserArtifact(
     string Url,

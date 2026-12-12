@@ -377,31 +377,17 @@ public sealed partial class MessageService(
         if (string.IsNullOrWhiteSpace(state))
             return;
         var detail = string.IsNullOrWhiteSpace(activity.Detail) ? null : activity.Detail.Trim();
-        var analysis = string.IsNullOrWhiteSpace(activity.Analysis)
-            ? message.Analysis
-            : activity.Analysis.Trim();
-
-        var stateChanged =
-            !string.Equals(message.Activity, state, StringComparison.Ordinal) ||
-            !string.Equals(message.ActivityDetail, detail, StringComparison.Ordinal);
-        var analysisChanged = !string.Equals(message.Analysis, analysis, StringComparison.Ordinal);
-        if (!stateChanged && !analysisChanged)
+        if (string.Equals(message.Activity, state, StringComparison.Ordinal) &&
+            string.Equals(message.ActivityDetail, detail, StringComparison.Ordinal))
             return;
 
         var activityAt = DateTimeOffset.UtcNow;
         message.Activity = state;
         message.ActivityDetail = detail;
-        message.Analysis = analysis;
         message.ActivityAt = activityAt;
 
-        // StoredMessage is the live in-memory source used by API reads. Persist state
-        // transitions, but do not append the entire growing analysis on every poll.
-        // The normal terminal SaveMessage persists the latest analysis once more.
-        if (stateChanged)
-        {
-            message.ActivityHistory.Add(new MessageActivity(state, detail, activityAt));
-            store.SaveMessage(message);
-        }
+        message.ActivityHistory.Add(new MessageActivity(state, detail, activityAt));
+        store.SaveMessage(message);
     }
 
     private IReadOnlyList<StoredMessage> BuildHistory(StoredMessage current)

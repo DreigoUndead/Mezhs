@@ -3,6 +3,7 @@ const http = require("node:http");
 const path = require("node:path");
 const { app, BrowserWindow, net, session } = require("electron");
 const { createNetworkHistory } = require("../../electron/session-network-history");
+const { requestHistory } = require("../../integrations/Mezhs.Integrations.ChatGpt/browser/modules/entry.js");
 
 app.setPath("userData", path.join(process.argv[2], "electron-profile"));
 app.disableHardwareAcceleration();
@@ -48,10 +49,7 @@ async function run() {
   observed.attach(session.defaultSession);
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const origin = "http://127.0.0.1:" + server.address().port;
-  observed.configureProvider({ homeUrl: origin + "/", requestHistory: {
-    rendererSubmissions: ["/backend-api/f/conversation"],
-    routes: ["/backend-api/f/conversation/prepare"]
-  } });
+  observed.configureProvider({ homeUrl: origin + "/", requestHistory });
   const account = session.fromPath(path.join(process.argv[2], "provider-profile"));
   const guest = session.fromPartition("test-guest");
   const window = new BrowserWindow({ show: false, webPreferences: { session: account, sandbox: true } });
@@ -68,8 +66,13 @@ async function run() {
   const releaseFirst = observed.bindWindow(account, window.webContents.id, "renderer-turn-a");
   const releaseSecond = observed.bindWindow(account, secondWindow.webContents.id, "renderer-turn-b");
   await window.webContents.executeJavaScript("fetch('/unrelated-analytics', {method:'POST'}).then(r => r.text())");
-  await Promise.all([window, secondWindow].map(target => target.webContents.executeJavaScript(
-    "fetch('/backend-api/f/conversation', {method:'POST'}).then(r => r.text())")));
+  await Promise.all([window, secondWindow].map((target, index) => {
+    const options = { method: "POST",
+      body: JSON.stringify({ client_prepare_state: index ? "success" : "sent" }),
+      headers: index ? { "x-conduit-token": "synthetic-conduit-private" } : {} };
+    return target.webContents.executeJavaScript(
+      `fetch('/backend-api/f/conversation', ${JSON.stringify(options)}).then(r => r.text())`);
+  }));
   const releaseAmbiguous = observed.bindWindow(account, window.webContents.id, "other-window-operation");
   await window.webContents.executeJavaScript("fetch('/backend-api/f/conversation', {method:'POST'}).then(r => r.text())");
   releaseAmbiguous();
@@ -136,6 +139,8 @@ async function run() {
   const rendererTurns = requests.filter(row => row.route === "/backend-api/f/conversation");
   assert.deepEqual(rendererTurns.map(row => row.messageId ?? "connection").sort(),
     ["connection", "renderer-turn-a", "renderer-turn-b"]);
+  assert.match(rendererTurns.find(row => row.messageId === "renderer-turn-a").requestSummary, /state sent \/ conduit absent$/);
+  assert.match(rendererTurns.find(row => row.messageId === "renderer-turn-b").requestSummary, /state success \/ conduit present$/);
   assert.ok(requests.some(row => row.method === "POST" && row.route === "provider request" && !row.messageId));
   const prepares = requests.filter(row => row.route === "/backend-api/f/conversation/prepare");
   assert.deepEqual(prepares.map(row => [row.messageId, row.validation, row.responseShape]).sort(), [
@@ -143,7 +148,7 @@ async function run() {
     ["message-b", "invalid_utf8", "unparsed"]
   ]);
   assert.ok(prepares.every(row => row.status === 200 && row.mediaType === "application/json"));
-  assert.doesNotMatch(JSON.stringify(frames), /synthetic-(?:query|body|upload)-private/);
+  assert.doesNotMatch(JSON.stringify(frames), /synthetic-(?:query|body|upload|conduit)-private/);
   assert.deepEqual(frames.at(-1), { event: "http-history-closed", sequence: frames.length - 1 });
   window.destroy();
   secondWindow.destroy();

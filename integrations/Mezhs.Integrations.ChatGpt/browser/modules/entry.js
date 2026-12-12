@@ -1,16 +1,77 @@
+const { createHash } = require('node:crypto');
 const { ORIGIN, API, accessToken, requireToken, apiFetch, webApiHeaders, nativeAccountTurnHeaders,
   authorizedAccountMarker, forgetRejectedSession } = require('./account-transport.js');
 const { sendPrompt, stopGeneration } = require('./guest.js');
 const conversationPaths = ["/backend-api/conversation", API.conversation];
+const preparePaths = conversationPaths.map(path => path + "/prepare");
+const providerId = /^(?:g-p-)?[a-f0-9]{8}(?:-?[a-f0-9]{4}){3}-?[a-f0-9]{12}$/i;
+
+function identity(value) {
+  if (value == null) return "absent";
+  if (value === "client-created-root") return "root";
+  // Keep the identifiers comparable between requests without storing their values.
+  return typeof value === "string" && providerId.test(value)
+    ? createHash("sha256").update(value).digest("hex").slice(0, 16) : "other";
+}
+
+function describeConversationRequest(path, uploadData) {
+  const prepare = preparePaths.includes(path);
+  if (!prepare && !conversationPaths.includes(path)) return;
+  const stage = prepare ? "Prepare" : "Send";
+  if (!uploadData?.length) return stage + " body unavailable";
+  let length = 0;
+  const chunks = [];
+  for (const { bytes } of uploadData) {
+    if (!Buffer.isBuffer(bytes)) return stage + " body unavailable";
+    length += bytes.length;
+    if (length > 256 * 1024) return stage + " body too large";
+    chunks.push(bytes);
+  }
+  let body;
+  try { body = JSON.parse(Buffer.concat(chunks, length).toString("utf8")); }
+  catch { return stage + " body unreadable"; }
+  const known = (value, values) => value == null ? "absent" : values.includes(value) ? value : "other";
+  const mode = body?.conversation_mode;
+  const model = body?.model;
+  const summary = [
+    "Mode " + known(mode?.kind, ["primary_assistant", "gizmo_interaction"]),
+    "project " + identity(mode?.gizmo_id),
+    "conversation " + identity(body?.conversation_id),
+    "parent " + identity(body?.parent_message_id),
+    "model " + (typeof model === "string" && /^(?:auto|gpt-[a-z0-9.-]{1,48}|o[1-9][a-z0-9.-]{0,24})$/.test(model)
+      ? model : known(model, [])),
+    "effort " + known(body?.thinking_effort, ["minimal", "low", "medium", "standard", "high", "extended", "xhigh", "heavy", "max", "ultra"]),
+    "state " + known(body?.client_prepare_state, ["none", "sent", "success", "failed"])
+  ];
+  if (prepare) {
+    const content = body?.partial_query?.content;
+    const parts = Array.isArray(content?.parts) ? content.parts : [];
+    const textLength = parts.reduce((total, part) => total + (typeof part === "string" ? part.length : 0), 0);
+    summary.push(
+      "dispatch " + known(body?.client_prepare_dispatch, ["debounced", "immediate"]),
+      "source " + known(body?.client_prepare_source, ["composer_editor_state", "context_change"]),
+      "query " + known(content?.content_type, ["text", "multimodal_text"]),
+      "query parts " + parts.length,
+      "query text length " + textLength
+    );
+  }
+  return summary.join(" / ");
+}
 
 module.exports = {
   name: "ChatGPT",
   homeUrl: ORIGIN + "/",
   requestHistory: {
     rendererSubmissions: conversationPaths,
+    describeRequest: describeConversationRequest,
+    describeRequestHeaders(path, headerNames) {
+      if (conversationPaths.includes(path))
+        return headerNames.some(name => name.toLowerCase() === "x-conduit-token") ? "conduit present" : "conduit absent";
+    },
     routes: [
       API.session,
-      ...conversationPaths.flatMap(path => [path + "/prepare", path + "/init", path + "/stop"]),
+      ...preparePaths,
+      ...conversationPaths.flatMap(path => [path + "/init", path + "/stop"]),
       "/backend-api/sentinel/chat-requirements",
       "/backend-api/sentinel/chat-requirements/prepare",
       "/backend-api/sentinel/chat-requirements/finalize",

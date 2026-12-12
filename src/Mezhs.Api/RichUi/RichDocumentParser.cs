@@ -564,14 +564,14 @@ public sealed class RichDocumentParser(RichTagCatalog? catalog = null)
     public void RejectTag(string reason, bool limit = false) =>
         _failure = new ParseFailure(reason, Limit: limit);
 
-    public void AddCommandCandidate(string name, string? body, RichSourceSpan span)
+    public void AddCommandCandidate(string name, string? body, RichSourceSpan span, IReadOnlyDictionary<string, string>? parameters = null)
     {
         if (_commands.Count >= MaxNodes)
         {
             _failure = new ParseFailure("Command count exceeds limit.", Limit: true);
             return;
         }
-        _commands.Add(new RichCommandCandidate(name, body, span));
+        _commands.Add(new RichCommandCandidate(name, body, span, parameters));
     }
 
     // Reuse the existing structural finder for handlers that explicitly ask

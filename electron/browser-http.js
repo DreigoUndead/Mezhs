@@ -158,6 +158,8 @@ async function executeBrowserHttp({ window, session, args, signal, reportProgres
     try {
       nativeHeaders = checkedHeaders(await policy.nativeHooks[request.hook]({
         window, session, args: args.nativeArgs, endpoint: request.endpoint, signal,
+        body: request.body,
+        replaceBody(body) { request.body = validateRequest({ ...args, body }, policy).body; },
         reportProgress, providerFetch, annotateResponse
       }));
     } catch (error) {

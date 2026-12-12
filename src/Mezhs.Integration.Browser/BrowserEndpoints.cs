@@ -20,14 +20,16 @@ public sealed record BrowserCall<T>(HttpEndpoint<object, T> Definition, object? 
 
 public abstract class BrowserTurnEndpoints
 {
-    public virtual BrowserCall<JsonElement>? Preference => null;
-    public virtual string? PreferenceKey => null;
     public virtual bool IsUnavailable(IntegrationHttpException error) => false;
     public virtual Task UploadAsync(BrowserHttpExecutor http, CancellationToken token) => Task.CompletedTask;
     public virtual BrowserCall<JsonElement>? Initialize => null;
     public abstract BrowserCall<PromptResult> Send { get; }
     public virtual void ObserveEvent(string data) { }
-    public virtual PromptResult? CompleteStream() => null;
+    public virtual PromptResult? CompleteStream(out string? recoveryReason)
+    {
+        recoveryReason = "provider requires conversation reconciliation";
+        return null;
+    }
     public virtual bool PollConversation => true;
     public virtual HttpEndpoint<object, JsonElement>? Conversation => null;
     public virtual (PromptResult? Result, bool Active, string? ProgressKey) ObserveConversation(JsonElement value) =>

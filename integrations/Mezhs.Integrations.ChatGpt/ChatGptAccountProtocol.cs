@@ -31,7 +31,7 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
     private readonly ChatContext chat;
     private readonly PromptRequest request;
     private readonly bool isNew;
-    private readonly string? projectId, workspace, accountMarker;
+    private readonly string? projectId, accountMarker;
     private readonly ChatGptModelSelection selection;
     private readonly string sessionId = Guid.NewGuid().ToString();
     private readonly ChatGptExecution execution;
@@ -40,13 +40,12 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
     private ChatGptConversationResult? final;
 
     internal ChatGptAccountProtocol(ChatContext chat, PromptRequest request, bool isNew,
-        string? projectId, string? workspace, string? accountMarker)
+        string? projectId, string? accountMarker)
     {
         this.chat = chat;
         this.request = request;
         this.isNew = isNew;
         this.projectId = projectId;
-        this.workspace = workspace;
         this.accountMarker = accountMarker;
         selection = ChatGptModelSelection.Parse(request.Model);
         execution = new() {
@@ -58,23 +57,7 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
     }
 
     private void Report(BrowserOperationProgress progress) =>
-        chat.ReportActivity?.Invoke(new(progress.State, progress.Detail, progress.Analysis));
-
-    public override string? PreferenceKey => selection.Model == "auto" ? null :
-        ChatGptModelSelection.Id(selection.Model, selection.ThinkingEffort);
-
-    public override BrowserCall<JsonElement>? Preference
-    {
-        get
-        {
-            if (selection.Model == "auto") return null;
-            Report(new("preparing", "Applying ChatGPT model selection."));
-            return new(new(HttpMethod.Patch, "/backend-api/settings/user_last_used_model_config?model_slug=" +
-                Uri.EscapeDataString(selection.Model) + (selection.ThinkingEffort is null ? "" :
-                    "&thinking_effort=" + Uri.EscapeDataString(selection.ThinkingEffort)), Interpret: _ => default,
-                NativeArgs: accountMarker is null ? null : new { AccountMarker = accountMarker }));
-        }
-    }
+        chat.ReportActivity?.Invoke(new(progress.State, progress.Detail));
 
     public override bool IsUnavailable(IntegrationHttpException error) =>
         error.StatusCode == HttpStatusCode.NotFound && error.ProviderCode == "conversation_inaccessible";
@@ -87,7 +70,7 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
 
     public override BrowserCall<JsonElement>? Initialize => !isNew || projectId is null ? null : new(
         new(HttpMethod.Post, "/backend-api/conversation/init", Accept: "*/*", NativeHook: "chatgptWeb",
-            NativeArgs: new { ClientSessionId = sessionId }),
+            NativeArgs: new { ClientSessionId = sessionId, AccountMarker = accountMarker }),
         new JsonObject {
             ["gizmo_id"] = projectId, ["requested_default_model"] = null, ["conversation_id"] = null,
             ["timezone"] = Timezone(), ["timezone_offset_min"] = OffsetMinutes(), ["conversation_origin"] = null
@@ -102,7 +85,7 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
             var payload = BuildPayload(chat, request, isNew, projectId, selection, uploads);
             Report(new("preparing", "Preparing ChatGPT turn and security requirements."));
             return new(new(HttpMethod.Post, "/backend-api/f/conversation", HttpResultFormat.ServerSentEvents,
-                NativeHook: "chatgptTurn", NativeArgs: new { ClientSessionId = sessionId, Prepare = BuildPreparePayload(payload) }), payload);
+                NativeHook: "chatgptTurn", NativeArgs: new { ClientSessionId = sessionId, AccountMarker = accountMarker, Prepare = BuildPreparePayload(payload) }), payload);
         }
     }
 
@@ -112,8 +95,17 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
         ? null : new(HttpMethod.Get, ConversationPath(ConversationId));
     public override bool PollConversation => false;
 
-    public override PromptResult? CompleteStream() =>
-        projectId is null && stream.TryGetReply() is { } reply ? MapReply(reply) : null;
+    public override PromptResult? CompleteStream(out string? recoveryReason)
+    {
+        var reply = stream.TryGetReply(out recoveryReason);
+        if (reply is null) return null;
+        if (projectId is not null && reply.ProjectId is null)
+        {
+            recoveryReason = "project ID missing from stream";
+            return null;
+        }
+        return MapReply(reply);
+    }
 
     public override (PromptResult? Result, bool Active, string? ProgressKey) ObserveConversation(JsonElement value) =>
         (ReadReply(value, requireSuccessfulCompletion: false), false, null);
@@ -124,8 +116,10 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
 
     private PromptResult MapReply(ChatGptConversationResult reply)
     {
+        if (projectId is not null && !string.Equals(reply.ProjectId, projectId, StringComparison.Ordinal))
+            throw new BrowserStreamProtocolException("ChatGPT returned an unexpected project ID.");
         final = reply;
-        Report(new("completed", execution.CompletionDetail(), reply.Analysis));
+        Report(new("completed", execution.CompletionDetail()));
         return new PromptResult(reply.Text, reply.ParentMessageId, reply.Model ?? request.Model ?? "default",
             ConversationId, [], reply.ParentMessageId, "https://chatgpt.com/c/"+ Uri.EscapeDataString(ConversationId!));
     }
@@ -141,10 +135,6 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
             artifacts = await ChatGptAccountFiles.DownloadAsync(http, reply.Files, ConversationId!,
                 reply.ParentMessageId, reply.SandboxPaths, Report, token);
         }
-        if (projectId is not null && !string.Equals(reply.ProjectId, projectId, StringComparison.Ordinal))
-            throw new InvalidOperationException($"ChatGPT created the chat outside project '{workspace}'.");
-        if (string.IsNullOrWhiteSpace(reply.ParentMessageId))
-            throw new InvalidOperationException("ChatGPT did not return the final assistant message id.");
         return result with { Files = artifacts };
     }
 

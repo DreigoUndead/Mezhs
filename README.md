@@ -82,17 +82,17 @@ Change the configured connections for the providers you use. Account integration
 | `Mezhs.Api` | Core HTTP API for providers, chats, messages and files |
 | `Mezhs.Web` / `Mezhs.Web.Lib` | Web host and reusable React chat interface |
 | `Mezhs.Agent.Api` / `Mezhs.Agent.Web` | Agent orchestration, policies, command results and dashboard |
-| `Mezhs.Executor` | Durable command/process execution |
+| `Mezhs.Console.Executor` | Durable command/process execution |
 | `electron/` and integrations | Browser transport and provider-specific integrations |
 
 The Agent host extends the same API composition as the ordinary host. The Agent owns policy and task reasoning; Executor owns process execution and history.
 
 ## Documentation and development
 
-- [Architecture](.docs/architecture/Overall.md) and [engineering guidelines](https://github.com/DreigoUndead/Gotham/blob/main/workflow/Wayne/Batman.md)
+- [Architecture](.gotham/docs/architecture/Overall.md) and [engineering guidelines](https://github.com/DreigoUndead/Gotham/blob/main/workflow/Wayne/Batman.yaml)
 - [Development workflow and agent instructions](AGENTS.md)
-- [Current behavior and architectural contracts](.docs/architecture/)
+- [Current behavior and architectural contracts](.gotham/docs/architecture/)
 - [Current release version](VERSION) and [release history](CHANGELOG.md)
-- [Agent architecture](.docs/architecture/AgentRuntime.md) and [Executor architecture](.docs/architecture/ExecutorRuntime.md)
+- [Agent architecture](.gotham/docs/architecture/AgentRuntime.md) and [Executor architecture](.gotham/docs/architecture/ExecutorRuntime.md)
 
-Development follows the shared [Gotham workflow](https://github.com/DreigoUndead/Gotham/blob/main/workflow.md), with MEŽS-specific rules in [project instructions](.gotham/project.md). Gotham defines workflow roles, verification and approval gates. Every implementation merge requires the project owner's explicit approval.
+Development follows the shared [Gotham workflow](https://github.com/DreigoUndead/Gotham/blob/main/workflow.md), with MEŽS-specific rules in [project instructions](.gotham/project.md). Gotham defines workflow roles, verification and approval gates. Every implementation merge requires the project owner's explicit approval. Task branches start from `main` and approved tasks merge into `feature`. Publishing a release from `feature` to `main` is a separate owner-approved operation.

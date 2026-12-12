@@ -13,6 +13,8 @@ type HistoryEntry = {
   fromCache?: boolean;
   validation?: string;
   responseShape?: string;
+  requestSummary?: string;
+  responseSummary?: string;
   mediaType?: string;
 };
 
@@ -92,6 +94,8 @@ export function RequestHistory({ chatId, connectionId }: { chatId: string; conne
             {(request.validation || request.responseShape || request.mediaType || request.fromCache) &&
               <small>{[request.validation, request.responseShape, request.mediaType, request.fromCache ? "cached" : null]
                 .filter(Boolean).join(" · ")}</small>}
+            {request.requestSummary && <small>{request.requestSummary}</small>}
+            {request.responseSummary && <small>Response · {request.responseSummary}</small>}
             {request.messageId && <small>Message {request.messageId}</small>}
           </article>
         ))}

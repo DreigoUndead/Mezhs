@@ -9,7 +9,7 @@ try {
     # Standalone publishing must carry all three samples: implicit startup copies
     # instructions.yaml before the Agent config loader can read any policies.
     $publishedAgent = Join-Path $temp 'standalone agent publish'
-    dotnet publish $agentProject -c Release --no-build --nologo -o $publishedAgent
+    dotnet publish $agentProject -c Release --no-restore --nologo -o $publishedAgent
     if ($LASTEXITCODE -ne 0) { throw "Agent publish probe failed." }
     foreach ($sample in @('agent.yaml', 'mezhs.yaml', 'instructions.yaml')) {
         if (-not (Test-Path -LiteralPath (Join-Path $publishedAgent $sample))) {
@@ -41,7 +41,7 @@ using Mezhs.Agent.Persistence;
 using Mezhs.Agent.Policy;
 using Mezhs.Agent.Services;
 using Mezhs.Api.Contracts;
-using Mezhs.Executor;
+using Mezhs.Console.Executor;
 using Mezhs.Api.RichUi;
 using Mezhs.Api.Contracts.RichUi;
 using Microsoft.Data.Sqlite;
@@ -69,7 +69,7 @@ Assert(MezhsOptions.Connections.Single(connection => connection.Id == "test").De
 var minimal = new PolicySettings(new Configuration("connectionId: test"), "minimal");
 Assert(minimal.Commands.Allow.Count == 0 && minimal.Commands.Deny.Count == 0 &&
        minimal.Environment.Allow.Count == 0 && minimal.Completion.RequireDone &&
-       minimal.Completion.RequiredSuccessfulCommands.Count == 0 && minimal.Limits.CommandTimeoutSeconds == 120,
+       minimal.Completion.RequiredSuccessfulCommands.Count == 0 && minimal.Limits.CommandTimeoutSeconds == 60,
     "Absent sections must use property defaults.");
 var invalidTimeout = new PolicyLimitsSettings(new Configuration("commandTimeoutSeconds: 0"));
 try { _ = invalidTimeout.CommandTimeoutSeconds; throw new Exception("Zero timeout was accepted."); }
@@ -97,9 +97,9 @@ var repositoryRoot = Directory.GetParent(Path.GetDirectoryName(args[0])!)!.FullN
 var defaultAgentOptions = ReadAgent(new ConfigSource(Path.Combine(repositoryRoot, "agent.yaml")));
 var os = OperatingSystem.IsWindows() ? "Windows" :
     OperatingSystem.IsLinux() ? "Linux" : OperatingSystem.IsMacOS() ? "macOS" : "Unknown OS";
-Assert(defaultAgentOptions.Keys.ToHashSet().SetEquals(new[] { "generic", "development" }),
-    "Production policy IDs must be generic and development.");
-foreach (var name in new[] { "generic", "development" })
+Assert(defaultAgentOptions.Keys.ToHashSet().SetEquals(new[] { "generic", "gotham" }),
+    "Production policy IDs must be generic and gotham.");
+foreach (var name in new[] { "generic", "gotham" })
 {
     var policy = defaultAgentOptions[name];
     Assert(policy.Settings.Instructions.Contains("You are a MEŽS agent operating", StringComparison.Ordinal),
@@ -138,36 +138,25 @@ Assert(initialPrompt.Contains("Host shell:", StringComparison.Ordinal),
 Assert(initialPrompt.Contains("Receiving these instructions is evidence", StringComparison.Ordinal),
     "Default instructions lost runtime availability guidance.");
 var genericPolicy = defaultAgentOptions["generic"];
-var developmentPolicy = defaultAgentOptions["development"];
-Assert(genericPolicy.Name == "ChatGPT Generic" &&
-       developmentPolicy.Name == "MEŽS Development" &&
+var gothamPolicy = defaultAgentOptions["gotham"];
+Assert(genericPolicy.Name == "ChatGPT Generic" && gothamPolicy.Name == "Gotham" &&
        genericPolicy.DefaultModel == "gpt-6-2-thinking::thinking-effort=extended" &&
-       developmentPolicy.DefaultModel == genericPolicy.DefaultModel &&
-       !genericPolicy.Settings.Completion.RequireDone && developmentPolicy.Settings.Completion.RequireDone,
-    "Production policy names, model or completion rules are incorrect.");
-Assert(developmentPolicy.Settings.Instructions.IndexOf("You are a MEŽS agent operating", StringComparison.Ordinal) <
-       developmentPolicy.Settings.Instructions.IndexOf("You are a MEŽS Development agent", StringComparison.Ordinal) &&
-       developmentPolicy.Settings.Instructions.Contains("Announcing an action", StringComparison.Ordinal) &&
-       !developmentPolicy.Settings.Instructions.Contains("{mezhs_development}", StringComparison.Ordinal),
-    "Development policy did not expand ordered instruction references.");
+       gothamPolicy.DefaultModel == genericPolicy.DefaultModel &&
+       !genericPolicy.Settings.Completion.RequireDone && !gothamPolicy.Settings.Completion.RequireDone &&
+       genericPolicy.Settings.Limits.CommandTimeoutSeconds == 120 && gothamPolicy.Settings.Limits.CommandTimeoutSeconds == 120,
+    "Production policy names, model, timeout or completion rules are incorrect.");
+Assert(gothamPolicy.Settings.Instructions.Contains("Your primary task is to communicate with the Gotham console", StringComparison.Ordinal) &&
+       !gothamPolicy.Settings.Instructions.Contains("{mezhs_gotham}", StringComparison.Ordinal),
+    "Gotham policy did not expand instruction references.");
 var productionPrompts = new AgentPromptBuilder();
-Assert(productionPrompts.BuildContinue(developmentPolicy).Content.Contains("agent handoffs", StringComparison.Ordinal) &&
-       productionPrompts.BuildContinue(developmentPolicy).Content.Contains("further progress requires user input", StringComparison.Ordinal) &&
-       productionPrompts.BuildContinue(developmentPolicy).Content.Contains("completion of the current execution, not task success", StringComparison.Ordinal) &&
-       productionPrompts.BuildContinue(developmentPolicy).Content.Contains("<DONE> exactly once", StringComparison.Ordinal) &&
-       !productionPrompts.BuildContinue(genericPolicy).Content.Contains("agent handoffs", StringComparison.Ordinal),
-    "Development continuation override leaked or was not applied.");
-Assert(productionPrompts.BuildCommandResults(
-       new[] { new Result("SH", "1", true, 0, "literal {continue}", null) },
-       developmentPolicy).Content.Contains("agent handoffs", StringComparison.Ordinal) &&
-       productionPrompts.BuildCommandResults([], developmentPolicy).Content.Contains("further progress requires user input", StringComparison.Ordinal) &&
-       productionPrompts.BuildCommandResults([], developmentPolicy).Content.Contains("<DONE> exactly once", StringComparison.Ordinal) &&
-       productionPrompts.BuildCommandResults(
-       new[] { new Result("SH", "1", true, 0, "literal {continue}", null) },
-       developmentPolicy).Content.Contains("literal {continue}", StringComparison.Ordinal),
-    "Command result continuation or opaque result data was not preserved.");
-Assert(developmentPolicy.Snapshot.Contains("agent handoffs", StringComparison.Ordinal),
-    "Effective development messages were not persisted in the policy snapshot.");
+Assert(productionPrompts.BuildContinue(gothamPolicy).Content == "Continue interacting with the Gotham console." &&
+       !productionPrompts.BuildContinue(genericPolicy).Content.Contains("Gotham console", StringComparison.Ordinal),
+    "Gotham continuation override leaked or was not applied.");
+Assert(productionPrompts.BuildCommandResults([new Result("SH", "1", true, 0, "literal {continue}", null)], gothamPolicy).Content.Contains("literal {continue}", StringComparison.Ordinal) &&
+       productionPrompts.BuildCommandResults([], gothamPolicy).Content.Contains("Continue interacting with the Gotham console.", StringComparison.Ordinal),
+    "Result continuation or opaque result data was not preserved.");
+Assert(gothamPolicy.Snapshot.Contains("Continue interacting with the Gotham console.", StringComparison.Ordinal),
+    "Gotham messages were not persisted in the policy snapshot.");
 
 string NormalizeNewlines(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 var expectedPrefix = $"[MEŽS AGENT EXECUTION {exampleExecution.ExecutionId}]\n\n";
@@ -333,7 +322,7 @@ try
            AgentOptions.AgentStorage == YamlConfig.ResolvePath(agentSource, "data/agent.sqlite") &&
            AgentOptions.Workspace.FullName == YamlConfig.ResolvePath(agentSource, ".") &&
            nullableDefaults["low"].Settings.Completion.RequireDone &&
-           nullableDefaults["low"].Settings.Limits.CommandTimeoutSeconds == 120,
+           nullableDefaults["low"].Settings.Limits.CommandTimeoutSeconds == 60,
         "Explicit null Agent and policy overrides did not use property defaults.");
 
     File.WriteAllText(overrideAgent, "workspace: created-workspace");
@@ -678,6 +667,66 @@ try
     Assert(simpleChild.ParentExecutionId == root.ExecutionId && simpleChild.CorrelationId == root.CorrelationId,
         "Executor shell execution lost Agent causal identity.");
 
+    var outputText = "echo KEEP1\necho DROP\necho KEEP2\necho KEEP3\necho KEEP4";
+    var selectionCommand = $"<SH regex=\"KEEP\" limit=\"2\" limitStart={{1}} limitEnd={{1}}>{outputText}</SH>";
+    var selected = (await interpreter.InterpretAsync(root, normal, "msg-selection", selectionCommand, CancellationToken.None)).Results.Single();
+    Assert(selected.Succeeded && selected.FilteredLineCount == 1 && selected.AbbreviatedLineCount == 2 &&
+           selected.Output!.Contains("KEEP1") && selected.Output.Contains("KEEP4") && !selected.Output.Contains("KEEP2"),
+        "Combined SH filtering and abbreviation failed.");
+    var recorded = executor.List("chat_shell").Single(r => r.TriggerMessageId == "msg-selection");
+    Assert(recorded.Result!.Contains("DROP") && recorded.Result.Contains("KEEP2") && recorded.Status == ExecutionStatus.Completed,
+        "Selection changed durable evidence.");
+    var recovered = (await interpreter.InterpretAsync(root, normal, "msg-selection", selectionCommand, CancellationToken.None)).Results.Single();
+    Assert(recovered == selected && executor.List("chat_shell").Count(r => r.TriggerMessageId == "msg-selection") == 1,
+        "Recovery changed selection or repeated execution.");
+    var selectionPrompt = promptBuilder.BuildCommandResults([selected], normal).Content;
+    Assert(selectionPrompt.Contains("filteredLineCount") && selectionPrompt.Contains("abbreviatedLineCount") &&
+           selectionPrompt.Contains("retrieveFullRecord") && selectionPrompt.Contains("Mezhs.Executor.dll"),
+        "Selection metadata or deployed retrieval guidance missing.");
+    var configured = new PolicyLimitsSettings(new Configuration("commandTimeoutSeconds: 7\ncommandOutputLimit: 2\ncommandOutputLimitStart: 10\ncommandOutputLimitEnd: 10\ncommandOutputRegex: KEEP"));
+    Shell.ValidateDefaults(configured);
+    var directShell = new Shell(executor, AgentOptions.Workspace.FullName);
+    var configuredResult = await directShell.ExecuteAsync(new Mezhs.Agent.Commands.ExecutionContext(root, "msg-configured", 0), outputText, null, configured, CancellationToken.None);
+    Assert(configuredResult.Succeeded && configuredResult.FilteredLineCount == 1 && configuredResult.AbbreviatedLineCount == 2, "Policy output defaults were not applied.");
+    var retrievalOverrides = new Dictionary<string, string> { ["limit"] = "0", ["regex"] = "" };
+    var retrievalPath = typeof(ExecutorApplication).Assembly.Location;
+    var retrievalCommand = OperatingSystem.IsWindows() ? $"dotnet \"{retrievalPath}\" Get {recorded.Id}" : $"dotnet '{retrievalPath}' Get {recorded.Id}";
+    var full = await directShell.ExecuteAsync(new Mezhs.Agent.Commands.ExecutionContext(root, "msg-retrieval", 0), retrievalCommand, retrievalOverrides, configured, CancellationToken.None);
+    Assert(full.Succeeded && full.FilteredLineCount is null && full.AbbreviatedLineCount is null && full.Output!.Contains("DROP") && full.Output.Contains("KEEP2") && executor.List("chat_shell").Count(r => r.TriggerMessageId == "msg-selection") == 1, "Executor Get did not retrieve complete durable evidence without replay.");
+    foreach (var (attributes, expectedAbbreviated, expectedFiltered) in new (string, int?, int?)[]
+    {
+        ("limit={1}", 4, null),
+        ("limit={5}", null, null),
+        ("limit={2} limitStart={0} limitEnd={0}", 5, null),
+        ("regex=\"NO_MATCH\"", null, 5),
+        ("limit={0}", null, null)
+    })
+    {
+        var preview = (await interpreter.InterpretAsync(root, normal, Guid.NewGuid().ToString(), $"<SH {attributes}>{outputText}</SH>", CancellationToken.None)).Results.Single();
+        Assert(preview.Succeeded && preview.AbbreviatedLineCount == expectedAbbreviated && preview.FilteredLineCount == expectedFiltered, $"Selection edge case failed: {attributes}");
+    }
+    foreach (var invalidDefault in new[] { "commandOutputLimit: -1", "commandOutputLimitStart: -1", "commandOutputLimitEnd: -1", "commandOutputRegex: '['" })
+    {
+        try { Shell.ValidateDefaults(new PolicyLimitsSettings(new Configuration(invalidDefault))); throw new Exception("Invalid policy default accepted."); }
+        catch (ArgumentException) { }
+    }
+
+    var invalidValues = new[] { "unknown={1}", "Timeout={1}", "timeout={0}", "limit=\"-1\"",
+        "limit=\"1.5\"", "limit=\"2147483648\"", "limit=\"\"", "regex=\"[\"", "limit={1} limitStart={1} limitEnd={1}" };
+    var invalidIndex = 0;
+    foreach (var attr in invalidValues)
+    {
+        var messageId = $"msg-invalid-{invalidIndex++}";
+        var invalid = await interpreter.InterpretAsync(root, normal, messageId, $"<SH {attr}>echo NEVER</SH>", CancellationToken.None);
+        Assert(invalid.Error is null && invalid.Results.Count == 1 && !invalid.Results[0].Succeeded && invalid.Results[0].ExecutionId is null &&
+               !executor.List("chat_shell").Any(r => r.TriggerMessageId == messageId), $"Invalid parameter started a shell: {attr}");
+    }
+    var sequential = await interpreter.InterpretAsync(root, normal, "msg-sequential-invalid",
+        "<SH>echo FIRST</SH><SH unknown={1}>echo NEVER</SH><SH>echo LAST</SH><DONE>", CancellationToken.None);
+    Assert(sequential.Results.Count == 3 && sequential.Results[0].Succeeded && !sequential.Results[1].Succeeded && sequential.Results[2].Succeeded &&
+           executor.List("chat_shell").Where(r => r.TriggerMessageId == "msg-sequential-invalid").Select(r => r.CommandIndex).Order().SequenceEqual(new int?[] { 0, 2 }),
+        "SH parameter rejection changed sequential execution slots.");
+
     var duplicate = await interpreter.InterpretAsync(
         root, normal, "msg-duplicate",
         "<SH>\necho DUPLICATE_OK\n</SH>\n<SH>\necho DUPLICATE_OK\n</SH>",
@@ -733,6 +782,14 @@ try
     Assert(timeoutChild.Status == ExecutionStatus.TimedOut, "Timed-out shell was not persisted by Executor as TimedOut.");
     Assert(timeoutChild.Result?.Contains("BEFORE_TIMEOUT", StringComparison.Ordinal) == true,
         "Partial shell output was returned transiently but not persisted with timeout evidence.");
+    var longer = (await interpreter.InterpretAsync(timeoutRoot, timeoutPolicy, "msg-longer",
+        $"<SH timeout={{10}}>{timeoutText}</SH>", CancellationToken.None)).Results.Single();
+    Assert(longer.Succeeded && executor.List("chat_timeout").Single(r => r.TriggerMessageId == "msg-longer").TimeoutSeconds == 10,
+        "Explicit longer timeout did not override policy.");
+    var shorter = (await interpreter.InterpretAsync(root, normal, "msg-shorter",
+        $"<SH timeout={{1}}>{timeoutText}</SH>", CancellationToken.None)).Results.Single();
+    Assert(!shorter.Succeeded && executor.List("chat_shell").Single(r => r.TriggerMessageId == "msg-shorter").Status == ExecutionStatus.TimedOut,
+        "Explicit shorter timeout did not override policy.");
 }
 finally
 {

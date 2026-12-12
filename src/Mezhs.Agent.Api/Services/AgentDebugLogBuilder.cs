@@ -3,7 +3,7 @@ using System.Text;
 using Mezhs.Agent.Models;
 using Mezhs.Agent.Persistence;
 using Mezhs.Api.Contracts;
-using Mezhs.Executor;
+using Mezhs.Console.Executor;
 using Mezhs.Services;
 
 namespace Mezhs.Agent.Services;
@@ -114,7 +114,6 @@ public sealed class AgentDebugLogBuilder(
                     log.AppendLine($"  [{Format(activity.At)}] {activity.State}{detail} | observedSeconds={durationSeconds.ToString("0.000", CultureInfo.InvariantCulture)}");
                 }
             }
-            AppendBlock(log, "analysis", message.Analysis);
             AppendBlock(log, "content", message.Content);
             AppendBlock(log, "error", message.Error);
             log.AppendLine();

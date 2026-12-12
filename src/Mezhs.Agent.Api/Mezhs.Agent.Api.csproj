@@ -9,7 +9,7 @@
     <PackageReference Include="YamlDotNet" Version="16.3.0" />
     <ProjectReference Include="..\Mezhs.Api\Mezhs.Api.csproj" />
     <ProjectReference Include="..\Mezhs.Api.Contracts\Mezhs.Api.Contracts.csproj" />
-    <ProjectReference Include="..\Mezhs.Executor\Mezhs.Executor.csproj" />
+    <ProjectReference Include="..\Mezhs.Console.Executor\Mezhs.Console.Executor.csproj" />
     <ProjectReference Include="..\Mezhs.Sqlite\Mezhs.Sqlite.csproj" />
   </ItemGroup>
   <ItemGroup>

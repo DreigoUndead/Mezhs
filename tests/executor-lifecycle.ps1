@@ -1,7 +1,7 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$executor = (Resolve-Path (Join-Path $root 'src/Mezhs.Executor/bin/Release/net10.0/Mezhs.Executor.dll')).Path
+$executor = (Resolve-Path (Join-Path $root 'src/Mezhs.Console.Executor/bin/Release/net10.0/Mezhs.Executor.dll')).Path
 $data = Join-Path $root 'data/executor-validation.sqlite'
 $work = Join-Path $root 'executor-validation-work'
 Remove-Item $data,"$data-shm","$data-wal" -Force -ErrorAction SilentlyContinue
@@ -47,7 +47,34 @@ function Field([string]$record,[string]$name) {
 function Status([string]$record) { Field $record 'Status' }
 function Assert([bool]$condition,[string]$message) { if (-not $condition) { throw $message } }
 
+function Assert-GothamDiscovery([string]$gotham) {
+    $gotham = [IO.Path]::GetFullPath($gotham)
+    Assert (Test-Path -LiteralPath $gotham) 'Gotham executable is missing.'
+    $toolId = [int](Executor Execute 'where Gotham.exe && Gotham Help' $work 30)
+    $toolRecord = Executor Wait $toolId 20
+    Assert ((Status $toolRecord) -eq 'Completed' -and
+        $toolRecord.IndexOf($gotham.Replace('\','\\'), [StringComparison]::OrdinalIgnoreCase) -ge 0 -and
+        $toolRecord -match 'Start') "Gotham PATH discovery failed: $toolRecord"
+}
+
 try {
+    # Exercise exactly the same PATH discovery code in build and installed layouts.
+    Assert-GothamDiscovery (Join-Path $root 'src/Mezhs.Console.Gotham/bin/Release/net10.0/Gotham.exe')
+
+    $buildExecutor = $executor
+    $release = Join-Path $work 'release'
+    foreach ($project in @('Mezhs.Console.Executor', 'Mezhs.Console.Gotham')) {
+        $projectFile = Join-Path $root "src/$project/$project.csproj"
+        dotnet publish $projectFile -c Release --no-build --nologo -o (Join-Path $release $project)
+        if ($LASTEXITCODE -ne 0) { throw "Publish failed for $project" }
+    }
+    try {
+        $executor = Join-Path $release 'Mezhs.Console.Executor/Mezhs.Executor.dll'
+        Assert-GothamDiscovery (Join-Path $release 'Mezhs.Console.Gotham/Gotham.exe')
+    } finally {
+        $executor = $buildExecutor
+    }
+
     $sleep20 = 'powershell -NoProfile -Command "Start-Sleep -Seconds 20"'
     $sleep30 = 'powershell -NoProfile -Command "Start-Sleep -Seconds 30"'
 
@@ -165,7 +192,7 @@ exit
         Select-String -Pattern 'ProcessStartInfo|Process\.Start\('
     Assert ($directAgentShell.Count -eq 0) ("Direct Agent shell process API remains: " + ($directAgentShell -join '; '))
 
-    Write-Host 'PASS: Executor nested-identity isolation, detachment, atomic claim, kill, timeout, restart, heartbeat, and lazy Dead reconciliation are correct.'
+    Write-Host 'PASS: Executor build and publish PATH discovery, nested-identity isolation, detachment, atomic claim, kill, timeout, restart, heartbeat, and lazy Dead reconciliation are correct.'
 }
 finally {
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue

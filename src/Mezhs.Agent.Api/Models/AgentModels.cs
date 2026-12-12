@@ -117,7 +117,6 @@ public sealed record AgentChatMessageView(
     DateTimeOffset? CompletedAt,
     string? Activity,
     string? ActivityDetail,
-    string? Analysis,
     DateTimeOffset? ActivityAt,
     IReadOnlyList<AgentProtocolCommandView> Commands,
     bool CompletionClaimed,

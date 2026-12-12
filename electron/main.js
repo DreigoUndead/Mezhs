@@ -49,8 +49,7 @@ function streamFailureProgress(error) {
     ? error.reason : "unknown";
   return {
     state: "retrieving",
-    detail: "Browser HTTP stream failed (" + reason + ").",
-    analysis: null
+    detail: "Browser HTTP stream failed (" + reason + ")."
   };
 }
 
@@ -445,8 +444,7 @@ function queueProviderOperation(request) {
           if (!progressState) return;
           state.progress = {
             state: progressState,
-            detail: progress.detail == null ? null : String(progress.detail),
-            analysis: progress.analysis == null ? null : String(progress.analysis)
+            detail: progress.detail == null ? null : String(progress.detail)
           };
         }, state.abortController.signal, value => queueOperationEvent(state, value));
         if (!state.cancelled) state.status = "completed";

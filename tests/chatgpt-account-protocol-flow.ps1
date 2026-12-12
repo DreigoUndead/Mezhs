@@ -21,13 +21,23 @@ using Mezhs.Integrations.ChatGpt;
 using Mezhs.Integrations.Browser;
 
 await TestNewChatMetadataAndCitations();
-await TestModelPreferenceCache();
+await TestPerTurnModelSelection();
 await TestOverlappingModelSelections();
 await TestStreamReply(false);
 await TestStreamReply(true);
 await TestContinuationIdentityOnMismatchedStream();
 await TestReadSubmittedReply();
-await TestStreamAnalysisReconciles();
+await TestProjectStream("g-p-test", false);
+await TestProjectStream("g-p-wrong", true);
+await TestUnsupportedContentDelta(false);
+await TestUnsupportedContentDelta(true);
+await TestRecoveryReason(true);
+await TestRecoveryReason(false);
+await TestUnrelatedMetadataIgnored();
+await TestReusedDeltaChannel();
+await TestUnrelatedCompletedReply();
+await TestStreamWithAnalysisCompletesWithoutRead(false);
+await TestStreamWithAnalysisCompletesWithoutRead(true);
 await TestPatchedStreamVisibilityRevalidated();
 await TestSingleRecoveryRead(false);
 await TestSingleRecoveryRead(true);
@@ -77,14 +87,11 @@ static async Task TestNewChatMetadataAndCitations()
     Verify(request.RootElement.GetProperty("thinking_effort").GetString() == "extended", "requested effort lost");
     Verify(request.RootElement.GetProperty("parent_message_id").GetString() == "client-created-root",
         "new conversation ancestry changed");
-    Verify(host.Calls.Any(c => c.Path.Contains("user_last_used_model_config") &&
-        c.Path.Contains("thinking_effort=extended")), "model-preference PATCH was dropped");
+    Verify(!host.Calls.Any(c => c.Method == "PATCH"), "turn mutated account settings");
     Verify(host.SubmittedNativeHook == "chatgptTurn" && host.SubmittedMessageId == id,
         "native per-turn security hook or scoped Stop identity missing");
     Verify(activities.Any(a => a.State == "thinking"), "stream reasoning progress missing");
     Verify(activities.Any(a => a.State == "responding"), "stream final-channel progress missing");
-    Verify(activities.Any(a => a.State == "completed" && a.Analysis == "Analysis summary"),
-        "final analysis propagation missing");
     Verify(activities.Any(a => a.Detail?.Contains("reasoning 3.5s") == true),
         "stream reasoning metadata not merged");
     Verify(activities.Any(a => a.Detail?.Contains("tools web.run") == true),
@@ -113,16 +120,16 @@ static async Task TestContinuationIdentityOnMismatchedStream()
 {
     var host = new FakeHost { StreamReply = true, StreamConversationId = "unexpected-conversation" };
     await using var integration = NewIntegration(host);
-    var result = await integration.PromptAsync(Chat(continuation: true),
-        new PromptRequest(integration.CreateMessageId(), "continue existing conversation", "auto", []));
-    Verify(result.MessageId == "assistant-final", "mismatched stream conversation did not reconcile the exact turn");
-    var reads = host.Calls.Where(c => c.Method == "GET" &&
-        c.Path.StartsWith("/backend-api/conversation/", StringComparison.Ordinal)).ToArray();
-    Verify(reads.Length == 1 && reads[0].Path == "/backend-api/conversation/conv-1",
-        "mismatched stream conversation ID changed the existing conversation read target");
-    Verify(result.RemoteChatUrl == "https://chatgpt.com/c/conv-1",
-        "continuation result changed the original conversation identity");
-    Verify(host.Posts == 1, "conversation identity reconciliation replayed the prompt");
+    try
+    {
+        await integration.PromptAsync(Chat(continuation: true),
+            new PromptRequest(integration.CreateMessageId(), "continue existing conversation", "auto", []));
+        throw new Exception("mismatched conversation unexpectedly completed");
+    }
+    catch (BrowserStreamProtocolException error) when (error.Message.Contains("unexpected conversation ID")) { }
+    Verify(!host.Calls.Any(c => c.Method == "GET" && c.Path.StartsWith("/backend-api/conversation/")),
+        "conversation identity mismatch triggered a conversation read");
+    Verify(host.Posts == 1, "conversation identity mismatch replayed the prompt");
 }
 
 static async Task TestReadSubmittedReply()
@@ -160,35 +167,143 @@ static async Task TestReadSubmittedReply()
         "Retry performed a provider action other than reading the original conversation.");
 }
 
-static async Task TestStreamAnalysisReconciles()
+static async Task TestProjectStream(string projectId, bool mismatch)
+{
+    var host = new FakeHost { StreamReply = true, Workspace = true, StreamProjectId = projectId };
+    await using var integration = NewIntegration(host);
+    try
+    {
+        var result = await integration.PromptAsync(Chat(),
+            new PromptRequest(integration.CreateMessageId(), "project turn", "auto", []));
+        Verify(!mismatch && result.MessageId == "assistant-final", "wrong project stream was accepted");
+    }
+    catch (BrowserStreamProtocolException error) when (mismatch && error.Message.Contains("unexpected project ID")) { }
+    Verify(host.Calls.Any(c => c.Method == "POST" && c.Path == "/backend-api/conversation/init"),
+        "project creation was not exercised");
+    Verify(!host.Calls.Any(c => c.Method == "GET" && c.Path.StartsWith("/backend-api/conversation/")),
+        "project identity present in stream still triggered a conversation read");
+    Verify(host.Posts == 1, "project stream replayed the prompt");
+}
+
+static async Task TestUnsupportedContentDelta(bool nested)
+{
+    var host = new FakeHost { StreamReply = true, UnsupportedContentDelta = true, NestedUnsupportedDelta = nested };
+    await using var integration = NewIntegration(host);
+    try
+    {
+        await integration.PromptAsync(Chat(),
+            new PromptRequest(integration.CreateMessageId(), "unsupported delta", "auto", []));
+        throw new Exception("unsupported content delta unexpectedly completed");
+    }
+    catch (BrowserStreamProtocolException error) when (error.Message.Contains("final-message delta"))
+    {
+        Verify(error.Message.Contains("path=\"/message/content/parts/1\"") &&
+            error.Message.Contains("operation=\"append\"") &&
+            error.Message.Contains("valueType=" + (nested ? "Array" : "String")) &&
+            !error.Message.Contains("private-response-value"),
+            "delta exception did not identify the failing leaf without exposing its value: " + error.Message);
+    }
+    Verify(!host.Calls.Any(c => c.Method == "GET" && c.Path.StartsWith("/backend-api/conversation/")),
+        "unsupported content delta was silently reconciled");
+    Verify(host.Posts == 1, "unsupported content delta replayed the prompt");
+}
+
+static async Task TestRecoveryReason(bool project)
+{
+    var host = new FakeHost { StreamReply = true, Workspace = project, StreamTool = !project };
+    await using var integration = NewIntegration(host);
+    var activities = new List<IntegrationActivity>();
+    var result = await integration.PromptAsync(Chat(activities.Add),
+        new PromptRequest(integration.CreateMessageId(), "reconciliation reason", "auto", []));
+    Verify(result.MessageId == "assistant-final", "conversation reconciliation failed");
+    Verify(activities.Any(a => a.State == "retrieving" && a.Detail ==
+        (project ? "Retrieving final response: project ID missing from stream." :
+            "Retrieving final response: tool artifacts require reconciliation.")),
+        "reconciliation reason missing");
+    Verify(host.Calls.Count(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1") == 1,
+        "reconciliation did not use exactly one GET");
+    Verify(host.Posts == 1, "reconciliation replayed the prompt");
+}
+
+static async Task TestUnrelatedMetadataIgnored()
+{
+    var host = new FakeHost { StreamReply = true, UnrelatedMetadata = true };
+    await using var integration = NewIntegration(host);
+    var result = await integration.PromptAsync(Chat(),
+        new PromptRequest(integration.CreateMessageId(), "unrelated metadata", "auto", []));
+    Verify(result.MessageId == "assistant-final" && result.Model == "served-model::thinking-effort=high",
+        "nested UI metadata changed the final reply attribution");
+    Verify(!host.Calls.Any(c => c.Method == "GET" && c.Path.StartsWith("/backend-api/conversation/")),
+        "unrelated nested metadata incorrectly triggered tool reconciliation");
+    Verify(host.Posts == 1, "unrelated metadata replayed the prompt");
+}
+
+static async Task TestReusedDeltaChannel()
+{
+    var host = new FakeHost { StreamReply = true, ReuseReplyChannel = true };
+    await using var integration = NewIntegration(host);
+    var result = await integration.PromptAsync(Chat(),
+        new PromptRequest(integration.CreateMessageId(), "channel reuse", "auto", []));
+    Verify(result.MessageId == "assistant-final" &&
+        result.Text == "Hello world! [Example](https://example.org)",
+        "a later message on the same delta channel mutated the completed reply");
+    Verify(!host.Calls.Any(c => c.Method == "GET" && c.Path.StartsWith("/backend-api/conversation/")),
+        "unrelated delta channel reuse triggered a conversation read");
+    Verify(host.Posts == 1, "channel reuse replayed the prompt");
+}
+
+static async Task TestUnrelatedCompletedReply()
+{
+    var host = new FakeHost { StreamReply = true, UnrelatedReply = true };
+    await using var integration = NewIntegration(host);
+    try
+    {
+        await integration.PromptAsync(Chat(),
+            new PromptRequest(integration.CreateMessageId(), "unrelated reply", "auto", []));
+        throw new Exception("unrelated response unexpectedly completed");
+    }
+    catch (BrowserStreamProtocolException error) when (error.Message.Contains("belonging to the submitted turn")) { }
+    Verify(!host.Calls.Any(c => c.Method == "GET" && c.Path.StartsWith("/backend-api/conversation/")),
+        "unrelated completed reply was silently reconciled");
+    Verify(host.Posts == 1, "unrelated completed reply replayed the prompt");
+}
+
+static async Task TestStreamWithAnalysisCompletesWithoutRead(bool followUp)
 {
     var host = new FakeHost { StreamReply = true, StreamAnalysis = true };
     await using var integration = NewIntegration(host);
     var activities = new List<IntegrationActivity>();
-    var result = await integration.PromptAsync(Chat(activities.Add),
+    var result = await integration.PromptAsync(Chat(activities.Add, continuation: followUp),
         new PromptRequest(integration.CreateMessageId(), "hello with analysis", "auto", []));
-    Verify(result.MessageId == "assistant-final", "analysis reconciliation selected the wrong assistant reply");
-    Verify(activities.Any(a => a.State == "completed" && a.Analysis == "Analysis summary"),
-        "stream-first completion dropped the current turn's analysis activity");
-    Verify(host.Calls.Count(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1") == 1,
-        "analysis-bearing stream did not use one conversation reconciliation read");
-    Verify(host.Posts == 1, "analysis reconciliation replayed the prompt");
+    Verify(result.MessageId == "assistant-final", "analysis-bearing stream selected the wrong assistant reply");
+    Verify(result.Text == "Hello world! [Example](https://example.org)", "analysis-bearing stream lost final text");
+    Verify(result.Model == "served-model::thinking-effort=high", "analysis-bearing stream lost model metadata");
+    Verify(activities.Any(a => a.State == "thinking") && activities.Any(a => a.State == "responding") &&
+        activities.Any(a => a.State == "completed" && a.Detail?.Contains("reasoning 3.5s") == true),
+        "reasoning or completion activity lost");
+    Verify(!host.Calls.Any(c => c.Method == "GET" && c.Path.StartsWith("/backend-api/conversation/", StringComparison.Ordinal)),
+        "analysis-bearing complete stream triggered a conversation read");
+    Verify(host.Posts == 1, "analysis-bearing stream replayed the prompt");
 }
 
 static async Task TestPatchedStreamVisibilityRevalidated()
 {
     var host = new FakeHost { StreamReply = true, HideStreamReplyViaPatch = true };
     await using var integration = NewIntegration(host);
-    var result = await integration.PromptAsync(Chat(),
+    var activities = new List<IntegrationActivity>();
+    var result = await integration.PromptAsync(Chat(activities.Add),
         new PromptRequest(integration.CreateMessageId(), "hello with patched visibility", "auto", []));
     Verify(result.Text.Contains("[Example](https://example.org)", StringComparison.Ordinal),
         "a hidden streamed assistant node was returned as the visible reply");
     Verify(host.Calls.Count(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1") == 1,
         "patched visibility was not reconciled against the authoritative conversation");
+    Verify(activities.Any(a => a.State == "retrieving" &&
+        a.Detail == "Retrieving final response: final reply is not visible."),
+        "visibility reconciliation reason missing");
     Verify(host.Posts == 1, "patched visibility reconciliation replayed the prompt");
 }
 
-static async Task TestModelPreferenceCache()
+static async Task TestPerTurnModelSelection()
 {
     var host = new FakeHost { StreamReply = true };
     await using var integration = NewIntegration(host);
@@ -207,11 +322,19 @@ static async Task TestModelPreferenceCache()
     host.AccountMarker = "other-account";
     await Send("thinking::thinking-effort=high");
 
-    var preferences = host.Calls.Where(c => c.Method == "PATCH").Select(c => c.Path).ToArray();
-    Verify(host.Posts == 7 && preferences.Length == 5,
-        "model preference must be reused for identical turns and applied after changes");
-    Verify(preferences[1].EndsWith("thinking_effort=low", StringComparison.Ordinal),
-        "changing only effort must apply the new preference");
+    Verify(host.Posts == 7 && !host.Calls.Any(c => c.Method == "PATCH"),
+        "turns must not mutate account preferences");
+    var expectedModels = new[] { "thinking", "thinking", "thinking", "thinking", "auto", "thinking", "thinking" };
+    string?[] expectedEfforts = ["high", "high", "low", "high", null, "high", "high"];
+    var turns = host.Calls.Where(c => c.Stream).ToArray();
+    Verify(turns.Length == expectedModels.Length, "unexpected turn count");
+    for (var i = 0; i < turns.Length; i++)
+    {
+        using var payload = JsonDocument.Parse(turns[i].Body!);
+        Verify(payload.RootElement.GetProperty("model").GetString() == expectedModels[i] &&
+            (payload.RootElement.TryGetProperty("thinking_effort", out var effort)
+                ? effort.GetString() : null) == expectedEfforts[i], "turn selection changed");
+    }
 }
 
 static async Task TestOverlappingModelSelections()
@@ -247,10 +370,8 @@ static async Task TestOverlappingModelSelections()
         await instant;
     }
 
-    var patches = host.Calls.Where(c => c.Method == "PATCH").ToArray();
-    Verify(patches.Length == 3 && patches[0].Path.EndsWith("model_slug=instant") &&
-        patches.Skip(1).All(c => c.Path.EndsWith("model_slug=thinking&thinking_effort=high")),
-        "parallel connections must apply each turn's account preference");
+    Verify(host.Posts == 3 && !host.Calls.Any(c => c.Method == "PATCH"),
+        "parallel turns must not mutate account preferences");
     foreach (var request in host.Calls.Where(c => c.Stream))
     {
         using var payload = JsonDocument.Parse(request.Body!);
@@ -266,9 +387,10 @@ static async Task TestSingleRecoveryRead(bool rateLimited)
     var host = new FakeHost { StreamReply = true, IncompleteStream = !rateLimited, HideStreamReply = rateLimited,
         IncompleteRecovery = !rateLimited, RateLimitedRecovery = rateLimited };
     await using var integration = NewIntegration(host);
+    var activities = new List<IntegrationActivity>();
     try
     {
-        await integration.PromptWithRecoveryAsync(Chat(),
+        await integration.PromptWithRecoveryAsync(Chat(activities.Add),
             new PromptRequest(integration.CreateMessageId(), "hello typed protocol", "auto", []));
         throw new Exception("incomplete recovery unexpectedly succeeded");
     }
@@ -281,6 +403,10 @@ static async Task TestSingleRecoveryRead(bool rateLimited)
     }
     Verify(host.Calls.Count(c => c.Method == "GET" && c.Path == "/backend-api/conversation/conv-1") == 1,
         "incomplete stream triggered multiple recovery reads");
+    Verify(activities.Any(a => a.State == "retrieving" && a.Detail ==
+        (rateLimited ? "Retrieving final response: final reply was retracted." :
+            "Retrieving final response: final reply status is not finished_successfully.")),
+        "failed reconciliation reason missing");
     Verify(host.Posts == 1, "incomplete stream replayed the prompt");
 }
 
@@ -388,10 +514,14 @@ static async Task TestKnownConversationStreamInterruptionReconciles()
 {
     var host = new FakeHost { InterruptAfterId = true };
     await using var integration = NewIntegration(host);
-    var result = await integration.PromptAsync(Chat(), new PromptRequest(
+    var activities = new List<IntegrationActivity>();
+    var result = await integration.PromptAsync(Chat(activities.Add), new PromptRequest(
         integration.CreateMessageId(), "recover after id", null, []));
     Verify(host.Posts == 1, "stream interruption replayed the POST");
     Verify(result.MessageId == "assistant-final", "conversation was not reconciled");
+    Verify(activities.Any(a => a.State == "retrieving" &&
+        a.Detail == "Retrieving final response: stream interrupted (InvalidOperationException)."),
+        "stream interruption reason missing");
 }
 
 static async Task TestAuthorizationFailureNeverReplays()
@@ -532,7 +662,7 @@ static async Task TestUploadRejectsStaleSseProcessingEvent()
 
 static ChatGptAccountIntegration NewIntegration(FakeHost host, IntegrationLimits? limits = null) =>
     new(new IntegrationConnection("account", "Account", "chatgpt-web-account",
-        new Dictionary<string,string?>(), limits), host);
+        host.Workspace ? new Dictionary<string,string?> { ["workspace"] = "Test" } : new Dictionary<string,string?>(), limits), host);
 
 static ChatContext Chat(Action<IntegrationActivity>? report = null, bool continuation = false, string id = "chat") =>
     new(id, "account", continuation ? "conv-1" : null,
@@ -556,6 +686,8 @@ sealed class FakeHost : IBrowserIntegrationHost
     public string StreamConversationId = "conv-1";
     public string FinalStatus = "finished_successfully";
     public bool StreamReply, StreamAnalysis, HideStreamReplyViaPatch, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery, LaterTurnOnly, LaterTurnWithAttachment;
+    public bool Workspace, UnsupportedContentDelta, NestedUnsupportedDelta, StreamTool, UnrelatedReply, ReuseReplyChannel, UnrelatedMetadata;
+    public string? StreamProjectId;
     public Func<HttpTransportRequest, CancellationToken, Task>? BeforeStream;
     public int Posts;
     public List<HttpTransportRequest> Calls { get; } = [];
@@ -630,6 +762,15 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
             req.NativeHook == "chatgptTurn", "wrong stream transport mapping");
         Verify(req.TurnMessageId == parsed.RootElement.GetProperty("messages")[0]
             .GetProperty("id").GetString(), "stream Stop message id differs from payload id");
+        using var native = JsonDocument.Parse(JsonSerializer.Serialize(req.NativeArgs, Json));
+        var prepared = native.RootElement.GetProperty("prepare");
+        Verify(prepared.GetProperty("model").GetString() == parsed.RootElement.GetProperty("model").GetString(),
+            "prepare model differs from submitted model");
+        Verify((prepared.TryGetProperty("thinking_effort", out var preparedEffort) ? preparedEffort.GetString() : null) ==
+            (parsed.RootElement.TryGetProperty("thinking_effort", out var submittedEffort) ? submittedEffort.GetString() : null),
+            "prepare effort differs from submitted effort");
+        Verify(native.RootElement.GetProperty("accountMarker").GetString() == host.AccountMarker,
+            "turn did not preserve the authorized account marker");
         if (host.WithFiles) {
             var prepare = JsonSerializer.Serialize(req.NativeArgs, Json);
             Verify(prepare.Contains("partial_query") && !prepare.Contains("image_asset_pointer"),
@@ -647,35 +788,83 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         if (host.StreamAnalysis) Event(JsonSerializer.Serialize(new { v = new { message = new {
             id = "analysis-stream", author = new { role = "assistant" }, channel = "analysis",
             status = "finished_successfully",
-            content = new { content_type = "text", parts = new[] { "Analysis summary" } }
+            content = new { content_type = "text", parts = new[] { "ignored provider diagnostic text" } }
         } } }));
+        if (host.UnrelatedMetadata)
+            Event("""{"v":{"message":{"author":{"role":"system"},"metadata":{"model_dil_v2":{"metadata":{"tool_name":"unrelated_ui","model_slug":"not-served"}}}}}}""");
         if (host.MalformedEvent)
             Event("{malformed-json");
         Event("""{"type":"message_marker","marker":"final_channel_token"}""");
         Event("""{"v":{"message":{"author":{"role":"assistant"},"metadata":{"model_slug":"served-model","thinking_effort":"high","reasoning_start_time":100.25,"reasoning_end_time":103.75}}}}""");
         if (host.StreamReply)
         {
-            Event(JsonSerializer.Serialize(new { p = "", o = "add", c = 2, v = new { message = new {
+            // Sanitized structural reconstruction of the live captures: hidden
+            // turn ancestry, optional recap, indirect final parent, omitted
+            // delta fields and provider UI metadata patches.
+            Event(JsonSerializer.Serialize(new { p = "", o = "add", c = 0, v = new { message = new {
+                id = "hidden-system", author = new { role = "system" },
+                content = new { content_type = "text", parts = new[] { "hidden" } },
+                metadata = new { parent_id = req.TurnMessageId, is_visually_hidden_from_conversation = true }
+            } } }));
+            Event(JsonSerializer.Serialize(new { p = "", o = "add", c = 1, v = new { message = new {
+                id = "hidden-context", author = new { role = "system" },
+                content = new { content_type = "model_editable_context" },
+                metadata = new { parent_id = "hidden-system", is_visually_hidden_from_conversation = true }
+            } } }));
+            if (host.StreamAnalysis)
+                Event(JsonSerializer.Serialize(new { p = "", o = "add", c = 2, v = new { message = new {
+                    id = "recap", author = new { role = "assistant" }, channel = (string?)null,
+                    status = "finished_successfully", end_turn = false, weight = 1,
+                    recipient = "all", content = new { content_type = "reasoning_recap", content = "Worked briefly" },
+                    metadata = new { parent_id = "hidden-context", streaming_parent_id = req.TurnMessageId }
+                } } }));
+            var parent = host.UnrelatedReply ? "unrelated" : host.StreamAnalysis ? "recap" : "hidden-context";
+            Event(JsonSerializer.Serialize(new { p = "", o = "add", c = 3, v = new { message = new {
                 id = "assistant-final", author = new { role = "assistant" }, channel = "final",
                 status = "in_progress", content = new { content_type = "text", parts = new[] { "" } },
-                metadata = new { parent_id = req.TurnMessageId, model_slug = "served-model",
-                    thinking_effort = "high" }
+                metadata = new { parent_id = parent, streaming_parent_id = host.UnrelatedReply ? "unrelated" :
+                    host.StreamAnalysis ? "recap" : req.TurnMessageId, model_slug = "served-model",
+                    thinking_effort = "high", gizmo_id = host.StreamProjectId }
             } } }));
             Event("""{"p":"/message/content/parts/0","o":"append","v":"Hello"}""");
             Event("""{"v":" world"}""");
+            if (host.UnsupportedContentDelta)
+                Event(host.NestedUnsupportedDelta
+                    ? """{"o":"patch","v":[{"p":"/message/content/parts/1","o":"append","v":["private-response-value"]}]}"""
+                    : """{"p":"/message/content/parts/1","o":"append","v":"private-response-value"}""");
+            if (host.StreamTool)
+                Event("""{"p":"/message/metadata","o":"append","v":{"tool_name":"web.run","tool_invoked":true}}""");
             if (!host.IncompleteStream)
+            {
                 Event("""
-                    {"p":"","o":"patch","v":[
+                    {"o":"patch","v":[
                         {"p":"/message/content/parts/0","o":"append","v":"! \uE200cite\uE202turn0search0\uE201"},
-                        {"p":"/message/metadata/content_references","o":"add","v":[{"matched_text":"\uE200cite\uE202turn0search0\uE201","alt":"[Example](https://example.org)"}]},
-                        {"p":"/message/status","o":"replace","v":"finished_successfully"},
-                        {"p":"/message/end_turn","o":"replace","v":true}
+                        {"p":"/message/metadata/model_dil_v2/constants","o":"append","v":{"0":"Hello world!"}},
+                        {"p":"/message/metadata/model_dil_v2/fallbackMarkdown","o":"append","v":"!"},
+                        {"p":"/message/metadata/content_references","o":"add","v":[]}
                     ]}
                     """);
+                Event("""
+                    {"v":[
+                        {"p":"/message/metadata/content_references","o":"append","v":[{"matched_text":"\uE200cite\uE202turn0search0\uE201","alt":"[Example](https://example.org)"}]},
+                        {"p":"/message/status","o":"replace","v":"finished_successfully"},
+                        {"p":"/message/end_turn","o":"replace","v":true},
+                        {"p":"/message/metadata","o":"append","v":{"can_save":true,"is_complete":true,"finish_details":{"type":"stop"}}}
+                    ]}
+                    """);
+                Event("""{"p":"/message/metadata/conversation_followup_suggestions_eligible","o":"replace","v":true}""");
+            }
             if (host.HideStreamReplyViaPatch)
                 Event("""{"p":"/message/metadata/is_visually_hidden_from_conversation","o":"add","v":true}""");
             if (host.HideStreamReply)
-                Event("""{"p":"","o":"add","c":2,"v":{"message":{"id":"assistant-final","author":{"role":"assistant"},"weight":0}}}""");
+                Event("""{"p":"","o":"add","c":3,"v":{"message":{"id":"assistant-final","author":{"role":"assistant"},"weight":0}}}""");
+            if (host.ReuseReplyChannel)
+            {
+                Event("""{"p":"","o":"add","c":3,"v":{"message":{"id":"later-system","author":{"role":"system"},"content":{"content_type":"text","parts":[""]}}}}""");
+                Event("""{"p":"/message/content/parts/0","o":"append","v":"must not appear in reply"}""");
+            }
+            if (!host.IncompleteStream)
+                Event("""{"type":"message_stream_complete"}""");
         }
         if (host.InterruptAfterId)
             throw new InvalidOperationException("Stream interrupted after conversation id.");
@@ -685,8 +874,10 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
     private HttpTransportResponse Http(HttpTransportRequest req)
     {
         var path = req.Path;
-        if (path.StartsWith("/backend-api/settings/user_last_used_model_config", StringComparison.Ordinal))
-            return new(200, "", "application/json");
+        if (path.StartsWith("/backend-api/gizmos/snorlax/sidebar", StringComparison.Ordinal))
+            return new(200, """{"items":[{"gizmo":{"id":"g-p-test","display":{"name":"Test"}}}]}""");
+        if (path == "/backend-api/conversation/init")
+            return new(200, """{}""");
         if (path == "/backend-api/files")
             return new(200, """{"file_id":"file-1","upload_url":"https://test.blob.core.windows.net/container/name","upload_headers":{"x-ms-meta-test":"ok"}}""");
         if (path == "/backend-api/files/process_upload_stream")
@@ -735,7 +926,7 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
         object m2 = new {
             id = "analysis", author = new { role = "assistant" }, channel = "analysis",
             status = "finished_successfully",
-            content = new { content_type = "text", parts = host.StreamAnalysis ? new[] { "Analysis summary" } : Array.Empty<string>() },
+            content = new { content_type = "text", parts = host.StreamAnalysis ? new[] { "ignored provider diagnostic text" } : Array.Empty<string>() },
             metadata = new { tool_name = "web.run", model_slug = host.ConflictingAssistantModels ? "wrong-analysis-model" : null, thinking_effort = host.ConflictingAssistantModels ? "minimal" : null }
         };
         object hidden = new {
@@ -790,7 +981,8 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
                 }
             }, Json);
         return JsonSerializer.Serialize(new {
-            conversation_id = "conv-1", current_node = host.ConflictingAssistantModels ? "assistant-zero-weight" : "assistant-final",
+            conversation_id = "conv-1", gizmo_id = host.Workspace ? "g-p-test" : null,
+            current_node = host.ConflictingAssistantModels ? "assistant-zero-weight" : "assistant-final",
             mapping = new Dictionary<string,object> {
                 ["assistant-zero-weight"] = new { parent = "assistant-hidden", message = zeroWeight },
                 ["assistant-hidden"] = new { parent = "assistant-final", message = hidden },
