@@ -26,75 +26,90 @@ async function webApiHeaders(session, endpoint, clientSessionId, extra = {}) {
 }
 
 
-async function nativeChatRequirementsHeaders(window, session, token) {
+async function nativeChatRequirementsHeaders(window, session, token,
+  { signal, readyTimeoutMs = 10_000 } = {}) {
+  signal?.throwIfAborted();
   const accountId = accountIdFor(session, token) || null;
+  const timeoutMs = Number.isFinite(readyTimeoutMs) && readyTimeoutMs > 0 ? readyTimeoutMs : 0;
   const script = `
     (async () => {
       const providerCacheKey = Symbol.for("mezhs.chatgpt.nativeRequirementsProvider");
-      const resources = performance.getEntriesByType("resource")
-        .map(entry => String(entry.name || "")).filter(Boolean);
-      // Discover only same-origin ChatGPT asset URLs.
-      // Versioned asset paths may have directories with ordinary asset-name characters.
-      const runtimeUrls = [...new Set(resources)]
-        .filter(url => /^https:\\/\\/chatgpt\\.com\\/cdn\\/assets\\/(?:[^/?#]+|(?:[a-z0-9_-][a-z0-9._-]*\\/)+[a-z0-9_-][a-z0-9._-]*)\\.js(?:[?#].*)?$/i.test(url));
-      const lookupCounts = {
-        resourceEntries: resources.length, runtimeCandidates: runtimeUrls.length,
-        importSuccesses: 0, importFailures: 0, inspectionFailures: 0,
-        moduleCaches: 0, missingCaches: 0, unmatchedCaches: 0,
-        rejectedExports: 0, ambiguousCaches: 0
-      };
-
       // Resource Timing can be cleared or truncated without unloading the page.
       // Keep only the verified function for this renderer document, not credentials
       // or challenge results. A real page navigation resets globalThis.
       let provider = globalThis[providerCacheKey];
-      if (typeof provider !== "function") {
-        const preferred = runtimeUrls.filter(url =>
-          /\\/(?:manifest|entry\\.client|root)-[^/?#]*\\.js(?:[?#]|$)/i.test(url));
-        const candidates = [...new Set([...preferred, ...runtimeUrls.slice().reverse()])];
-        for (const runtimeUrl of candidates) {
-          let imported = false;
-          try {
-            const runtime = await import(runtimeUrl);
-            imported = true;
-            lookupCounts.importSuccesses++;
-            const moduleCache = runtime?.__webpack_require__?.c;
-            if (moduleCache == null) lookupCounts.missingCaches++;
-            else lookupCounts.moduleCaches++;
-            const knownCandidate =
-              moduleCache?.lXEa?.exports?.f ?? moduleCache?.lXE?.exports?.f;
-            if (typeof knownCandidate === "function" && knownCandidate.length === 1) {
-              provider = knownCandidate;
-            } else {
-              const semanticCandidates = [...new Set(
-                Object.values(moduleCache || {})
-                  .map(record => record?.exports?.f)
-                  .filter(candidate => {
-                    if (candidate == null) return false;
-                    if (typeof candidate === "function" && candidate.length === 1) {
-                      const source = Function.prototype.toString.call(candidate);
-                      if (["chatRequirements", "proofToken", "requirementsKey", "turnstileToken"]
-                          .every(marker => source.includes(marker))) return true;
-                    }
-                    lookupCounts.rejectedExports++;
-                    return false;
-                  })
-              )];
-              if (semanticCandidates.length === 1)
-                provider = semanticCandidates[0];
-              else if (semanticCandidates.length > 1)
-                lookupCounts.ambiguousCaches++;
-              else if (moduleCache != null)
-                lookupCounts.unmatchedCaches++;
+      let resources = [];
+      let runtimeUrls = [];
+      let lookupCounts;
+      const readyDeadline = Date.now() + ${timeoutMs};
+      while (true) {
+        resources = performance.getEntriesByType("resource")
+          .map(entry => String(entry.name || "")).filter(Boolean);
+        // Discover only same-origin ChatGPT asset URLs.
+        // Versioned asset paths may have directories with ordinary asset-name characters.
+        runtimeUrls = [...new Set(resources)]
+          .filter(url => /^https:\\/\\/chatgpt\\.com\\/cdn\\/assets\\/(?:[^/?#]+|(?:[a-z0-9_-][a-z0-9._-]*\\/)+[a-z0-9_-][a-z0-9._-]*)\\.js(?:[?#].*)?$/i.test(url));
+        lookupCounts = {
+          resourceEntries: resources.length, runtimeCandidates: runtimeUrls.length,
+          importSuccesses: 0, importFailures: 0, inspectionFailures: 0,
+          moduleCaches: 0, missingCaches: 0, unmatchedCaches: 0,
+          rejectedExports: 0, ambiguousCaches: 0
+        };
+        if (typeof provider !== "function") {
+          const preferred = runtimeUrls.filter(url =>
+            /\\/(?:manifest|entry\\.client|root)-[^/?#]*\\.js(?:[?#]|$)/i.test(url));
+          const candidates = [...new Set([...preferred, ...runtimeUrls.slice().reverse()])];
+          for (const runtimeUrl of candidates) {
+            let imported = false;
+            try {
+              const runtime = await import(runtimeUrl);
+              imported = true;
+              lookupCounts.importSuccesses++;
+              const moduleCache = runtime?.__webpack_require__?.c;
+              if (moduleCache == null) lookupCounts.missingCaches++;
+              else lookupCounts.moduleCaches++;
+              const knownCandidate =
+                moduleCache?.lXEa?.exports?.f ?? moduleCache?.lXE?.exports?.f;
+              if (typeof knownCandidate === "function" && knownCandidate.length === 1) {
+                provider = knownCandidate;
+              } else {
+                const semanticCandidates = [...new Set(
+                  Object.values(moduleCache || {})
+                    .map(record => record?.exports?.f)
+                    .filter(candidate => {
+                      if (candidate == null) return false;
+                      if (typeof candidate === "function" && candidate.length === 1) {
+                        const source = Function.prototype.toString.call(candidate);
+                        if (["chatRequirements", "proofToken", "requirementsKey", "turnstileToken"]
+                            .every(marker => source.includes(marker))) return true;
+                      }
+                      lookupCounts.rejectedExports++;
+                      return false;
+                    })
+                )];
+                if (semanticCandidates.length === 1)
+                  provider = semanticCandidates[0];
+                else if (semanticCandidates.length > 1)
+                  lookupCounts.ambiguousCaches++;
+                else if (moduleCache != null)
+                  lookupCounts.unmatchedCaches++;
+              }
+              if (typeof provider !== "function") continue;
+              globalThis[providerCacheKey] = provider;
+              break;
+            } catch {
+              if (imported) lookupCounts.inspectionFailures++;
+              else lookupCounts.importFailures++;
             }
-            if (typeof provider !== "function") continue;
-            globalThis[providerCacheKey] = provider;
-            break;
-          } catch {
-            if (imported) lookupCounts.inspectionFailures++;
-            else lookupCounts.importFailures++;
           }
         }
+        const pathname = globalThis.location?.pathname || "";
+        if ((typeof provider === "function" && provider.length === 1) ||
+            globalThis.location?.origin !== "https://chatgpt.com" ||
+            pathname.startsWith("/auth") || pathname.startsWith("/login") ||
+            Date.now() >= readyDeadline)
+          break;
+        await new Promise(resolve => setTimeout(resolve, 100));
       }
       if (typeof provider !== "function" || provider.length !== 1) {
         // Fixed categories only: no asset URLs, page content, or credentials.
@@ -187,7 +202,20 @@ async function nativeChatRequirementsHeaders(window, session, token) {
       };
     })()
   `;
-  const result = await window.webContents.executeJavaScript(script, true);
+  let onAbort;
+  const execution = window.webContents.executeJavaScript(script, true);
+  if (signal) execution.catch(() => {});
+  const result = await (signal ? Promise.race([
+    execution,
+    new Promise((_, reject) => {
+      onAbort = () => reject(Object.assign(new Error("Native requirements lookup aborted."), { name: "AbortError" }));
+      if (signal.aborted) return onAbort();
+      signal.addEventListener("abort", onAbort, { once: true });
+    })
+  ]).finally(() => {
+    if (onAbort) signal.removeEventListener("abort", onAbort);
+  }) : execution);
+  signal?.throwIfAborted();
   if (result?.lookupFailure) {
     const lookup = result.lookupFailure;
     const fields = ["resourceEntries", "runtimeCandidates", "importSuccesses", "importFailures",
@@ -569,7 +597,7 @@ async function nativeAccountTurnHeaders({ window, session, args, endpoint, signa
   reportProgress?.({ state: "preparing", detail: "Preparing ChatGPT native requirements." });
   let requirements;
   try {
-    requirements = await nativeChatRequirementsHeaders(window, session, token);
+    requirements = await nativeChatRequirementsHeaders(window, session, token, { signal });
   } catch (error) {
     if (signal?.aborted || error?.name === "AbortError") throw error;
     if (error?.code === "authorization_required") throw error;

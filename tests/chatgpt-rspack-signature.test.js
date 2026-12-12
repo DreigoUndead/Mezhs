@@ -29,7 +29,7 @@ function testBrowser({ requirements, returnedHeaders, status = 200, providerAvai
   // One context represents one renderer document. Consecutive script executions
   // must share the same global object even when Resource Timing entries disappear.
   const context = vm.createContext({
-    TextDecoder, URL, location: new URL(pageUrl),
+    TextDecoder, URL, setTimeout, location: new URL(pageUrl),
     performance: { getEntriesByType: () => resourceVisible
       ? resourceNames.map(name => ({ name }))
       : [] },
@@ -50,7 +50,7 @@ function testBrowser({ requirements, returnedHeaders, status = 200, providerAvai
     const runnable = script.replace("await import(runtimeUrl)", "await __testImport(runtimeUrl)");
     return vm.runInContext(runnable, context);
   } } };
-  return { window, calls, imports, setResourceVisible: value => { resourceVisible = value; } };
+  return { window, calls, imports, loader, resourceNames, setResourceVisible: value => { resourceVisible = value; } };
 }
 
 test("native requirements coordinator receives browser key and sends it to prepare", async () => {
@@ -127,7 +127,7 @@ test("nested native runtime discovery rejects paths outside the asset allowlist"
     ]
   });
 
-  await assert.rejects(getNativeHeaders(window, {}, "access-secret"),
+  await assert.rejects(getNativeHeaders(window, {}, "access-secret", { readyTimeoutMs: 0 }),
     /not observed in this document/);
   assert.deepEqual(imports, []);
   assert.equal(calls.length, 0);
@@ -162,7 +162,7 @@ test("failed discovery reports only fixed asset categories from the current rend
       "https://chatgpt.com/cdn/assets/theme.css", "https://malicious.example/private-secret.js"]
   });
   await assert.rejects(
-    getNativeHeaders(window, {}, "private-auth-secret"),
+    getNativeHeaders(window, {}, "private-auth-secret", { readyTimeoutMs: 0 }),
     error => {
       assert.match(error.message, /not observed in this document/);
       const lookup = JSON.parse(error.message.split(" Lookup: ")[1]);
@@ -186,7 +186,7 @@ test("native runtime diagnostics do not classify non-JavaScript suffixes as scri
     ]
   });
   await assert.rejects(
-    getNativeHeaders(window, {}, "synthetic-secret"),
+    getNativeHeaders(window, {}, "synthetic-secret", { readyTimeoutMs: 0 }),
     error => {
       assert.match(error.message, /"jsMask":0/);
       assert.match(error.message, /not observed in this document/);
@@ -242,7 +242,7 @@ test("missing runtime on a new renderer document still fails closed", async () =
   });
   setResourceVisible(false);
   await assert.rejects(
-    getNativeHeaders(window, {}, "access-secret"),
+    getNativeHeaders(window, {}, "access-secret", { readyTimeoutMs: 0 }),
     /not observed in this document\. Lookup: \{"resourceEntries":0,"runtimeCandidates":0/
   );
   assert.equal(imports.length, 0);
@@ -252,7 +252,7 @@ test("missing runtime on a new renderer document still fails closed", async () =
 test("native requirements fail closed when frontend provider is unavailable", async () => {
   const { window, calls } = testBrowser({ requirements: {}, providerAvailable: false });
   await assert.rejects(
-    getNativeHeaders(window, {}, "access-secret"),
+    getNativeHeaders(window, {}, "access-secret", { readyTimeoutMs: 0 }),
     /native requirements provider export is unavailable/
   );
   assert.equal(calls.length, 0);
@@ -276,7 +276,7 @@ test("failed lookup distinguishes imports, inspection failures, caches, and expo
       return { __webpack_require__: { c: cache } };
     }
   });
-  await assert.rejects(getNativeHeaders(window, {}, "private-auth-secret"), error => {
+  await assert.rejects(getNativeHeaders(window, {}, "private-auth-secret", { readyTimeoutMs: 0 }), error => {
     assert.match(error.message, /native requirements provider export is unavailable/);
     assert.deepEqual(JSON.parse(error.message.split(" Lookup: ")[1]), {
       resourceEntries: 6, runtimeCandidates: 6, importSuccesses: 5, importFailures: 1,
@@ -343,4 +343,66 @@ test("native Sentinel preparation rejects and cancels oversized successful respo
   assert.equal(cancelled, true, "unread source must be cancelled");
   assert.ok(readCount <= 8, "must stop reading near the 1 MiB limit");
   assert.equal(calls.length, 1, "native preparation must not be replayed");
+});
+
+test("native requirements wait for delayed async chunk population on a fresh document", async () => {
+  const expected = { token: "delayed-issued" };
+  const { window, calls, loader } = testBrowser({
+    requirements: expected,
+    returnedHeaders: { "OpenAI-Sentinel-Chat-Requirements-Token": "delayed-issued" },
+    providerAvailable: false
+  });
+  for (let i = 0; i < 159; i++) loader.c["early_" + i] = { exports: { f: () => i } };
+  setTimeout(() => {
+    loader.c.lXEa = { exports: { f: async callback => ({
+      chatRequirements: await callback("gAAAAAC-delayed"),
+      headers: { "OpenAI-Sentinel-Chat-Requirements-Token": "delayed-issued" },
+      proofToken: null, requirementsKey: "gAAAAAC-delayed", turnstileToken: null
+    }) } };
+  }, 50);
+
+  const headers = await getNativeHeaders(window, {}, "access-secret", { readyTimeoutMs: 2000 });
+  assert.equal(headers["OpenAI-Sentinel-Chat-Requirements-Token"], "delayed-issued");
+  assert.equal(calls.length, 1);
+});
+
+test("native requirements readiness timeout reports final lookup counts without inflating across polls", async () => {
+  const { window, calls, loader } = testBrowser({ requirements: {}, providerAvailable: false });
+  for (let i = 0; i < 10; i++) loader.c["early_" + i] = { exports: { f: () => i } };
+  await assert.rejects(
+    getNativeHeaders(window, {}, "access-secret", { readyTimeoutMs: 120 }),
+    error => {
+      assert.match(error.message, /provider export is unavailable/);
+      const lookup = JSON.parse(error.message.split(" Lookup: ")[1]);
+      assert.equal(lookup.moduleCaches, 1);
+      assert.equal(lookup.rejectedExports, 10);
+      return true;
+    }
+  );
+  assert.equal(calls.length, 0);
+});
+
+test("native requirements readiness wait stops immediately on login route and on AbortSignal", async () => {
+  const login = testBrowser({ requirements: {}, providerAvailable: false, pageUrl: "https://chatgpt.com/login" });
+  const t0 = Date.now();
+  await assert.rejects(
+    getNativeHeaders(login.window, {}, "access-secret", { readyTimeoutMs: 10_000 }),
+    error => {
+      const lookup = JSON.parse(error.message.split(" Lookup: ")[1]);
+      assert.equal(lookup.page, "login");
+      return true;
+    }
+  );
+  assert.ok(Date.now() - t0 < 1000, "login route must fail fast without waiting for readiness timeout");
+
+  const aborted = testBrowser({ requirements: {}, providerAvailable: false });
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), 30);
+  const tAbort = Date.now();
+  await assert.rejects(
+    getNativeHeaders(aborted.window, {}, "access-secret", { signal: controller.signal, readyTimeoutMs: 500 }),
+    error => error.name === "AbortError"
+  );
+  assert.ok(Date.now() - tAbort < 200, "aborted readiness wait must stop immediately");
+  assert.equal(aborted.calls.length, 0);
 });
