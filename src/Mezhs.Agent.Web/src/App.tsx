@@ -135,6 +135,7 @@ type ProtocolCommand = {
   name: string;
   body?: string | null;
   commandIndex?: number | null;
+  parameters?: Record<string, string> | null;
 };
 
 type ProtocolView = {
@@ -1709,11 +1710,17 @@ useEffect(() => {
                         {commandStates.map((command, index) => {
                           const execution = command.execution;
                           const status = execution?.status ?? (activeExecution ? "Pending" : "Not executed");
+                          const shParameters = command.name === "SH" && command.parameters
+                            ? Object.entries(command.parameters)
+                              .map(([name, value]) => `${name}=${JSON.stringify(value)}`)
+                              .join(" ")
+                            : "";
                           return (
                             <details className="agent-protocol-card agent-command-evidence agent-command-request" key={`${command.name}-${index}`}>
                               <summary>
                                 <div className="agent-command-request-heading">
                                   <strong>{command.name}</strong>
+                                  {shParameters && <code className="agent-command-request-parameters" title={shParameters}>{shParameters}</code>}
                                   <span className={execution ? `agent-execution-status ${statusTone(execution)}` : "agent-execution-status muted"}>
                                     {status}
                                   </span>
@@ -1724,6 +1731,12 @@ useEffect(() => {
                               </summary>
                               <div className="agent-command-request-body">
                                 {command.body && <pre>{command.body}</pre>}
+                                {shParameters && (
+                                  <section>
+                                    <span>Explicit SH parameters</span>
+                                    <pre>{shParameters}</pre>
+                                  </section>
+                                )}
                                 {execution && (
                                   <div className="agent-command-request-meta">
                                     <span>execution</span><code>{execution.executionId}</code>

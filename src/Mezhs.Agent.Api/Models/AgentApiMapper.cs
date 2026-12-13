@@ -89,7 +89,8 @@ public static class AgentApiMapper
                     protocolCommands.Add(new AgentProtocolCommandView(
                         command.Name,
                         command.Body,
-                        commandIndex));
+                        commandIndex,
+                        command.Parameters));
                 }
             }
             catch (CommandParseException)

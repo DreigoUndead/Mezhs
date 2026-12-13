@@ -572,7 +572,7 @@ Assert(parsed.Commands[1].Name == "DONE" && parsed.Commands[1].Body is null,
 Assert(parsed.VisibleContent == "before\n\n\nafter",
     $"Protocol parser did not remove executable protocol from display content: '{parsed.VisibleContent}'.");
 
-const string mappedSource = "visible before\n<SH>\necho mapped\n</SH>\n<DONE>\nvisible after";
+const string mappedSource = "visible before\n<SH timeout=\"15\" limit=\"2\" limitStart=\"1\" limitEnd=\"1\" regex=\"\">\necho mapped\n</SH>\n<DONE>\nvisible after";
 var mappedDocument = new RichDocumentParser().Parse(mappedSource);
 Assert(mappedDocument.Document.Valid,
     "Mapped SH/DONE fixture failed canonical parsing: " +
@@ -589,8 +589,11 @@ Assert(mappedMessage.Commands.Count == 1 &&
        mappedMessage.Commands[0].Name == "SH" &&
        mappedMessage.Commands[0].Body == "\necho mapped\n" &&
        mappedMessage.Commands[0].CommandIndex == 0 &&
-       mappedMessage.CompletionClaimed,
-    "Agent API protocol view lost SH body/index or DONE claim.");
+       mappedMessage.Commands[0].Parameters is { Count: 5 } parameters &&
+       parameters["timeout"] == "15" && parameters["limit"] == "2" &&
+       parameters["limitStart"] == "1" && parameters["limitEnd"] == "1" &&
+       parameters["regex"] == "" && mappedMessage.CompletionClaimed,
+    "Agent API protocol view lost SH attributes, body/index or DONE claim.");
 
 var promptBuilder = new AgentPromptBuilder();
 Assert(normal.Settings.Messages.ProtocolIntro!.Contains("Separate observed facts from hypotheses", StringComparison.Ordinal),

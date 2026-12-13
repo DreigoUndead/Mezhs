@@ -90,7 +90,8 @@ public sealed record AgentChatRuntimeView(
 public sealed record AgentProtocolCommandView(
     string Name,
     string? Body,
-    int? CommandIndex);
+    int? CommandIndex,
+    IReadOnlyDictionary<string, string>? Parameters = null);
 
 public sealed record AgentChatMessageView(
     string MessageId,
