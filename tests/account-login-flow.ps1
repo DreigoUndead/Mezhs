@@ -268,7 +268,7 @@ static Task<PromptResult> Send(
     string chatId = "chat",
     CancellationToken cancellationToken = default,
     Action<IntegrationActivity>? reportActivity = null,
-    string? model = null) =>
+    string? model = null, bool restoreConversation = false) =>
     integration.PromptAsync(
         new ChatContext(
             chatId, integration.Connection.Id, null,
@@ -277,7 +277,7 @@ static Task<PromptResult> Send(
                 token.ThrowIfCancellationRequested();
                 return Task.FromResult<IReadOnlyList<ChatMessage>>([]);
             },
-            reportActivity: reportActivity),
+            restoreConversation: restoreConversation, reportActivity: reportActivity),
         new PromptRequest(integration.CreateMessageId(), "hello", model, []),
         cancellationToken);
 
@@ -580,7 +580,7 @@ static async Task TestGeminiAccountAsync(string root)
     await using var account = new GeminiAccountIntegration(
         new IntegrationConnection("gemini-account", "Gemini Account", "gemini-web-account",
             new Dictionary<string, string?>()), host);
-    var result = await Send(account);
+    var result = await Send(account, restoreConversation: true);
     Assert(result.Text == "gemini-ok" && result.ProviderId == "0123456789abcdef", "Gemini result mapping failed");
     Assert(host.Initializations.Count == 1 && !host.Initializations[0].Guest && host.InteractiveAuthorizationAttempts == 1,
         "Gemini account did not use persistent authorization");

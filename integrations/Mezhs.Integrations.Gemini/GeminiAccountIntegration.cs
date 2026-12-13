@@ -22,7 +22,7 @@ public sealed class GeminiAccountIntegration(IntegrationConnection connection, I
     {
         if (string.IsNullOrWhiteSpace(accountMarker))
             throw new IntegrationAuthorizationRequiredException("Gemini account identity is unavailable.");
-        if (newChat && (chat.RestoreConversation || !string.IsNullOrWhiteSpace(chat.RemoteChatUrl) ||
+        if (newChat && (!string.IsNullOrWhiteSpace(chat.RemoteChatUrl) ||
             !string.IsNullOrWhiteSpace(chat.RemoteParentMessageId) ||
             (await chat.GetHistoryAsync(limit: 1, cancellationToken: cancellationToken)).Count != 0))
             throw new InvalidOperationException("Gemini cannot safely restore history without verified account ownership.");

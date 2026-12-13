@@ -90,3 +90,21 @@ Execution: exec_a0ea37a9d3054b5bb1acb04a89b18987
 - Authenticated account markers, DOM selectors, submission route, conversation URL format, completion signals and request attribution remain provisional and unverified against Gemini.
 - Continuation after host restart is not supported until durable account ownership is established; model discovery and explicit selection remain pending.
 - No credential values or active owner browser profiles were accessed; isolated authenticated testing and independent review remain required.
+
+
+### 2026-12-13 — 6 — Testing
+
+Execution: exec_e1112021970c40bd84fa75f2be27ebd4
+
+- Initial candidate e9d75d242041ba5bf85382b6dd0726a3ad5fe73a passed Release build, 167 Node tests with one skip, seven Electron operation tests, account lifecycle, cancellation and embedded resource checks.
+- Isolated instance started successfully with separate storage and browser profile; owner completed interactive Gemini login.
+- Authenticated model endpoint returned the default-only catalog; actual provider model discovery remains unverified.
+- Live first-turn test failed before submission because Gemini rejected RestoreConversation=true even when completed history was empty (16329, 16330).
+- Removed the redundant RestoreConversation rejection while preserving history and remote identity checks and disabling implicit restoration.
+- Updated first-turn regression to reproduce the Core-generated context; failed before correction (16342) and passed afterward (16344).
+- Corrected Gemini Release build passed with zero warnings and errors; cancellation contract passed for all nine registrations; nine Gemini browser tests passed (16346-16348).
+- Approved requirements and design remain unchanged.
+- Provider production delta remains 55 C# and 145 JavaScript lines added.
+- Isolated instance stopped and removed; Windows path-length cleanup failures required verified extended-length path removal (16350-16353).
+- Corrected live delivery, continuation, provider request attribution and actual completion behavior remain unverified; renewed isolated authentication is required.
+- No uncertain prompt was replayed; owner application storage and active browser profile were not used.
