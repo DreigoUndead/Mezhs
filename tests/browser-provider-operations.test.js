@@ -25,7 +25,7 @@ test("browser operations use one Electron host with ordered scoped events", () =
   assert.match(electron, /acknowledgeOperationEvents/);
   assert.match(electron, /queueOperationEvent/);
   assert.match(electron, /request\.arguments\?\.turnMessageId/);
-  assert.match(transport, /OperationPollInterval = TimeSpan\.FromSeconds\(2\)/);
+  assert.match(transport, /OperationPollInterval = TimeSpan\.FromMilliseconds\(100\)/);
   assert.match(transport, /InvokeWithEventsAsync/);
   assert.match(contract, /BrowserStreamProtocolException/);
   assert.match(contract, /BrowserOperationProgress/);
