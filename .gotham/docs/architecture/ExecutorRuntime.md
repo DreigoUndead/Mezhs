@@ -205,7 +205,7 @@ Timeout is an execution-owner responsibility.
 
 No external watchdog is required.
 
-For ordinary Agent SH work, Agent policy/runtime may choose a tighter timeout than the Executor default.
+For ordinary Agent SH work, Agent policy supplies the default timeout; an explicit positive SH timeout overrides it. Executor receives the effective timeout without changing its execution contract. Agent-side line selection never modifies the recorded Result, Error, Status or ExitCode.
 
 For intentionally long-lived service processes, an explicit no-timeout mode may be supported rather than forcing every service to die after an arbitrary number of hours/days.
 

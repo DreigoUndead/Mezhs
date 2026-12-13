@@ -71,7 +71,6 @@ type AgentChatMessage = {
   error?: string;
   activity?: string;
   activityDetail?: string;
-  analysis?: string;
   activityAt?: string;
   activityHistory?: ChatSurfaceMessage["activityHistory"];
   createdAt: string;
@@ -136,6 +135,7 @@ type ProtocolCommand = {
   name: string;
   body?: string | null;
   commandIndex?: number | null;
+  parameters?: Record<string, string> | null;
 };
 
 type ProtocolView = {
@@ -304,7 +304,6 @@ function toSharedMessage(message: AgentChatMessage, executions: Execution[]): Ch
     error: message.error,
     activity: message.activity,
     activityDetail: message.activityDetail,
-    analysis: message.analysis,
     activityAt: message.activityAt,
     activityHistory: message.activityHistory,
   };
@@ -1711,11 +1710,17 @@ useEffect(() => {
                         {commandStates.map((command, index) => {
                           const execution = command.execution;
                           const status = execution?.status ?? (activeExecution ? "Pending" : "Not executed");
+                          const commandParameters = command.parameters
+                            ? Object.entries(command.parameters)
+                              .map(([name, value]) => `${name}=${JSON.stringify(value)}`)
+                              .join(" ")
+                            : "";
                           return (
                             <details className="agent-protocol-card agent-command-evidence agent-command-request" key={`${command.name}-${index}`}>
                               <summary>
                                 <div className="agent-command-request-heading">
                                   <strong>{command.name}</strong>
+                                  {commandParameters && <code className="agent-command-request-parameters" title={commandParameters}>{commandParameters}</code>}
                                   <span className={execution ? `agent-execution-status ${statusTone(execution)}` : "agent-execution-status muted"}>
                                     {status}
                                   </span>
@@ -1726,6 +1731,12 @@ useEffect(() => {
                               </summary>
                               <div className="agent-command-request-body">
                                 {command.body && <pre>{command.body}</pre>}
+                                {commandParameters && (
+                                  <section>
+                                    <span>Parameters</span>
+                                    <pre>{commandParameters}</pre>
+                                  </section>
+                                )}
                                 {execution && (
                                   <div className="agent-command-request-meta">
                                     <span>execution</span><code>{execution.executionId}</code>

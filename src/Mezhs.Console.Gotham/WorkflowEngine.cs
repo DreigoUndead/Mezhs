@@ -17,10 +17,37 @@ internal sealed class WorkflowEngine(WorkflowState state,
     private string Source => Block.Source ?? Frame.Source;
     private Instruction Current => Instruction.Parse(Block.Instructions[Block.Index]);
 
-    public static WorkflowState StartState(string filePath) => new()
+    public static WorkflowState StartState(string filePath, string[]? arguments = null)
     {
-        Frames = [WorkflowFiles.Load(filePath, name => throw new MissingVariableException(name))]
-    };
+        var state = new WorkflowState
+        {
+            Frames = [WorkflowFiles.Load(filePath, name => throw new MissingVariableException(name))]
+        };
+        foreach (var argument in arguments ?? [])
+        {
+            if (argument is null)
+                throw new ArgumentException("Startup arguments must be strings.");
+            var separator = argument.IndexOf('=');
+            var name = separator >= 0 ? argument[..separator] :
+                argument.EndsWith("[]", StringComparison.Ordinal) ? argument[..^2] : argument;
+            if (!Regex.IsMatch(name, @"^[A-Za-z_][A-Za-z0-9_]*$") || name == "arguments")
+                throw new ArgumentException("Invalid startup variable name.");
+            if (separator < 0)
+            {
+                if (state.Globals.ContainsKey(name))
+                    throw new ArgumentException($"Duplicate null or empty-list variable '{name}'.");
+                state.Globals[name] = new Variable(true, argument.EndsWith("[]", StringComparison.Ordinal) ? [] : null);
+                continue;
+            }
+            var value = argument[(separator + 1)..];
+            if (state.Globals.TryGetValue(name, out var previous) && previous.Value is not { Length: > 0 })
+                throw new ArgumentException($"Cannot mix null or empty-list and scalar values for '{name}'.");
+            state.Globals[name] = new Variable(true, [.. (previous?.Value ?? []), value]);
+        }
+        if (global::Mezhs.Console.MezhsExecutionContext.IsAvailable)
+            state.Globals["environment"] = new Variable(true, ["mezhs"]);
+        return state;
+    }
 
     public string Start()
     {
@@ -72,6 +99,12 @@ internal sealed class WorkflowEngine(WorkflowState state,
         {
             state.Pending = null;
             Block.RetryPrompt = null;
+            if (pending.Kind == "Retry" && selected == "Ignore")
+            {
+                var ignored = Current;
+                Record(ignored, DisplayValue(ignored), "Ignored", pending.Prompt);
+                Block.Index++;
+            }
             return Advance(skipCheckpoint: pending.Kind == "Continue");
         }
         if (pending.Kind == "Variable")
@@ -90,6 +123,8 @@ internal sealed class WorkflowEngine(WorkflowState state,
             throw new ArgumentException("A Do response requires a result description.");
         if (instruction.Action == "Ask" && instruction.Property("Set") is { } nameToSet)
             Assign(nameToSet, Input(selected, instruction.Flag("Nullable"), instruction.Property("Validate")));
+        if (instruction.Action == "Do" && selected == "Complete" && instruction.Property("Set") is { } resultTarget)
+            Assign(resultTarget, Input(result, instruction.Flag("Nullable"), instruction.Property("Validate")));
         state.Pending = null;
         Complete(instruction, pending.Prompt, selected ?? "null", result);
         return Advance();
@@ -176,14 +211,16 @@ internal sealed class WorkflowEngine(WorkflowState state,
             case "Set":
             {
                 var name = instruction.Value;
-                if (!instruction.Data.ContainsKey("Value"))
+                if (instruction.Property("From") == "Globals")
+                    Assign(name, [FormatGlobals(instruction)]);
+                else if (!instruction.Data.ContainsKey("Value"))
                     DeclareLocal(name);
                 else
                 {
                     var value = Evaluate(instruction.Data["Value"]);
                     Assign(name, Validate(value, instruction.Property("Validate"), true));
                 }
-                Complete(instruction, name, "Complete", instruction.Data.ContainsKey("Value") ? Display(Lookup(name)) : null);
+                Complete(instruction, name, "Complete", instruction.Data.ContainsKey("Value") || instruction.Data.ContainsKey("From") ? Display(Lookup(name)) : null);
                 break;
             }
             case "Global":
@@ -210,8 +247,13 @@ internal sealed class WorkflowEngine(WorkflowState state,
                     Assign(target, [file.Content.Trim()]);
                 else
                 {
-                    Print($"--- {file.Path} ---");
-                    Print(file.Content);
+                    var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(file.Content)));
+                    if (!state.ReadHashes.TryGetValue(file.Path, out var previous) || previous != hash)
+                    {
+                        Print($"--- {file.Path} ---");
+                        Print(file.Content);
+                        state.ReadHashes[file.Path] = hash;
+                    }
                 }
                 Complete(instruction, instruction.Value, "Complete", file.Path);
                 break;
@@ -276,8 +318,8 @@ internal sealed class WorkflowEngine(WorkflowState state,
     private void PauseRetry(string error) => Pause(new PendingInstruction
     {
         Kind = "Retry",
-        Prompt = $"ERROR: {error}\nResolve the error before retrying {Current.Action} {DisplayValue(Current)}.",
-        Options = ["Retry"]
+        Prompt = $"ERROR: {error}\nResolve the error and retry, or ignore {Current.Action} {DisplayValue(Current)}.",
+        Options = ["Retry", "Ignore"]
     });
 
     private void Pause(PendingInstruction pending)
@@ -350,14 +392,11 @@ internal sealed class WorkflowEngine(WorkflowState state,
         else
         {
             var key = instruction.Action + ":" + outcome;
-            for (var i = state.Frames.Count - 1; i >= 0; i--)
+            if (state.GlobalHandlers.TryGetValue(key, out var handler))
             {
-                var frame = state.Frames[i];
-                if (!frame.Handlers.TryGetValue(key, out instructions))
-                    continue;
-                source = frame.Source;
-                id = frame.Id + ":" + key;
-                break;
+                instructions = handler.Instructions;
+                source = handler.Source;
+                id = "global:" + key;
             }
         }
         if (instructions is null || id is null)
@@ -386,7 +425,7 @@ internal sealed class WorkflowEngine(WorkflowState state,
             {
                 var name = definition.Action == "Set" ? definition.Value : definition.Property("Set")!;
                 var old = FindVariable(name) ?? new Variable();
-                state.Globals[name] = old with
+                var registered = old with
                 {
                     Question = definition.Action == "Ask" ? definition.Value : old.Question,
                     Validator = definition.Property("Validate") ?? old.Validator,
@@ -395,13 +434,47 @@ internal sealed class WorkflowEngine(WorkflowState state,
                     Default = definition.Property("Default") ?? old.Default
                 };
                 if (definition.Data.ContainsKey("Value"))
-                    Assign(name, Validate(Evaluate(definition.Data["Value"]), definition.Property("Validate"), true));
+                    registered = registered with { Assigned = true,
+                        Value = Validate(Evaluate(definition.Data["Value"]), registered.Validator,
+                            definition.Action == "Set" || registered.Nullable) };
+                else if (registered.Assigned)
+                {
+                    var value = Validate(registered.Value, registered.Validator,
+                        registered.Nullable || registered.Validator is null && registered.Question is null);
+                    if (registered.Options is { Length: > 0 } options &&
+                        (value is not { Length: 1 } || !options.Contains(value[0], StringComparer.Ordinal)))
+                        throw new ArgumentException($"Invalid value for workflow variable '{name}'.");
+                    registered = registered with { Value = value };
+                }
+                state.Globals[name] = registered;
                 continue;
             }
             foreach (var pair in definition.Data)
                 if (pair.Key != definition.Action && pair.Value is JsonArray handler)
-                    Frame.Handlers[definition.Action + ":" + pair.Key] = handler;
+                    state.GlobalHandlers[definition.Action + ":" + pair.Key] = new GlobalHandler(Source, handler);
         }
+    }
+
+    private string FormatGlobals(Instruction instruction)
+    {
+        var excluded = instruction.Data["Exclude"] is { } node
+            ? Instruction.Values(node).ToHashSet(StringComparer.Ordinal) : new HashSet<string>(StringComparer.Ordinal);
+        excluded.Add(instruction.Value);
+        return string.Join(" ", state.Globals.OrderBy(pair => pair.Key, StringComparer.Ordinal)
+            .Where(pair => pair.Value.Assigned && !excluded.Contains(pair.Key))
+            .SelectMany<KeyValuePair<string, Variable>, string>(pair => pair.Value.Value switch
+            {
+                null => new[] { QuoteArgument(pair.Key) },
+                [] => new[] { QuoteArgument(pair.Key + "[]") },
+                var values => values.Select(value => QuoteArgument(pair.Key + "=" + value))
+            }));
+    }
+
+    private static string QuoteArgument(string value)
+    {
+        if (value.Any(char.IsControl))
+            throw new ArgumentException("Startup arguments cannot contain control characters.");
+        return "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
     }
 
     private void DeclareLocal(string name)

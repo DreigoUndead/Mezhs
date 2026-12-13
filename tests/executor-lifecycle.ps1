@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
 $executor = (Resolve-Path (Join-Path $root 'src/Mezhs.Console.Executor/bin/Release/net10.0/Mezhs.Executor.dll')).Path
@@ -48,11 +48,12 @@ function Status([string]$record) { Field $record 'Status' }
 function Assert([bool]$condition,[string]$message) { if (-not $condition) { throw $message } }
 
 function Assert-GothamDiscovery([string]$gotham) {
+    $gotham = [IO.Path]::GetFullPath($gotham)
     Assert (Test-Path -LiteralPath $gotham) 'Gotham executable is missing.'
     $toolId = [int](Executor Execute 'where Gotham.exe && Gotham Help' $work 30)
     $toolRecord = Executor Wait $toolId 20
     Assert ((Status $toolRecord) -eq 'Completed' -and
-        $toolRecord.IndexOf($gotham, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and
+        $toolRecord.IndexOf($gotham.Replace('\','\\'), [StringComparison]::OrdinalIgnoreCase) -ge 0 -and
         $toolRecord -match 'Start') "Gotham PATH discovery failed: $toolRecord"
 }
 

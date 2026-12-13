@@ -20,6 +20,10 @@ internal sealed class TestApplication : ConsoleApplication
             ("Enum scalar", () => Expect("Status completed", "Completed", new ScalarApplication())),
             ("Static Parse scalar", () => Expect("Parsed alpha", "alpha", new ScalarApplication())),
             ("Enumerable", () => Expect("Insert [1 5 6] tail", "1,5,6|tail", new CollectionApplication())),
+            ("Variadic empty", () => Expect("Variadic head", "head|0|")),
+            ("Variadic quoted", () => Expect("Variadic head \"key=hello world\" \"key=a=b\"", "head|2|key=hello world,key=a=b")),
+            ("Variadic collection", () => Expect("Variadic head [a b]", "head|2|a,b")),
+            ("Variadic help", () => Expect("Help Variadic", "[values ...]")),
             ("Nested enumerable", () => Expect("Nested [[1 2] [3 4]]", "1,2;3,4", new CollectionApplication())),
             ("Object dictionary", () => Expect(
                 "Map {name:\"test value\" count:5 active:true missing:null}",
@@ -88,6 +92,10 @@ internal sealed class TestApplication : ConsoleApplication
 
     [Command(Description = "Echo a string and optional number.")]
     public string Echo(string value, int? count = null) => $"{value}:{count?.ToString() ?? "null"}";
+
+    [Command(Description = "Exercise repeated trailing parameters.")]
+    public string Variadic(string head, params string[] values) =>
+        $"{head}|{values.Length}|{string.Join(",", values)}";
 
     private void Expect(string command, string expected, ConsoleApplication? application = null)
     {

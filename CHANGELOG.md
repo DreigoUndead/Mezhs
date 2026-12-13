@@ -2,6 +2,26 @@
 
 This changelog records project releases. One explicitly approved release creates one release version. Task integrations into feature do not create releases. Earlier work is recorded in Git history.
 
+## [0.17.0] - 2026-12-12
+
+### Changed
+
+- Upgrade the Gotham Console and project workflow to the Gotham 2.0 contract.
+- Persist global outcome handlers across procedure returns; keep inline outcome precedence and guard recursive recovery.
+- Accept startup variables and forward assigned globals in quoted handoff arguments. Capture successful Do results directly and suppress unchanged document output.
+- Remove application-instance workflow orchestration. Keep MEŽS isolation scripts and project-specific execution and credential guidance.
+- Return a nonzero process exit code for command-level Gotham exceptions.
+
+### Verification and approval
+
+- The owner authorized the workflow redesign, direct updates to both main branches and version updates. Added interpreter and command-binding regression scenarios; the Windows build and regression execution have not been independently verified in this environment.
+
+### Known limitations
+
+- Restart existing Gotham executions and rebuild the installed console before starting workflows using the new contract.
+- Retain the MEŽS workspace cleanup override pending Windows verification of ignored file symbolic-link removal.
+- An interrupted workflow can leave task-owned resources that require recovery; resource cleanup is not an interpreter-level finally operation.
+
 ## [0.16.0] - 2026-12-07
 
 ### Added

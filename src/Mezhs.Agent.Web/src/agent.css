@@ -483,6 +483,16 @@
   font-size: 9px;
 }
 
+.agent-command-request-heading .agent-command-request-parameters {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: #586e41;
+  font: 9px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .agent-start-prompt summary code,
 .agent-command-result summary > code,
 .agent-command-request summary > code {

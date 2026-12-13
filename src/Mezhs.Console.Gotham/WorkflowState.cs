@@ -5,6 +5,9 @@ namespace Mezhs.Console.Gotham;
 internal sealed class WorkflowState
 {
     public Dictionary<string, Variable> Globals { get; set; } = new(StringComparer.Ordinal);
+    public Dictionary<string, GlobalHandler> GlobalHandlers { get; set; } = new(StringComparer.Ordinal);
+    public Dictionary<string, string> ReadHashes { get; set; } = new(StringComparer.Ordinal);
+    public string[] RestartArguments { get; set; } = [];
     public List<ProcedureFrame> Frames { get; set; } = [];
     public PendingInstruction? Pending { get; set; }
     public string LastOutput { get; set; } = "";
@@ -22,12 +25,13 @@ internal sealed record Variable(
     string[]? Options = null,
     string? Default = null);
 
+internal sealed record GlobalHandler(string Source, JsonArray Instructions);
+
 internal sealed class ProcedureFrame
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string Source { get; set; } = "";
     public Dictionary<string, Variable> Variables { get; set; } = new(StringComparer.Ordinal);
-    public Dictionary<string, JsonArray> Handlers { get; set; } = new(StringComparer.Ordinal);
     public List<InstructionBlock> Blocks { get; set; } = [];
     public bool External { get; set; }
     public PendingInstruction? Suspended { get; set; }

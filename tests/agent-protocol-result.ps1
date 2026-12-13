@@ -199,10 +199,15 @@ Check(escapedCommands.Commands.SequenceEqual([
     escapedCommands.VisibleContent.Contains("<box><SH>NO</SH></box>", StringComparison.Ordinal) &&
     !escapedCommands.VisibleContent.Contains("<ATTACH>file.txt</ATTACH>", StringComparison.Ordinal),
     "Escape must interleave direct commands and leave nested noncommand markup literal.");
+var parameterized = parser.Parse("<SH timeout={180} limit=\"3\">FIRST</SH><escape><ATTACH label=\"x\">file.txt</ATTACH><DONE flag></escape>");
+Check(parameterized.Commands.Count == 3 && parameterized.Commands[0].Parameters!["timeout"] == "180" &&
+      parameterized.Commands[0].Parameters!["limit"] == "3" && parameterized.Commands[0].Body == "FIRST" &&
+      parameterized.Commands[1].Parameters!["label"] == "x" && parameterized.Commands[2].Parameters!["flag"] == "true",
+      "Generic normalized parameter transport failed.");
 var badEscaped = new RichDocumentParser(Registry.RichTags).Parse(
-    "<SH>FIRST</SH><escape><SH invalid=\"bad\">NO</SH></escape>");
+    "<SH>FIRST</SH><escape><SH limit=\"1\" limit=\"2\">NO</SH></escape>");
 Check(!badEscaped.Document.Valid && badEscaped.Commands.Count == 0,
-    "Invalid nested escape command must reject the entire batch before effects.");
+    "Malformed nested escape command must reject the entire batch before effects.");
 
 var original = "<SH> cd /d D:\\Projects\\eflex-framework && git status --short --branch && git branch --show-current && type specifications\\planned\\debug-log-files\\plan.md && if exist AGENTS.md type AGENTS.md </SH>";
 Check(parser.Parse(original).Commands.Single() ==
@@ -212,7 +217,7 @@ Check(parser.Parse(original).Commands.Single() ==
 Reject(parser, "<DONE><SH>echo NEVER</SH>",
       "DONE may not precede another command.");
 Reject(parser, "<DONE><DONE>", "Duplicate DONE must be rejected.");
-Reject(parser, "<SH extra=\"true\">echo NEVER</SH>",
+Reject(parser, "<SH limit=\"1\" limit=\"2\">echo NEVER</SH>",
       "Invalid complete SH attributes must be rejected.");
 Reject(parser, "<DONE/>", "Self-closing DONE must be rejected.");
 var unknownMarkup = parser.Parse("<widget>pre <SH>echo OK</SH> post</widget>");
@@ -270,8 +275,8 @@ Console.WriteLine("PASS: Position-independent matching, unknown containment, and
         Write-Host "PASS: Rejected $label batch produced no shell execution or filesystem side effect."
     }
 
-    Assert-RejectedBatch 'invalid-command' '<SH bad="evil">echo NEVER</SH>'
-    Assert-RejectedBatch 'invalid-escape-command' '<escape><SH bad="evil">echo NEVER</SH></escape>'
+    Assert-RejectedBatch 'invalid-command' '<SH limit="1" limit="2">echo NEVER</SH>'
+    Assert-RejectedBatch 'invalid-escape-command' '<escape><SH limit="1" limit="2">echo NEVER</SH></escape>'
     Assert-RejectedBatch 'empty-shell' "<SH>`n `n</SH>"
     Assert-RejectedBatch 'disallowed' "<ATTACH>`n$($temp.Replace('\', '/'))/nonexistent.txt`n</ATTACH>"
     Assert-RejectedBatch 'done-order' "<DONE>`n<SH>`necho LATER`n</SH>"
@@ -340,6 +345,23 @@ Console.WriteLine("PASS: Position-independent matching, unknown containment, and
         throw "Valid batch lost shell ordering, unique durable IDs, or success: $($orderedHistory | ConvertTo-Json -Depth 6 -Compress)"
     }
     Write-Host 'PASS: Valid two-shell batch executes exactly once in order with durable IDs and command indices.'
+
+    $selectionTask = '<SH regex="KEEP" limit="2">' + [char]10 + ( @('echo KEEP_A','echo DROP_FULL_RECORD','echo KEEP_B','echo KEEP_C') -join [char]10 ) + [char]10 + '</SH>'
+    $selected = Invoke-RestMethod -Method Post -Uri ($base + '/v1/executions') -ContentType 'application/json' -Body (ConvertTo-Json @{policyId='test-evidence-auto';input=$selectionTask})
+    $selectionResult = Wait-Execution $selected.executionId 20
+    if ($selectionResult.status -ne 'Completed') { throw 'Selection execution did not complete.' }
+    $selectionMessages = @(Invoke-RestMethod -Uri ($base + '/v1/agent-chats/' + $selectionResult.chatId + '/messages'))
+    $selectionPrompt = @($selectionMessages | ForEach-Object { $_ } | Where-Object { $_.role -eq 'user' -and $_.content -match 'Command results JSON:' })
+    if ($selectionPrompt.Count -ne 1) { throw 'Missing selection result prompt.' }
+    $json = [regex]::Match($selectionPrompt[0].content,'(?s)Command results JSON:\s*(\[.*?\r?\n\])').Groups[1].Value
+    $evidence = $json | ConvertFrom-Json
+    if ($evidence.filteredLineCount -ne 1 -or $evidence.abbreviatedLineCount -ne 1 -or $evidence.output -notmatch 'KEEP_A' -or $evidence.output -notmatch 'KEEP_C' -or $evidence.output -match 'DROP_FULL_RECORD|KEEP_B' -or -not $evidence.retrieveFullRecord) { throw 'Wrong selection result metadata or preview.' }
+    $retrieved = Invoke-RestMethod -Method Post -Uri ($base + '/v1/executions') -ContentType 'application/json' -Body (ConvertTo-Json @{policyId='test-evidence-auto';input=$evidence.retrieveFullRecord})
+    $retrievalResult = Wait-Execution $retrieved.executionId 20
+    $retrievalHistory = @(Invoke-RestMethod -Uri ($base + '/v1/agent-chats/' + $retrievalResult.chatId + '/executions'))
+    $retrievalShell = @($retrievalHistory | ForEach-Object { $_ } | Where-Object { $_.kind -eq 'Shell' })
+    if ($retrievalResult.status -ne 'Completed' -or $retrievalShell.Count -ne 1 -or $retrievalShell[0].status -ne 'Completed' -or $retrievalShell[0].result -notmatch 'DROP_FULL_RECORD' -or $retrievalShell[0].result -notmatch 'KEEP_B') { throw 'Supplied Get invocation failed to retrieve original evidence.' }
+    Write-Host 'PASS: SH preview metadata and actual supplied retrieval command preserve complete durable evidence.'
 
     $partialFile = Join-Path $temp 'partial-results.txt'
     $firstShell = 'echo EARLIER>>' + [char]34 + $partialFile + [char]34

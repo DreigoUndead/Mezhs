@@ -21,6 +21,7 @@ public sealed class AgentAttachmentStaging(
     public async Task<Result> StageAsync(
         Mezhs.Agent.Commands.ExecutionContext context,
         string body,
+        IReadOnlyDictionary<string, string>? parameters,
         CancellationToken cancellationToken)
     {
         const string name = "ATTACH";

@@ -270,6 +270,29 @@ test("native preparation cancellation is not converted into a normal failure", a
   }
 });
 
+test("aborting during pending native requirements readiness wait stops without submission", async () => {
+  let submitted = 0;
+  const controller = new AbortController();
+  const actor = session(async url => {
+    const endpoint = new URL(String(url)).pathname;
+    if (endpoint === "/api/auth/session") return json({ accessToken: "token" });
+    if (endpoint === "/backend-api/f/conversation/prepare") return json({ conduit_token: "conduit" });
+    if (endpoint === "/backend-api/f/conversation") submitted++;
+    throw Error("Unexpected endpoint");
+  });
+  const pendingWindow = { webContents: { executeJavaScript: () => new Promise(() => {}) } };
+  setTimeout(() => controller.abort(), 20);
+  await assert.rejects(executeBrowserHttp({
+    window: pendingWindow, session: actor, args: turnArgs, signal: controller.signal,
+    reportEvent: () => {}
+  }, chatgpt.http), error => {
+    assert.equal(error.name, "AbortError");
+    assert.notEqual(error.code, "request_not_submitted");
+    return true;
+  });
+  assert.equal(submitted, 0);
+});
+
 test("ambiguous native POST failure is surfaced without replay", async () => {
   let posted = 0;
   const actor = session(async (url) => {

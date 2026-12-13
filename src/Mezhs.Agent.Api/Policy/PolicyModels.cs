@@ -61,11 +61,16 @@ public class PolicyCompletionSettings(Config config)
 
 public class PolicyLimitsSettings(Config config)
 {
+    public virtual int CommandOutputLimit => config.GetMemberValue<int?>() ?? 0;
+    public virtual int CommandOutputLimitStart => config.GetMemberValue<int?>() ?? 10;
+    public virtual int CommandOutputLimitEnd => config.GetMemberValue<int?>() ?? 10;
+    public virtual string? CommandOutputRegex => config.GetMemberValue<string?>();
+
     public virtual ushort CommandTimeoutSeconds
     {
         get
         {
-            var value = config.GetMemberValue<ushort?>() ?? 120;
+            var value = config.GetMemberValue<ushort?>() ?? 60;
             return value > 0 ? value : throw new InvalidOperationException($"{nameof(CommandTimeoutSeconds)} must be positive.");
         }
     }

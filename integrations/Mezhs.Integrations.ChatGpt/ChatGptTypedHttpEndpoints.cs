@@ -121,7 +121,7 @@ public sealed class ChatGptEndpoints : BrowserEndpoints
         if (isNew && !string.IsNullOrWhiteSpace(workspace))
             chat.ReportActivity?.Invoke(new("preparing", "Resolving ChatGPT project."));
         var project = isNew ? await ResolveProjectIdAsync(http, workspace, cancellationToken) : null;
-        return new ChatGptAccountProtocol(chat, request, isNew, project, workspace, accountMarker);
+        return new ChatGptAccountProtocol(chat, request, isNew, project, accountMarker);
     }
 
     internal static HttpEndpoint<object, ChatGptProjectsPage> Projects(string? cursor) =>

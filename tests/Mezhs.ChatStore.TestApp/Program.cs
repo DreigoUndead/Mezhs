@@ -79,7 +79,7 @@ try
         FileIds = ["file_fixture"], CreatedAt = now.AddMinutes(1),
         StartedAt = now.AddMinutes(2), CompletedAt = now.AddMinutes(3),
         Status = MessageStatus.Completed, ReplyMessageId = "msg_response",
-        Activity = "answer complete", Analysis = "persisted analysis"
+        Activity = "answer complete"
     };
     Write(Path.Combine(mainRoot, "categories.json"), Serialize(new[] { category }));
     var modernFile = Path.Combine(mainRoot, "chats", modern.ChatId, "chat.json");
@@ -102,6 +102,7 @@ try
     };
     var oldMessageJson = JsonNode.Parse(Serialize(legacyReply))!.AsObject();
     oldMessageJson.Remove("data");
+    oldMessageJson["analysis"] = "obsolete diagnostic field";
     Write(Path.Combine(Path.GetDirectoryName(legacyFile)!, "messages.jsonl"),
         oldMessageJson.ToJsonString() + "\n");
 
@@ -121,10 +122,11 @@ try
     Check(restored.Status == MessageStatus.Completed &&
         restored.ReplyMessageId == "msg_response" &&
         restored.FileIds.SequenceEqual(["file_fixture"]) &&
-        restored.Activity == "answer complete" &&
-        restored.Analysis == "persisted analysis", "Last JSONL status version or attachments lost.");
+        restored.Activity == "answer complete", "Last JSONL status version or attachments lost.");
     var legacy = store.GetChat("chat_legacy")!;
     Check(legacy.Title == "Legacy title", "Legacy title was not preserved.");
+    Check(!JsonNode.Parse(Serialize(store.GetMessage(legacyReply.MessageId)!))!.AsObject().ContainsKey("analysis"),
+        "Obsolete diagnostic field survived legacy message import.");
     Check(store.GetMessage(legacyReply.MessageId)!.Data is null,
         "An old message without data did not retain the null default.");
     Check(legacy.RemoteStates.Single().LastLocalMessageId == legacyReply.MessageId,

@@ -129,7 +129,7 @@ The timeout exists to prevent accidentally unbounded executions from becoming pe
 
 At the same time, intentionally long-lived services may need an explicit way to run without a finite timeout. The implementation may use a clearly documented sentinel such as `timeoutSeconds = 0` for no timeout, but the default should remain a large finite safeguard.
 
-Do not confuse execution timeout with `Wait` timeout.
+Agent SH timeout overrides affect Execute only. Agent output filtering and abbreviation do not affect stored records. Get retrieves an existing record without rerunning the command; when invoked through SH, explicit limit zero and empty regex disable inherited selection, but not the independent prompt character safeguard. Do not confuse execution timeout with `Wait` timeout.
 
 ---
 

@@ -24,6 +24,7 @@ public sealed class PolicyDecoder
 
     private PolicyContext Compile(string id, PolicySettings settings, IReadOnlyDictionary<string, string>? instructionTexts)
     {
+        Shell.ValidateDefaults(settings.Limits);
         var instructions = ExpandInstructions(id, settings.Instructions, instructionTexts);
         settings = settings.WithInstructions(instructions);
 
@@ -121,6 +122,9 @@ public sealed class PolicyDecoder
             rules.Add(
                 $"Authoritative runtime protocol, overriding conflicting older local instructions: to execute shell text, write <{shell.Name}>shell text</{shell.Name}> anywhere in the reply. " +
                 "The body is passed to the host shell unchanged, including whitespace.");
+            var limits = settings.Limits;
+            rules.Add(FormattableString.Invariant($"Optional SH parameters: timeout (positive seconds), limit (nonnegative lines; 0 disables abbreviation), limitStart and limitEnd (nonnegative preview counts), regex (line filter; empty disables it). Explicit values override policy defaults: timeout={limits.CommandTimeoutSeconds}, limit={limits.CommandOutputLimit}, limitStart={limits.CommandOutputLimitStart}, limitEnd={limits.CommandOutputLimitEnd}, regex={System.Text.Json.JsonSerializer.Serialize(limits.CommandOutputRegex)}."));
+            rules.Add("Regex filtering precedes line abbreviation. Implicit preview counts fit within the limit; incompatible explicit counts and invalid parameters fail that SH without launching it. Full captured evidence remains in Executor history; use the provided Get command to retrieve it without rerunning the original. The independent model-prompt character safeguard still applies to retrieval.");
         }
 
         if (settings.Commands.Allow.Contains("ATTACH", StringComparer.OrdinalIgnoreCase) &&

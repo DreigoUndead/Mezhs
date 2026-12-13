@@ -48,18 +48,13 @@ public static class Registry
 
     private static void Collect(RichDocumentParser parser, RichTagContent content, CommandDefinition command)
     {
-        if (content.Parameters.Count != 0)
-        {
-            parser.RejectTag($"Unsupported or duplicate {command.Name} attribute: {content.Parameters.Keys.First()}.");
-            return;
-        }
         if (content.SelfClosing)
         {
             parser.RejectTag($"{command.Name} cannot be self-closing.");
             return;
         }
         parser.AddCommandCandidate(command.Name,
-            command.Form == CommandForm.Block ? content.Content : null, content.SourceSpan);
+            command.Form == CommandForm.Block ? content.Content : null, content.SourceSpan, content.Parameters.Count == 0 ? null : content.Parameters);
     }
 
     private static readonly IReadOnlyDictionary<string, CommandDefinition> ByName =

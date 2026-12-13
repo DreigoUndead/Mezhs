@@ -90,7 +90,8 @@ public sealed record AgentChatRuntimeView(
 public sealed record AgentProtocolCommandView(
     string Name,
     string? Body,
-    int? CommandIndex);
+    int? CommandIndex,
+    IReadOnlyDictionary<string, string>? Parameters = null);
 
 public sealed record AgentChatMessageView(
     string MessageId,
@@ -112,7 +113,6 @@ public sealed record AgentChatMessageView(
     DateTimeOffset? CompletedAt,
     string? Activity,
     string? ActivityDetail,
-    string? Analysis,
     DateTimeOffset? ActivityAt,
     IReadOnlyList<AgentProtocolCommandView> Commands,
     bool CompletionClaimed,

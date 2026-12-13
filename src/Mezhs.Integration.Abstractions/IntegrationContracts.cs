@@ -68,5 +68,4 @@ public enum IntegrationAdmissionWaitReason { Capacity, Spacing }
 
 public sealed record IntegrationActivity(
     string State,
-    string? Detail = null,
-    string? Analysis = null);
+    string? Detail = null);

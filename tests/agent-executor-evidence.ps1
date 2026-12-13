@@ -3,7 +3,11 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $mezhsConfig = Join-Path $PSScriptRoot "mezhs.test.yaml"
 $agentConfig = Join-Path $PSScriptRoot "mezhs.agent.test.yaml"
-$agentCoreConfig = Join-Path $PSScriptRoot "mezhs.agent.core.test.yaml"
+$agentCoreConfig = Join-Path $PSScriptRoot ('agent-evidence-core-' + [Guid]::NewGuid().ToString('N') + '.yaml')
+$coreYaml = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'mezhs.agent.core.test.yaml'))
+# Use the scripted Agent integration, which completes after command evidence instead of echoing the continuation prompt.
+$coreYaml = [regex]::Replace($coreYaml, '(?m)^(    integration: )mock(?=\r?$)', '${1}mock-agent-scripted')
+[IO.File]::WriteAllText($agentCoreConfig, $coreYaml)
 $dataPath = Join-Path $PSScriptRoot "data-agent-test"
 $genericDataPath = Join-Path $PSScriptRoot "data"
 $apiOut = Join-Path $PSScriptRoot "agent-evidence-api.out.log"
@@ -83,7 +87,7 @@ finally {
     if (-not $api.HasExited) { Stop-Process -Id $api.Id -Force; $api.WaitForExit() }
     Remove-Item -LiteralPath $dataPath -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $genericDataPath -Recurse -Force -ErrorAction SilentlyContinue
-    foreach ($path in @($apiOut, $apiErr, $agentOut, $agentErr)) {
+    foreach ($path in @($apiOut, $apiErr, $agentOut, $agentErr, $agentCoreConfig)) {
         Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
     }
 }

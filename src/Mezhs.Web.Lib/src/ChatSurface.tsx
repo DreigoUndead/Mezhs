@@ -10,7 +10,7 @@ import { WarningBox } from "./WarningBox";
 export type ChatSurfaceMessage = Pick<
   ChatMessage,
   "messageId" | "connectionId" | "role" | "origin" | "content" | "status" | "createdAt" | "error" |
-  "activity" | "activityDetail" | "analysis" | "activityAt" | "activityHistory" | "model" | "parentMessageId" | "document" | "data"
+  "activity" | "activityDetail" | "activityAt" | "activityHistory" | "model" | "parentMessageId" | "document" | "data"
 > & {
   files?: ApiFile[];
 };
@@ -151,12 +151,6 @@ export function ChatTranscript({
               onRetry={onReplay && message.role === "user" && terminalStatuses.has(message.status)
                 ? () => onReplay(message.messageId) : undefined}
               retryDisabled={replayDisabled} />}
-            {message.analysis && (
-              <details className="message-analysis">
-                <summary>Model analysis</summary>
-                <pre>{message.analysis}</pre>
-              </details>
-            )}
             {renderMessageFooter?.(message)}
             {onReplay && !message.error && message.role === "user" && terminalStatuses.has(message.status) && (
               <button className="replay" onClick={() => onReplay(message.messageId)} disabled={replayDisabled}>Replay request</button>
