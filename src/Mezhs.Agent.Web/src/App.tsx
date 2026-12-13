@@ -1710,7 +1710,7 @@ useEffect(() => {
                         {commandStates.map((command, index) => {
                           const execution = command.execution;
                           const status = execution?.status ?? (activeExecution ? "Pending" : "Not executed");
-                          const shParameters = command.name === "SH" && command.parameters
+                          const commandParameters = command.parameters
                             ? Object.entries(command.parameters)
                               .map(([name, value]) => `${name}=${JSON.stringify(value)}`)
                               .join(" ")
@@ -1720,7 +1720,7 @@ useEffect(() => {
                               <summary>
                                 <div className="agent-command-request-heading">
                                   <strong>{command.name}</strong>
-                                  {shParameters && <code className="agent-command-request-parameters" title={shParameters}>{shParameters}</code>}
+                                  {commandParameters && <code className="agent-command-request-parameters" title={commandParameters}>{commandParameters}</code>}
                                   <span className={execution ? `agent-execution-status ${statusTone(execution)}` : "agent-execution-status muted"}>
                                     {status}
                                   </span>
@@ -1731,10 +1731,10 @@ useEffect(() => {
                               </summary>
                               <div className="agent-command-request-body">
                                 {command.body && <pre>{command.body}</pre>}
-                                {shParameters && (
+                                {commandParameters && (
                                   <section>
-                                    <span>Explicit SH parameters</span>
-                                    <pre>{shParameters}</pre>
+                                    <span>Parameters</span>
+                                    <pre>{commandParameters}</pre>
                                   </section>
                                 )}
                                 {execution && (
