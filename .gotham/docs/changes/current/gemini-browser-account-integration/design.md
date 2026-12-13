@@ -7,7 +7,9 @@ File: integrations/Mezhs.Integrations.Gemini/GeminiIntegration.cs
 Add: GeminiAccountIntegration : BrowserAccountIntegrationBase // Register gemini-web-account and reuse account infrastructure.
 Add: DiscoverModelsAsync // Discover and normalize verified account models.
 Add: SendAccountTurnAsync // Validate request, account and continuation state; invoke provider operations; map the verified result.
-Add: CanContinue override // Recognize valid provider-specific continuation state.
+Add: CanContinue override // Recognize valid provider-specific continuation state without silently treating invalid continuation as new.
+Add: RestoreHistoryForNewConversation override // Disable implicit restoration unless account ownership is established.
+Add: SupportsModelSelection override for native account operations only when model selection is verified; the typed HTTP base already enables this hook.
 Add: Private typed operation request and response records // Keep protocol mapping in C#.
 
 Retain GeminiWebIntegration and guest behavior. Reject unsupported workspace settings consistently with existing providers.
@@ -43,7 +45,7 @@ Mod: Document verified implementation behavior and limitations.
 
 Establish actual provider behavior in an isolated browser before finalizing protocol details. No authorized Gemini test profile was identified during Design. Use an authorized dedicated inactive profile or separate interactive owner login. Never copy or open the active owner profile, bypass login restrictions, expose credentials or assume ChatGPT authorization applies.
 
-Observe authorization, account identity, models, new conversation creation, exact-turn completion, continuation after context recreation, cancellation and optional capabilities. Use sanitized evidence only. Keep unverified behavior disabled and record authentication blockers.
+Observe authorization, account identity, models, new conversation creation, exact-turn completion, continuation after context recreation, cancellation and optional capabilities. Use sanitized evidence only. Keep unverified behavior disabled and record authentication blockers. If no approved usable test session exists, stop before implementing provider-specific contracts and request separate interactive owner authentication under Credentials.md. If access remains unavailable, defer the task through an explicit owner decision. A disabled scaffold or guest-derived behavior does not satisfy authenticated integration acceptance.
 
 ### Account send
 
@@ -64,6 +66,8 @@ Observe authorization, account identity, models, new conversation creation, exac
 
 Reuse existing session ownership, admission, cancellation, context retention, page-operation timeouts and stop routing. No second browser host, session manager, polling framework or persistence store. Keep orchestration and mapping in C#; JavaScript performs only browser-dependent actions and observations.
 
+For native authenticated sends, reuse the existing page.invoke(sendPrompt) boundary with the current message ID and verified provider route declarations so Electron attributes renderer requests to the correct turn. Use existing page-operation routing and scoped stop; do not introduce provider-specific logging or a second dispatch mechanism. Typed HTTP, if selected, retains its existing request attribution. Preserve the ephemeral guest path independently.
+
 ### Account identity and continuation
 
 Operation-local markers are not durable account identities. Existing ChatGPT and Grok markers are random UUIDs in process-local state. Verify the expected account immediately before submission; reject missing or changed authorization.
@@ -72,7 +76,9 @@ Persist a validated conversation identifier through PromptResult.ProviderId and 
 
 Validate the target conversation and its account ownership before insertion or submission. Reject unverifiable or mismatched ownership; never send local history into another account or silently restore on account mismatch.
 
-Use ConversationContinuationRejectedException only for a provider rejection that establishes non-submission and permits safe restoration through existing recovery.
+Core can suppress previous remote identity when local history diverges, and its recovery context also clears that identity. BrowserAccountIntegrationBase can construct a restore prompt before the provider send operation. Therefore disable implicit history restoration through RestoreHistoryForNewConversation unless safe account-bound restoration is established. With no valid continuation state, distinguish a genuinely new chat with no prior history from one requiring restoration using the existing ChatContext history. For the latter, fail before submission if ownership cannot be proven; neither silently drop history nor transmit it to the current account. Use existing persisted provider state only if discovery establishes a durable, non-secret account binding and its compatibility.
+
+Use ConversationContinuationRejectedException only for a provider rejection that establishes non-submission and for which safe account-bound restoration through the existing recovery path is established. Otherwise propagate the failure without automatic replay.
 
 ### Completion and cancellation
 
@@ -91,8 +97,8 @@ Keep AllowFiles false until authenticated file behavior is established. Do not f
 - Test separate registration, profiles, guest compatibility and authorization lifecycle.
 - Test new turns and continuation after reload, host restart and context eviction.
 - Test stale and duplicate response text, unrelated turns, incomplete generations, unexpected navigation and oversized results.
-- Test account switching, unverifiable ownership and unavailable models; assert rejection before submission.
-- Test concurrent local chat isolation, cancellation, stop routing and failures before and after submission. Assert no replay after uncertain submission.
+- Test account switching, missing or invalid continuation state, divergent local history, restoration and recovery with cleared remote identity; assert that unverifiable ownership prevents history transmission and submission. Verify genuine new chats still work. Test explicit model selection through the existing framework hook and rejection of unavailable models before submission.
+- Test concurrent local chat isolation, cancellation, stop routing and failures before and after submission. Assert no replay after uncertain submission. Verify sanitized request attribution to the correct message ID through the chosen existing transport.
 - Run focused automated checks, browser/account regressions and Release build.
 - Run isolated authenticated end-to-end checks; record actual provider evidence or explicit blockers.
 - Measure added and removed provider-specific C# and JavaScript lines against baseline bd693c91b27f63810725e9aae759c862b46d62dd. Explain remaining browser code.
