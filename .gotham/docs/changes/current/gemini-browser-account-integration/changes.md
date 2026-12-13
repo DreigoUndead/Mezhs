@@ -37,3 +37,31 @@ These corrections preserve existing guest behavior, shared account lifecycle, ex
 #### Corrections applied
 
 Updated design.md to address all four findings without changing the specification. Retained the authenticated discovery prerequisite, conservative account ownership and restoration policy, existing model-selection and request-attribution mechanisms, and expanded regression requirements. No production code was changed.
+
+### 2026-12-13 - 4 - PlanReview
+
+Execution: exec_2312f6defd1e41c2abf44632af18d571
+
+Result: PASS - no outstanding design correction identified. Independently reviewed corrected design at 44d779fca10b763bf3f6d32517006f13904eac32 against the specification and source. Approval covers the conditional design, not authenticated provider behavior.
+
+- Account ownership and restoration: BrowserAccountIntegrationBase.cs:21-35 exposes CanContinue and RestoreHistoryForNewConversation before the provider send. MessageService.cs:239-272 suppresses remote identity on divergent history; IntegrationRuntimeModels.cs:45-47 clears identity on recovery. MessageService.cs:440-460 supplies prior completed history independently of the current request. The corrected design explicitly disables unsafe implicit restoration, distinguishes genuinely new chats from missing continuation state with prior history, and rejects unverifiable ownership before submission. The conservative path needs no shared framework change. Durable account binding remains a discovery prerequisite.
+- Model selection: BrowserIntegrationBase.cs:147-159 routes explicit selection through SetModelAsync unless SupportsModelSelection is enabled. GrokIntegration.cs:21 and HttpAccountIntegrationBase.cs:14 demonstrate the existing hook. The corrected native design enables it only for verified support and validates the requested model inside the authorized operation. If typed HTTP is chosen, use BrowserEndpoints.CreateTurnAsync and the inherited sealed send implementation rather than duplicating it.
+- Authenticated discovery: the revised gate explicitly prohibits speculative provider contracts and requires authorized isolated access or an owner decision to defer. No authorized Gemini test profile has been identified in the task evidence; no live provider behavior was verified during this review.
+- Request attribution: BrowserAccountIntegrationBase.cs:36-38 and BrowserAccountSession.cs:193-201 propagate the message ID to the chat-scoped transport. electron/main.js:350-379 binds persistent renderer sends through page.invoke(sendPrompt); grok.ts demonstrates the existing mechanism. The revised design explicitly preserves this path and verified route declarations, or existing typed HTTP attribution.
+- Exact-turn completion and guest compatibility: gemini.ts currently uses response counts, text stability and stop-control absence in the guest path. The revised design rejects these alone as authenticated completion evidence, requires a verified turn-specific positive completion signal and preserves the existing guest integration independently.
+- No automatic replay: IntegrationRuntimeModels.cs:113-139 restores only on the designated continuation rejection and an existing ProviderId; MessageService.cs:375-410 uses bounded best-effort stop on cancellation. HttpAccountIntegrationBase.cs:60-103 can translate IsUnavailable into a continuation rejection, so any Gemini typed implementation must retain the default false classification unless non-submission and safe restoration are proven. The corrected design explicitly requires both conditions and prohibits replay after uncertain submission.
+- Minimal-code direction: shared session ownership, admission, transport, model hooks, persistence and recovery are reused. The design selects one transport only after discovery, requires provider-code size measurements, and does not justify a new generic abstraction.
+
+No production changes, builds, live provider requests or authentication attempts were performed. The authenticated discovery blocker remains mandatory before provider-specific implementation; this review does not waive it.
+
+#### Architecture review (Batman)
+
+Result: PASS - no additional architectural finding.
+
+- BrowserAccountSession owns authorization, persistent profile and context lifetime; BrowserIntegrationBase owns admission and shared browser behavior. Gemini should not duplicate these responsibilities.
+- Existing continuation and restoration hooks support the conservative ownership policy without a new identity store or generic abstraction. Core remains responsible for persistence and local history.
+- Native page operations and typed HTTP already provide appropriate transport and request-attribution boundaries. Select one after authenticated discovery. The typed HTTP base has a sealed send implementation; use its endpoint hooks if selected.
+- MessageService.cs:310-368 owns assistant message persistence, duplicate ID rejection and failure state. Provider code must establish exact-turn completion and must not compensate for failures by resubmission or separate persistence.
+- Keep guest completion behavior independent. Reuse browser helpers only when their semantics match authenticated operations. No additional shared abstraction is supported by present evidence.
+
+Authenticated discovery remains an unresolved prerequisite, not an architectural approval of any unverified protocol.
