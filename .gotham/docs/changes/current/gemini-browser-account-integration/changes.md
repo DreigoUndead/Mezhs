@@ -108,3 +108,5 @@ Execution: exec_e1112021970c40bd84fa75f2be27ebd4
 - Isolated instance stopped and removed; Windows path-length cleanup failures required verified extended-length path removal (16350-16353).
 - Corrected live delivery, continuation, provider request attribution and actual completion behavior remain unverified; renewed isolated authentication is required.
 - No uncertain prompt was replayed; owner application storage and active browser profile were not used.
+
+- Owner authorized retaining and reusing the dedicated inactive Gemini test profile across agents and isolated instances. Profile location: C:\Users\Dreigo\AppData\Local\Mezhs-TestProfiles\gemini-account\profile. Follow Credentials.md: use a verified directory junction, exclusive browser access and unlink before cleanup. Never use the active owner profile or export credential contents.
