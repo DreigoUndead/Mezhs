@@ -390,6 +390,12 @@ sealed class ProbeTransport(ProbeHost host) : IChatBrowserTransport
         return Task.FromResult(BrowserStopOutcome.Attempted);
     }
 
+    public Task<string?> EnsureAuthorizedAsync(bool interactive, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<string?>("cancellation-probe-account");
+    }
+
     public Task ShowAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

@@ -1,4 +1,4 @@
-﻿# Design
+# Design
 
 ## Structural changes
 
@@ -22,7 +22,7 @@ Add: Account turn operations for indispensable navigation, editor interaction, s
 Mod: Existing helpers only where reuse preserves guest behavior.
 Retain: stopGeneration, if verified applicable to account turns.
 
-Operation names, selectors and protocol details remain provisional. Prefer existing typed HTTP transport if actual provider encoding, framing and security fit. Otherwise use existing native page operations. Do not implement both paths speculatively.
+Use the existing native page-operation transport for the provisional implementation. Operation names, selectors, URL format, account marker, submission route and completion controls remain subject to authenticated verification. Reconsider transport only if provider evidence justifies it; do not implement two transports speculatively.
 
 File: mezhs.yaml
 
@@ -45,7 +45,7 @@ Mod: Document verified implementation behavior and limitations.
 
 Establish actual provider behavior in an isolated browser before finalizing protocol details. No authorized Gemini test profile was identified during Design. Use an authorized dedicated inactive profile or separate interactive owner login. Never copy or open the active owner profile, bypass login restrictions, expose credentials or assume ChatGPT authorization applies.
 
-Observe authorization, account identity, models, new conversation creation, exact-turn completion, continuation after context recreation, cancellation and optional capabilities. Use sanitized evidence only. Keep unverified behavior disabled and record authentication blockers. If no approved usable test session exists, stop before implementing provider-specific contracts and request separate interactive owner authentication under Credentials.md. If access remains unavailable, defer the task through an explicit owner decision. A disabled scaffold or guest-derived behavior does not satisfy authenticated integration acceptance.
+Observe authorization, account identity, models, new conversation creation, exact-turn completion, continuation after context recreation, cancellation and optional capabilities. Use sanitized evidence only. Keep unverified behavior disabled and record authentication blockers. Development may proceed with provisional provider contracts under the explicit owner-approved deferral of authenticated discovery. Before authenticated acceptance, establish authorized isolated access and verify or correct those contracts. If access remains unavailable, record the verification blocker and obtain an explicit owner decision on further progression. A disabled scaffold or guest-derived behavior does not satisfy authenticated integration acceptance.
 
 ### Account send
 
@@ -76,7 +76,7 @@ Persist a validated conversation identifier through PromptResult.ProviderId and 
 
 Validate the target conversation and its account ownership before insertion or submission. Reject unverifiable or mismatched ownership; never send local history into another account or silently restore on account mismatch.
 
-Core can suppress previous remote identity when local history diverges, and its recovery context also clears that identity. BrowserAccountIntegrationBase can construct a restore prompt before the provider send operation. Therefore disable implicit history restoration through RestoreHistoryForNewConversation unless safe account-bound restoration is established. With no valid continuation state, distinguish a genuinely new chat with no prior history from one requiring restoration using the existing ChatContext history. For the latter, fail before submission if ownership cannot be proven; neither silently drop history nor transmit it to the current account. Use existing persisted provider state only if discovery establishes a durable, non-secret account binding and its compatibility.
+Core can suppress previous remote identity when local history diverges, and its recovery context also clears that identity. BrowserAccountIntegrationBase can construct a restore prompt before the provider send operation. Therefore disable implicit history restoration through RestoreHistoryForNewConversation unless safe account-bound restoration is established. With no valid continuation state, distinguish a genuinely new chat with no prior history from one requiring restoration using the existing ChatContext history. For the latter, fail before submission if ownership cannot be proven; neither silently drop history nor transmit it to the current account. Use existing persisted provider state only if discovery establishes a durable, non-secret account binding and its compatibility. Until then, retain at most 256 conversation bindings in the current browser host, scoped to the current account and local chat. Account changes, authorization-check failures, uncertain submission, eviction and host restart invalidate the affected ownership evidence. Reject continuation when its binding is unavailable.
 
 Use ConversationContinuationRejectedException only for a provider rejection that establishes non-submission and for which safe account-bound restoration through the existing recovery path is established. Otherwise propagate the failure without automatic replay.
 
@@ -88,7 +88,7 @@ After submission begins, ambiguous timeout, navigation failure, authorization lo
 
 ### Models and optional features
 
-Discover actual available account models. Normalize with IntegrationModel. Do not cache across account identities. Reuse existing model cache only when its scope and lifetime are valid. Verify explicit model selection before submission and return the best-known observed model. Do not represent a selection label as independent execution verification.
+Expose only the framework default model until actual account models and selection behavior have been verified. Reject unsupported explicit selections before submission. Discover actual available account models and normalize with IntegrationModel when verified. Do not cache across account identities. Reuse existing model cache only when its scope and lifetime are valid. Verify explicit model selection before submission and return the best-known observed model. Do not represent a selection label as independent execution verification.
 
 Keep AllowFiles false until authenticated file behavior is established. Do not fabricate model IDs, endpoint contracts, citation evidence or unsupported capabilities.
 

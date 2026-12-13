@@ -41,3 +41,10 @@ connections:
     limits:
       maxParallel: 1
       minInterval: 0
+
+  - id: gemini-account
+    name: Gemini Account
+    integration: gemini-web-account
+    limits:
+      maxParallel: 1
+      minInterval: 0

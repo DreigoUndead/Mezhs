@@ -39,6 +39,7 @@ try
     await TestWarmContextsAsync(Path.Combine(root, "warm-contexts"));
     await TestConcurrentLoginDoesNotBlockCancellationAsync(Path.Combine(root, "login-cancel"));
     await TestAnonymousDiagnosticsAsync(Path.Combine(root, "guests"));
+    await TestGeminiAccountAsync(Path.Combine(root, "gemini-account"));
     Console.WriteLine("PASS: T2 browser session ownership and diagnostics regressions");
     if (args.Contains("--ownership-only")) return;
     await TestAutomaticLoginAsync(Path.Combine(root, "automatic"));
@@ -573,6 +574,47 @@ static async Task TestAnonymousDiagnosticsAsync(string root)
         "guest transports unexpectedly required account authorization");
 }
 
+static async Task TestGeminiAccountAsync(string root)
+{
+    var host = new FakeHost(root, authorized: false);
+    await using var account = new GeminiAccountIntegration(
+        new IntegrationConnection("gemini-account", "Gemini Account", "gemini-web-account",
+            new Dictionary<string, string?>()), host);
+    var result = await Send(account);
+    Assert(result.Text == "gemini-ok" && result.ProviderId == "0123456789abcdef", "Gemini result mapping failed");
+    Assert(host.Initializations.Count == 1 && !host.Initializations[0].Guest && host.InteractiveAuthorizationAttempts == 1,
+        "Gemini account did not use persistent authorization");
+    var models = await account.GetModelsAsync();
+    Assert(models.Count == 1 && models[0].Id == "default", "Unverified Gemini models were advertised");
+    var history = new ChatMessage("prior", account.Connection.Id, "assistant", "private history", true, DateTimeOffset.UtcNow);
+    var missingIdentity = new ChatContext("chat", account.Connection.Id, null,
+        (_, _, _, _) => Task.FromResult<IReadOnlyList<ChatMessage>>([history]));
+    var request = new PromptRequest("next", "follow-up", null, []);
+    var calls = host.Invocations.Count;
+    await Reject(() => account.PromptWithRecoveryAsync(missingIdentity, request), "cannot safely restore");
+    Assert(host.Invocations.Count == calls, "Unbound history reached the provider");
+    await Reject(() => Send(account, model: "unknown"), "does not support model");
+    Assert(host.Invocations.Count == calls, "Unsupported model reached the provider");
+    host.AccountMarker = null;
+    await Reject(() => Send(account), "identity is unavailable");
+    Assert(host.Invocations.Count == calls, "Missing account identity reached the provider");
+    host.AccountMarker = "initial-account";
+    host.GeminiFailure = true;
+    await Reject(() => account.PromptWithRecoveryAsync(
+        new ChatContext("chat", account.Connection.Id, result.ProviderId,
+            (_, _, _, _) => Task.FromResult<IReadOnlyList<ChatMessage>>([history]),
+            remoteChatUrl: result.RemoteChatUrl), request), "outcome is uncertain");
+    Assert(host.Invocations.Count == calls + 1, "Uncertain Gemini submission was replayed");
+    Console.WriteLine("PASS: Gemini account lifecycle, default-only catalog, ownership gate and no replay");
+
+    static async Task Reject(Func<Task> action, string message)
+    {
+        try { await action(); }
+        catch (Exception ex) when (ex.Message.Contains(message, StringComparison.OrdinalIgnoreCase)) { return; }
+        throw new InvalidOperationException("Expected Gemini rejection: " + message);
+    }
+}
+
 static void Assert(bool condition, string message)
 {
     if (!condition) throw new InvalidOperationException(message);
@@ -698,6 +740,7 @@ sealed class FakeHost(string root, bool authorized) : IBrowserIntegrationHost
     public bool AuthorizationFailureOnce { get; set; }
     public bool UnavailableContinuationOnce { get; set; }
     public bool UnavailableDirectOnce { get; set; }
+    public bool GeminiFailure { get; set; }
 
     public string GetConnectionRoot(string connectionId)
     {
@@ -759,6 +802,12 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
             return Result<TResult>(new { snapshot = true });
         if (operation == "sendPrompt")
             return Result<TResult>(new { ok = true, text = "guest-ok" });
+        if (operation == "sendAccountTurn")
+        {
+            if (host.GeminiFailure) throw new InvalidOperationException("Gemini submission outcome is uncertain.");
+            return Result<TResult>(new { text = "gemini-ok", providerId = "0123456789abcdef",
+                chatUrl = "https://gemini.google.com/app/0123456789abcdef" });
+        }
         if (operation != "typedHttp")
             throw new InvalidOperationException($"Unexpected fake operation '{operation}'.");
 

@@ -1,4 +1,4 @@
-﻿# Changes
+# Changes
 
 ### 2026-12-13 — 3 — PlanReview
 
@@ -65,3 +65,28 @@ Result: PASS - no additional architectural finding.
 - Keep guest completion behavior independent. Reuse browser helpers only when their semantics match authenticated operations. No additional shared abstraction is supported by present evidence.
 
 Authenticated discovery remains an unresolved prerequisite, not an architectural approval of any unverified protocol.
+
+### 2026-12-13 — 5 — Development
+
+Execution: exec_a0ea37a9d3054b5bb1acb04a89b18987
+
+- Owner approved deferring authenticated discovery during Development; final acceptance requirements remain unchanged.
+- Added provisional Gemini Account integration using BrowserAccountIntegrationBase, existing native page operations, shared admission, session ownership and scoped cancellation.
+- Preserved Gemini Guest behavior and introduced no shared framework changes or second transport.
+- Disabled implicit history restoration, unsupported model selection and attachments until verified.
+- Bound conversation continuation to the current account and local chat; reject missing ownership and invalidate continuation after uncertain submission without automatic replay.
+- Joker finding: authorization operation failures were concealed; corrected to invalidate ownership and report a sanitized error.
+- Joker finding: ownership storage was unbounded; corrected with a 256-entry limit and fail-closed eviction.
+- Joker finding: redundant readiness predicates; simplified while retaining validation at C# and browser trust boundaries.
+- Updated design and runtime documentation to reflect the provisional native transport and authenticated verification limitations.
+- Cancellation contract initially failed because the probe inherited a null account marker; corrected the probe to return a synthetic marker without weakening production authorization.
+- Release solution and Gemini builds PASS with zero warnings and errors.
+- Account login, Grok account login and embedded integration resource checks PASS.
+- Cancellation contract PASS for all 9 integration registrations.
+- Browser regression suite: 30 PASS, including 9 Gemini tests; 1 skipped because Electron was unavailable.
+- Electron page-operation lifecycle and conversation context regressions: 21 PASS.
+- Final provider-specific production delta against bd693c91b27f63810725e9aae759c862b46d62dd: 55 C# and 145 JavaScript lines added; none removed.
+- JavaScript performs browser-dependent identity observation, navigation, native submission, turn association and completion detection.
+- Authenticated account markers, DOM selectors, submission route, conversation URL format, completion signals and request attribution remain provisional and unverified against Gemini.
+- Continuation after host restart is not supported until durable account ownership is established; model discovery and explicit selection remain pending.
+- No credential values or active owner browser profiles were accessed; isolated authenticated testing and independent review remain required.
