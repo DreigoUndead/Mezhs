@@ -5,11 +5,10 @@
   Yes:
     - Do: |
         Verify [workspace] is the intended task-owned worktree.
-        Stop task-owned processes using the credential link.
-        Remove its task-local chatgpt-auth.json symbolic link
-        if present, without touching the target or any original
-        credential file.
-        If the destination is an ordinary file, stop and
-        resolve ownership.
+        Stop task-owned processes that may use task-local credential links.
+        Remove task-local credential links created for this workspace,
+        if present, without touching their targets or source files.
+        If a destination is an ordinary file rather than a link,
+        stop and resolve ownership.
         Do not follow links or remove other resources.
 - Execute: "[workflowPath]/Execution/WorkspaceRemove.yaml"
