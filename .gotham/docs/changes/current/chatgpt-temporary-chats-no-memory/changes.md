@@ -71,3 +71,30 @@ Execution: exec_3ef1567428374d679918b16153980c64
 - Preserve flat YAML, common connection metadata and limits, current workspace projection and validation, and unrelated provider behavior.
 - Source evidence 16905-16908: current registration discovery discards attribute metadata; existing IntegrationConnection is a sealed record with string dictionary; workspace is also used by the admission probe and explicitly rejected by unsupported providers. Migrate those callers and fixtures without changing their behavior.
 - The owner decision supersedes the earlier recommendation to add TemporaryChat to generic ConnectionOptions.
+
+
+### 2026-12-14 - Step 5 - PlanReview
+
+Execution: exec_4d8c4b629b844b40b20e5f5312b32152
+
+- Reviewed fdb284da91e6521ff2f022905ed24077b7c0211e against the accepted specification and existing source.
+- MEDIUM: Typed settings binding must preserve the existing treatment of unknown YAML connection keys while explicitly rejecting nonblank workspace for registrations without a typed Workspace property. Existing ConnectionOptions reads only named keys; unsupported providers currently reject workspace in their constructors. Ignoring unmatched properties without the separate validation would silently accept an invalid workspace; rejecting all unmatched properties would change existing configuration behavior. Validate workspace before discarding unmatched keys. Evidence: 16939-16942.
+- MEDIUM: Preserve the existing configuration reader semantics and update configuration-level tests, not only direct IntegrationConnection fixtures. Existing policy-decoder assertions directly access ConnectionOptions.DefaultModel and Workspace and require its public properties to be virtual and get-only; browser-limits-config checks null defaults, case-sensitive camel-case lookup and snapshot behavior. Evidence: 16939, 16941, 16944-16945.
+- Registration metadata and typed binding before construction are appropriate existing boundaries. No new settings dictionary, factory, generic integration hierarchy or mode state is needed.
+- Existing project initialization and continuation prepare differ from initial non-project sends; retain the explicit native project compatibility and continuation mapping gates. Evidence: 16943-16944.
+- Authenticated operation, restart/recovery and actual memory isolation remain unverified. Static plan review only; no HAR accessed or displayed.
+
+
+#### Evaluated findings
+
+- Confirmed compatibility clarification, not a new architecture defect: the design already requires unsupported-workspace rejection. Explicitly preserve ignored unknown connection keys and perform the existing normalized workspace validation before filtering provider settings. Reuse the merged Configuration section and declared settings type; do not introduce a second dictionary or a new validation abstraction.
+- Confirmed test coverage clarification: migrate policy-decoder assertions for DefaultModel and Workspace to the new typed binding boundary. Retain the existing virtual get-only metadata properties, exact camel-case lookup, limit defaults and captured configuration behavior. Extend existing tests rather than introducing a separate configuration framework.
+- Both corrections fit the approved architecture and require no owner decision. No outstanding high-severity design finding identified. Native continuation, project compatibility, authenticated operation and memory isolation remain mandatory verification gates.
+
+
+#### Batman architecture review
+
+- No additional architecture findings. The existing IntegrationAttribute and IntegrationRegistry are appropriate owners of settings type discovery and construction. Configuration owns YAML binding; providers own their typed settings and provider-specific behavior.
+- Common ConnectionSettings requires only DefaultModel. Keep Workspace compatibility validation and projection localized at the configuration/registry boundary; do not introduce a shared workspace interface or another settings representation.
+- Existing authenticated browser transport, request construction and conversation recovery remain sufficient. No new lifecycle, persistent mode state, generic retry policy or integration factory is justified.
+- The evaluated compatibility and test clarifications are sufficient within the owner-approved scope.
