@@ -531,14 +531,6 @@
       "raw": "../architecture/AgentToolsAndCommandProtocol.md"
     },
     {
-      "from": 24,
-      "to": {
-        "type": "file",
-        "path": 22
-      },
-      "raw": "Credentials.md"
-    },
-    {
       "from": 25,
       "to": {
         "type": "file",
