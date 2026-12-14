@@ -8,7 +8,8 @@ Add one optional ChatGPT Account connection setting, temporaryChat, in mezhs.yam
 - Apply the native temporary-chat URL and verified request parameters within the ChatGPT Account integration.
 - Preserve normal behavior when the setting is absent or false.
 - Use existing conversation IDs for continuation, even if the setting changes. Use existing recovery and history migration when a conversation becomes unavailable.
-- Do not add mode persistence, connection restrictions, new Core/API contracts or special recovery logic.
+- Use typed integration-specific connection settings declared by the integration registration. ChatGPT Account owns temporaryChat and workspace. Preserve the existing flat YAML structure, common settings and other integrations' behavior.
+- Do not add mode persistence, mode-switch restrictions, new public API contracts or special recovery logic.
 - Do not change global account preferences or local chat retention.
 - Verify provider behavior: continuation, authenticated restart or existing recovery, and saved-memory nonreference and no memory updates. Do not silently downgrade new temporary conversations to regular mode.
 
