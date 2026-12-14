@@ -6,7 +6,7 @@ namespace Mezhs.Integrations.Mock;
 public class MockIntegration : IntegrationBase
 {
     public MockIntegration(IntegrationConnection connection, IIntegrationHost host)
-        : base(connection, host) => Validate(connection);
+        : base(connection, host) { }
 
     public override bool AllowFiles => true;
 
@@ -40,13 +40,6 @@ public class MockIntegration : IntegrationBase
         model is "mock-fast" or "mock-deep" or "default"
             ? Task.CompletedTask
             : base.SetModelAsync(chat, model, cancellationToken);
-
-    protected static void Validate(IntegrationConnection connection)
-    {
-        if (!string.IsNullOrWhiteSpace(connection.GetSetting("workspace")))
-            throw new InvalidOperationException(
-                $"workspace is not supported by connection '{connection.Id}'.");
-    }
 }
 
 [Integration("mock-login")]

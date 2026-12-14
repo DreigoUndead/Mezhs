@@ -8,7 +8,7 @@ public sealed class GeminiWebIntegration : BrowserIntegrationBase
 {
     public GeminiWebIntegration(
         IntegrationConnection connection,
-        IIntegrationHost host) : base(Validate(connection), host)
+        IIntegrationHost host) : base(connection, host)
     {
     }
 
@@ -20,12 +20,4 @@ public sealed class GeminiWebIntegration : BrowserIntegrationBase
         PromptRequest request,
         CancellationToken cancellationToken = default) =>
         SendAnonymousAsync(chat, request, cancellationToken);
-
-    private static IntegrationConnection Validate(IntegrationConnection connection)
-    {
-        if (!string.IsNullOrWhiteSpace(connection.GetSetting("workspace")))
-            throw new InvalidOperationException(
-                $"workspace is not supported by connection '{connection.Id}'.");
-        return connection;
-    }
 }

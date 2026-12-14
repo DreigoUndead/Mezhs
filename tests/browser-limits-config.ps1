@@ -22,6 +22,11 @@ try {
 
     @'
 using Mezhs.Configuration;
+using Mezhs.Integrations;
+using Mezhs.Integrations.ChatGpt;
+using Mezhs.Services;
+using Mezhs.Browser;
+using Mezhs.Integrations.Browser;
 
 var configPath = Path.Combine(args[0], "mezhs.yaml");
 const string BaseConfig = """
@@ -64,6 +69,29 @@ var defaults = Read("");
 Assert(defaults[0].Limits.MaxParallel == 1 &&
        defaults[0].Limits.MinInterval == 0,
     "Omitted browser limits must default to maxParallel=1, spacing=0.");
+
+var accountType = typeof(ChatGptAccountSettings);
+var defaultSettings = (ChatGptAccountSettings)defaults[0].BindSettings(accountType);
+Assert(!defaultSettings.TemporaryChat && defaultSettings.DefaultModel is null && defaultSettings.Workspace is null, "Absent settings must default to regular chat and null strings.");
+var typed = new ConnectionOptions(new Configuration("id: typed\nintegration: chatgpt-web-account\nworkspace: '  Project  '\ndefaultModel: ' auto '\ntemporaryChat: true\nTemporaryChat: false\nunknown: ignored"));
+var typedSettings = (ChatGptAccountSettings)typed.BindSettings(accountType);
+Assert(typedSettings.TemporaryChat && typedSettings.Workspace == "Project" && typedSettings.DefaultModel == "auto", "Typed settings binding, normalization or case sensitivity changed.");
+var disabled = new ConnectionOptions(new Configuration("temporaryChat: false\nworkspace: null\ndefaultModel: '   '"));
+Assert(!((ChatGptAccountSettings)disabled.BindSettings(accountType)).TemporaryChat && disabled.BindSettings(typeof(ConnectionSettings)).DefaultModel is null, "Explicit false and blank settings must preserve defaults.");
+var bad = new ConnectionOptions(new Configuration("temporaryChat: invalid"));
+try { _ = bad.BindSettings(accountType); throw new Exception("Invalid Boolean accepted."); } catch (FormatException) { }
+try { _ = typed.BindSettings(typeof(ConnectionSettings)); throw new Exception("Unsupported workspace accepted."); } catch (InvalidOperationException ex) when (ex.Message.Contains("workspace is not supported")) { }
+var caseOnly = new ConnectionOptions(new Configuration("TemporaryChat: true"));
+Assert(!((ChatGptAccountSettings)caseOnly.BindSettings(accountType)).TemporaryChat, "Incorrectly cased setting was accepted.");
+Assert(!((ChatGptAccountSettings)defaults[0].BindSettings(accountType)).TemporaryChat, "Reinitialization changed captured settings.");
+
+await using (var registry = new IntegrationRegistry(new[] { typed, new ConnectionOptions(new Configuration("id: regular\nintegration: mock\nunknown: ignored")) }, new SettingsProbeHost()))
+{
+    Assert(registry.Get("typed").Connection.Settings is ChatGptAccountSettings { TemporaryChat: true, Workspace: "Project", DefaultModel: "auto" }, "Registry did not bind declared provider settings before construction.");
+    Assert(registry.Get("regular").Connection.Settings.GetType() == typeof(ConnectionSettings), "Default registration settings type changed.");
+    var projection = System.Text.Json.JsonSerializer.SerializeToElement(registry.GetConnections());
+    Assert(projection[0].GetProperty("workspace").GetString() == "Project" && projection[0].GetProperty("defaultModel").GetString() == "auto" && !projection[0].TryGetProperty("temporaryChat", out _), "Legacy connection projection changed.");
+}
 
 var unlimited = Read("""
     
@@ -191,6 +219,13 @@ foreach (var id in new[] { "chatgpt-guest", "gemini-guest", "grok-account" })
 }
 
 Console.WriteLine("PASS: Browser YAML limits defaults, explicit unlimited, bounded values, invalid values and configured provider limits.");
+
+sealed class SettingsProbeHost : IBrowserIntegrationHost
+{
+    public int BrowserIdleMinutes => 0;
+    public IChatBrowserTransport CreateBrowserTransport() => throw new InvalidOperationException("Configuration test must not open browser transport.");
+    public string GetConnectionRoot(string connectionId) => throw new InvalidOperationException("Configuration test must not open provider storage.");
+}
 
 sealed class MemberProbe(Configuration config)
 {

@@ -534,6 +534,12 @@ async function nativeAccountTurnHeaders({ window, session, args, endpoint, signa
       !/^[0-9a-f-]{36}$/i.test(args.clientSessionId))
     throw new Error("Invalid ChatGPT native turn preparation.");
   signal?.throwIfAborted();
+  if (args.temporaryChat === true) {
+    const temporaryUrl = ORIGIN + "/?temporary-chat=true";
+    if (window.webContents.getURL() !== temporaryUrl)
+      await window.loadURL(temporaryUrl);
+    signal?.throwIfAborted();
+  }
   const token = await requireToken(session, args.accountMarker);
   const traceId = randomUUID();
   const prepareHeaders = await webApiHeaders(session, API.conversationPrepare,

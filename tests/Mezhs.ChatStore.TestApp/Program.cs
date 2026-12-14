@@ -256,7 +256,7 @@ try
         .GetField("_integrations", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(fixtureRegistry)!;
     const string fixtureJson = """{"search_result_groups":[{"entries":[{"ref_id":{"turn_index":0,"ref_type":"search","ref_index":1},"url":"https://example.test/source","title":"Fixture"}]}]}""";
     var sourceDocument = JsonDocument.Parse(fixtureJson);
-    var fixtureConnection = new IntegrationConnection("cite-fixture", "Cite fixture", "fixture", new Dictionary<string, string?>());
+    var fixtureConnection = new IntegrationConnection("cite-fixture", "Cite fixture", "fixture", new ConnectionSettings());
     fixtureIntegrations.Add(fixtureConnection.Id, new CiteFixture(fixtureConnection, fixtureHost, sourceDocument.RootElement));
     using var fixtureService = new MessageService(fixtureStore, fixtureFiles, fixtureRegistry, tags);
     using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));

@@ -13,7 +13,7 @@ public sealed class GrokAccountIntegration : BrowserAccountIntegrationBase
 {
     public GrokAccountIntegration(
         IntegrationConnection connection, IIntegrationHost host)
-        : base(Validate(connection), host) { }
+        : base(connection, host) { }
 
     protected override Assembly BrowserModuleAssembly => typeof(GrokAccountIntegration).Assembly;
     protected override string BrowserModuleResourceName => "Mezhs.Integrations.Grok.BrowserModule";
@@ -49,14 +49,6 @@ public sealed class GrokAccountIntegration : BrowserAccountIntegrationBase
             "newChat", new GrokSendRequest(request.Text, model, request.MessageId, catalog), cancellationToken);
         return new PromptResult(response.Text, CreateMessageId(), request.Model ?? "default",
             RemoteChatUrl: response.ChatUrl);
-    }
-
-    private static IntegrationConnection Validate(IntegrationConnection connection)
-    {
-        if (!string.IsNullOrWhiteSpace(connection.GetSetting("workspace")))
-            throw new InvalidOperationException(
-                $"workspace is not supported by connection '{connection.Id}'.");
-        return connection;
     }
 
     private sealed record GrokModelCatalog(IReadOnlyList<IntegrationModel> Models, string DefaultModelId);

@@ -9,7 +9,7 @@ public class ChatGptWebIntegration : BrowserIntegrationBase
 {
     public ChatGptWebIntegration(
         IntegrationConnection connection,
-        IIntegrationHost host) : base(Validate(connection), host)
+        IIntegrationHost host) : base(connection, host)
     {
     }
 
@@ -22,18 +22,15 @@ public class ChatGptWebIntegration : BrowserIntegrationBase
         PromptRequest request,
         CancellationToken cancellationToken = default) =>
         SendAnonymousAsync(chat, request, cancellationToken);
-
-    private static IntegrationConnection Validate(IntegrationConnection connection)
-    {
-        if (connection.Type.Equals("chatgpt-web", StringComparison.OrdinalIgnoreCase) &&
-            !string.IsNullOrWhiteSpace(connection.GetSetting("workspace")))
-            throw new InvalidOperationException(
-                $"workspace is not supported by connection '{connection.Id}'.");
-        return connection;
-    }
 }
 
-[Integration("chatgpt-web-account")]
+public sealed class ChatGptAccountSettings : ConnectionSettings
+{
+    public string? Workspace { get; set; }
+    public bool TemporaryChat { get; set; }
+}
+
+[Integration("chatgpt-web-account", SettingsType = typeof(ChatGptAccountSettings))]
 public sealed class ChatGptAccountIntegration(IntegrationConnection connection, IIntegrationHost host)
     : HttpAccountIntegrationBase<ChatGptEndpoints>(connection, host)
 {

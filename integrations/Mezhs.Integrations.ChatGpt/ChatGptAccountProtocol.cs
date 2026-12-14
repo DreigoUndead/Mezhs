@@ -30,7 +30,7 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
 {
     private readonly ChatContext chat;
     private readonly PromptRequest request;
-    private readonly bool isNew;
+    private readonly bool isNew, temporaryChat;
     private readonly string? projectId, accountMarker;
     private readonly ChatGptModelSelection selection;
     private readonly string sessionId = Guid.NewGuid().ToString();
@@ -40,11 +40,12 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
     private ChatGptConversationResult? final;
 
     internal ChatGptAccountProtocol(ChatContext chat, PromptRequest request, bool isNew,
-        string? projectId, string? accountMarker)
+        string? projectId, string? accountMarker, bool temporaryChat)
     {
         this.chat = chat;
         this.request = request;
         this.isNew = isNew;
+        this.temporaryChat = temporaryChat;
         this.projectId = projectId;
         this.accountMarker = accountMarker;
         selection = ChatGptModelSelection.Parse(request.Model);
@@ -82,10 +83,10 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
         {
             if (!Guid.TryParse(request.MessageId, out _))
                 throw new InvalidOperationException("ChatGPT request requires a persisted UUID message id.");
-            var payload = BuildPayload(chat, request, isNew, projectId, selection, uploads);
+            var payload = BuildPayload(chat, request, isNew, projectId, selection, uploads, temporaryChat);
             Report(new("preparing", "Preparing ChatGPT turn and security requirements."));
             return new(new(HttpMethod.Post, "/backend-api/f/conversation", HttpResultFormat.ServerSentEvents,
-                NativeHook: "chatgptTurn", NativeArgs: new { ClientSessionId = sessionId, AccountMarker = accountMarker, Prepare = BuildPreparePayload(payload) }), payload);
+                NativeHook: "chatgptTurn", NativeArgs: new { ClientSessionId = sessionId, AccountMarker = accountMarker, TemporaryChat = temporaryChat, Prepare = BuildPreparePayload(payload, temporaryChat) }), payload);
         }
     }
 
@@ -138,7 +139,7 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
         "/backend-api/conversation/" + Uri.EscapeDataString(id);
 
     private static JsonObject BuildPayload(ChatContext chat, PromptRequest request, bool isNew,
-        string? projectId, ChatGptModelSelection selection, IReadOnlyList<ChatGptUploadedFile> uploaded)
+        string? projectId, ChatGptModelSelection selection, IReadOnlyList<ChatGptUploadedFile> uploaded, bool temporaryChat)
     {
         var parts = new JsonArray();
         var attachments = new JsonArray();
@@ -201,7 +202,13 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
             ["local_function_names"] = new JsonArray("local.continue_in_work")
         };
         if (!isNew) payload["conversation_id"] = chat.ProviderId;
-        if (isNew)
+        if (temporaryChat)
+        {
+            payload["history_and_training_disabled"] = true;
+            payload["is_do_not_remember"] = false;
+            if (isNew) payload["temporary_chat_requests_personalization"] = false;
+        }
+        else if (isNew)
             payload["conversation_mode"] = projectId is null
                 ? new JsonObject { ["kind"] = "primary_assistant" }
                 : new JsonObject { ["kind"] = "gizmo_interaction",
@@ -211,7 +218,7 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
         return payload;
     }
 
-    private static JsonObject BuildPreparePayload(JsonObject payload)
+    private static JsonObject BuildPreparePayload(JsonObject payload, bool temporaryChat)
     {
         var message = payload["messages"]?[0];
         var preparedParts = new JsonArray();
@@ -224,10 +231,12 @@ internal sealed class ChatGptAccountProtocol : BrowserTurnEndpoints
         foreach (var key in new[] { "action", "parent_message_id", "model", "timezone_offset_min", "timezone",
             "system_hints", "supports_buffering", "supported_encodings", "client_contextual_info", "local_function_names" })
             result[key] = payload[key]?.DeepClone();
-        foreach (var key in new[] { "conversation_id", "thinking_effort" })
+        foreach (var key in new[] { "conversation_id", "thinking_effort",
+            "history_and_training_disabled", "is_do_not_remember", "temporary_chat_requests_personalization" })
             if (payload[key] is { } value) result[key] = value.DeepClone();
-        result["conversation_mode"] = payload["conversation_mode"]?.DeepClone() ??
-            new JsonObject { ["kind"] = "primary_assistant" };
+        if (!temporaryChat)
+            result["conversation_mode"] = payload["conversation_mode"]?.DeepClone() ??
+                new JsonObject { ["kind"] = "primary_assistant" };
         result["client_prepare_state"] = "none";
         result["client_prepare_dispatch"] = "debounced";
         result["client_prepare_source"] = "composer_editor_state";

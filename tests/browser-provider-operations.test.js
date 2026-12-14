@@ -133,6 +133,30 @@ test("browser-native Sentinel and conduit preparation run once on exact turn", a
   }), /Invalid ChatGPT native turn preparation/);
 });
 
+test("temporary account turn navigates its own window before preparation", async () => {
+  const calls = [];
+  let url = "https://chatgpt.com/";
+  const session = mockSession(async (target) => {
+    const path = new URL(String(target)).pathname;
+    calls.push(path);
+    if (path === "/api/auth/session") return jsonResponse({ accessToken: "synthetic-token", user: { id: "account-1" } });
+    if (path === "/backend-api/f/conversation/prepare") return jsonResponse({ conduit_token: "synthetic-conduit" });
+    throw new Error("Unexpected network request.");
+  });
+  const window = {
+    loadURL: async target => { calls.push("navigate"); url = target; },
+    webContents: { getURL: () => url, executeJavaScript: async () => ({ forceLogin: false, headers: { "openai-sentinel-chat-requirements-token": "synthetic-requirements" } }) }
+  };
+  const args = { temporaryChat: true, clientSessionId: "b534dc12-6ee8-4f33-886b-dc112c04801a", prepare: { action: "next" } };
+  const turn = () => chatgpt.http.nativeHooks.chatgptTurn({ window, session, args, endpoint: "/backend-api/f/conversation" });
+  await turn();
+  await turn();
+  assert.equal(url, "https://chatgpt.com/?temporary-chat=true");
+  assert.equal(calls[0], "navigate");
+  assert.equal(calls.filter(call => call === "navigate").length, 1);
+  assert.equal(calls.filter(call => call === "/backend-api/f/conversation/prepare").length, 2);
+});
+
 test("account native modules do not use DOM composer or debugger submission", () => {
   const directory = path.join(root, "integrations/Mezhs.Integrations.ChatGpt/browser/modules");
   const transport = fs.readFileSync(path.join(directory, "account-transport.js"), "utf8");

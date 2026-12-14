@@ -53,7 +53,7 @@ Console.CancelKeyPress += (_, ev) =>
 };
 var connection = new IntegrationConnection(
     "typed-http-probe", "Typed HTTP Probe", "chatgpt-web-account",
-    new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase));
+    new ChatGptAccountSettings());
 var host = new ProbeBrowserHost(connectionRoot, electronDirectory);
 await using var integration = new ChatGptAccountIntegration(connection, host);
 try

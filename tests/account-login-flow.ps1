@@ -59,8 +59,7 @@ static IntegrationConnection Connection(int? maxParallel = null, string? workspa
     "account",
     "Account",
     "chatgpt-web-account",
-    workspace is null ? new Dictionary<string, string?>()
-        : new Dictionary<string, string?> { ["workspace"] = workspace },
+    new ChatGptAccountSettings { Workspace = workspace },
     maxParallel is null ? null : new IntegrationLimits { MaxParallel = maxParallel.Value });
 
 static async Task TestExpiredOperationLoginAsync(string root)
@@ -546,7 +545,7 @@ static async Task ExpectAuthRequiredAsync(Task send)
 static async Task TestAnonymousDiagnosticsAsync(string root)
 {
     var host = new FakeHost(root, authorized: true);
-    var settings = new Dictionary<string, string?>();
+    var settings = new ConnectionSettings();
     await using (var guest = new ChatGptWebIntegration(
         new IntegrationConnection("guest-chatgpt", "ChatGPT Guest", "chatgpt-web", settings), host))
     {

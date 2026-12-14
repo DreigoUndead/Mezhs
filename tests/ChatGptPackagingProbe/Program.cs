@@ -10,7 +10,7 @@ if (args.Length != 1)
 var root = Path.GetFullPath(args[0]);
 Directory.CreateDirectory(root);
 var connection = new IntegrationConnection("isolated-test", "ChatGPT", "chatgpt-web",
-    new Dictionary<string, string?>());
+    new ConnectionSettings());
 var host = new ProbeHost(root);
 var integration = new ChatGptWebIntegration(connection, host);
 var extract = typeof(BrowserIntegrationBase).GetMethod("GetBrowserModulePath",

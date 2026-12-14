@@ -6,7 +6,12 @@ namespace Mezhs.Integrations.AdmissionProbe;
 
 // Test-only provider. It uses the actual BrowserIntegrationBase admission gates,
 // but does not create Electron transports or access a real account.
-[Integration("admission-probe")]
+public sealed class ProbeSettings : ConnectionSettings
+{
+    public string? Workspace { get; set; }
+}
+
+[Integration("admission-probe", SettingsType = typeof(ProbeSettings))]
 public sealed class ProbeIntegration(IntegrationConnection connection, IIntegrationHost host)
     : BrowserIntegrationBase(connection, host)
 {
@@ -16,7 +21,7 @@ public sealed class ProbeIntegration(IntegrationConnection connection, IIntegrat
     protected override async Task<PromptResult> SendCoreAsync(
         ChatContext chat, PromptRequest request, CancellationToken cancellationToken)
     {
-        var workspace = Connection.GetSetting("workspace")
+        var workspace = ((ProbeSettings)Connection.Settings).Workspace
             ?? throw new InvalidOperationException("Probe workspace missing.");
         var prefix = Path.Combine(workspace, Connection.Id + "-" + request.MessageId);
         File.WriteAllText(prefix + ".started", "started");

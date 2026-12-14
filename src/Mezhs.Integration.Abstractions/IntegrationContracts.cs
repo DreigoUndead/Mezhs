@@ -6,16 +6,17 @@ public sealed class IntegrationLimits
     public int MinInterval { get; set; }
 }
 
+public class ConnectionSettings
+{
+    public string? DefaultModel { get; set; }
+}
+
 public sealed record IntegrationConnection(
     string Id,
     string Name,
     string Type,
-    IReadOnlyDictionary<string, string?> Settings,
-    IntegrationLimits? Limits = null)
-{
-    public string? GetSetting(string name) =>
-        Settings.TryGetValue(name, out var value) ? value : null;
-}
+    ConnectionSettings Settings,
+    IntegrationLimits? Limits = null);
 
 public sealed record IntegrationModel(string? Id, string Name)
 {
@@ -43,6 +44,7 @@ public interface IIntegrationHost
 public sealed class IntegrationAttribute(string type) : Attribute
 {
     public string Type { get; } = type;
+    public Type SettingsType { get; set; } = typeof(ConnectionSettings);
 }
 
 public interface IConversationContextOwner

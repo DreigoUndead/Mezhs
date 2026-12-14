@@ -73,7 +73,7 @@ public sealed class MessageService(
             ? NormalizeModel(request.Model)
             : TryRestoreModel(chat.ChatId, connectionId, out var restoredModel)
                 ? restoredModel
-                : NormalizeModel(integration.Connection.GetSetting("defaultModel"));
+                : NormalizeModel(integration.Connection.Settings.DefaultModel);
         if (requestedFileIds.Count > 0 && !integration.AllowFiles)
             throw new RequestValidationException($"Connection '{connectionId}' does not support file input.");
         var attachedFiles = files.GetMany(requestedFileIds);

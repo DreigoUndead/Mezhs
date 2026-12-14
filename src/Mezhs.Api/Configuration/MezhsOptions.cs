@@ -1,3 +1,4 @@
+using Mezhs.Integrations;
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
 
@@ -51,8 +52,13 @@ public class ConnectionOptions(Configuration config)
     public virtual string Name => NormalizeOptional(config.GetMemberValue<string?>()) ?? Id;
     public virtual string Integration => NormalizeOptional(config.GetMemberValue<string?>())
         ?? throw new InvalidOperationException($"Integration is required on connection '{Id}'.");
-    public virtual string? Workspace => NormalizeOptional(config.GetMemberValue<string?>());
-    public virtual string? DefaultModel => NormalizeOptional(config.GetMemberValue<string?>());
+    public ConnectionSettings BindSettings(Type settingsType)
+    {
+        if (NormalizeOptional(config.GetValue<string?>("workspace")) is not null &&
+            settingsType.GetProperty("Workspace")?.PropertyType != typeof(string))
+            throw new InvalidOperationException($"workspace is not supported by connection '{Id}'.");
+        return (ConnectionSettings)config.Bind(settingsType, "id", "name", "integration", "limits");
+    }
     public virtual ConnectionLimitsOptions Limits => new(config.GetMemberSection());
 
     private static string? NormalizeOptional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

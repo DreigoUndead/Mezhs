@@ -117,11 +117,16 @@ public sealed class ChatGptEndpoints : BrowserEndpoints
     public override async Task<BrowserTurnEndpoints> CreateTurnAsync(BrowserHttpExecutor http,
         IntegrationConnection connection, ChatContext chat, PromptRequest request, bool isNew, string? accountMarker, CancellationToken cancellationToken)
     {
-        var workspace = connection.GetSetting("workspace");
+        var settings = (ChatGptAccountSettings)connection.Settings;
+        var workspace = settings.Workspace;
         if (isNew && !string.IsNullOrWhiteSpace(workspace))
+        {
+            if (settings.TemporaryChat)
+                throw new InvalidOperationException("ChatGPT temporary chat with a project has not been verified and is not supported by this integration.");
             chat.ReportActivity?.Invoke(new("preparing", "Resolving ChatGPT project."));
+        }
         var project = isNew ? await ResolveProjectIdAsync(http, workspace, cancellationToken) : null;
-        return new ChatGptAccountProtocol(chat, request, isNew, project, accountMarker);
+        return new ChatGptAccountProtocol(chat, request, isNew, project, accountMarker, settings.TemporaryChat);
     }
 
     internal static HttpEndpoint<object, ChatGptProjectsPage> Projects(string? cursor) =>

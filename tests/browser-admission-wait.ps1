@@ -165,7 +165,7 @@ sealed class Trace
 sealed class ProbeIntegration(int maxParallel, int minInterval)
     : BrowserIntegrationBase(
         new IntegrationConnection("probe", "Probe", "probe",
-            new Dictionary<string, string?>(),
+            new ConnectionSettings(),
             new IntegrationLimits { MaxParallel = maxParallel, MinInterval = minInterval }),
         new ProbeHost())
 {

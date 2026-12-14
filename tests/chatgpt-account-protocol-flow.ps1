@@ -21,6 +21,10 @@ using Mezhs.Integrations.ChatGpt;
 using Mezhs.Integrations.Browser;
 
 await TestNewChatMetadataAndCitations();
+await TestTemporaryInitialMapping();
+await TestTemporaryContinuationPrepare();
+await TestTemporaryProjectRejection();
+await TestInaccessibleContinuationRestoration(true);
 await TestPerTurnModelSelection();
 await TestOverlappingModelSelections();
 await TestStreamReply(false);
@@ -95,6 +99,49 @@ static async Task TestNewChatMetadataAndCitations()
         "stream reasoning metadata not merged");
     Verify(activities.Any(a => a.Detail?.Contains("tools web.run") == true),
         "stream tool usage metadata not merged");
+}
+
+static async Task TestTemporaryInitialMapping()
+{
+    var host = new FakeHost { TemporaryChat = true };
+    await using var integration = NewIntegration(host);
+    await integration.PromptAsync(Chat(), new PromptRequest(integration.CreateMessageId(), "temporary test", null, []));
+    var request = host.Calls.Single(c => c.NativeHook == "chatgptTurn");
+    using var body = JsonDocument.Parse(request.Body!);
+    using var native = JsonDocument.Parse(JsonSerializer.Serialize(request.NativeArgs, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+    Verify(native.RootElement.GetProperty("temporaryChat").GetBoolean(), "Temporary URL hook missing");
+    foreach (var payload in new[] { body.RootElement, native.RootElement.GetProperty("prepare") })
+    {
+        Verify(payload.GetProperty("history_and_training_disabled").GetBoolean() && !payload.GetProperty("is_do_not_remember").GetBoolean() && !payload.GetProperty("temporary_chat_requests_personalization").GetBoolean(), "Initial native temporary flags changed");
+        Verify(!payload.TryGetProperty("conversation_mode", out _) && !payload.TryGetProperty("conversation_id", out _), "Initial temporary payload synthesized a regular mode or conversation ID");
+    }
+}
+
+static async Task TestTemporaryContinuationPrepare()
+{
+    var host = new FakeHost { TemporaryChat = true };
+    await using var integration = NewIntegration(host);
+    await integration.PromptAsync(Chat(continuation: true), new PromptRequest(integration.CreateMessageId(), "continuation test", null, []));
+    var request = host.Calls.Single(c => c.NativeHook == "chatgptTurn");
+    using var body = JsonDocument.Parse(request.Body!);
+    using var native = JsonDocument.Parse(JsonSerializer.Serialize(request.NativeArgs, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+    var prepare = native.RootElement.GetProperty("prepare");
+    Verify(prepare.GetProperty("history_and_training_disabled").GetBoolean() && !prepare.GetProperty("is_do_not_remember").GetBoolean() && !prepare.TryGetProperty("temporary_chat_requests_personalization", out _), "Verified native continuation prepare flags changed");
+    foreach (var payload in new[] { body.RootElement, prepare })
+        Verify(payload.GetProperty("conversation_id").GetString() == "conv-1" && payload.GetProperty("parent_message_id").GetString() == "previous", "Continuation lost provider identity or parent");
+}
+
+static async Task TestTemporaryProjectRejection()
+{
+    var host = new FakeHost { TemporaryChat = true, Workspace = true };
+    await using var integration = NewIntegration(host);
+    try
+    {
+        await integration.PromptAsync(Chat(), new PromptRequest(integration.CreateMessageId(), "project test", null, []));
+        throw new Exception("Unverified temporary project combination was accepted");
+    }
+    catch (InvalidOperationException ex) when (ex.Message.Contains("temporary chat with a project")) { }
+    Verify(host.Posts == 0, "Temporary project rejection submitted a prompt");
 }
 
 static async Task TestStreamReply(bool followUp)
@@ -407,9 +454,9 @@ static async Task TestUserStreamMetadataExclusion()
     Verify(host.Posts == 1, "user stream metadata caused replay");
 }
 
-static async Task TestInaccessibleContinuationRestoration()
+static async Task TestInaccessibleContinuationRestoration(bool temporaryChat = false)
 {
-    var host = new FakeHost { InaccessibleFirst = true };
+    var host = new FakeHost { InaccessibleFirst = true, TemporaryChat = temporaryChat };
     await using var integration = NewIntegration(host, new IntegrationLimits { MaxParallel = 1 });
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
     var now = DateTimeOffset.UtcNow;
@@ -626,7 +673,7 @@ static async Task TestUploadRejectsStaleSseProcessingEvent()
 
 static ChatGptAccountIntegration NewIntegration(FakeHost host, IntegrationLimits? limits = null) =>
     new(new IntegrationConnection("account", "Account", "chatgpt-web-account",
-        host.Workspace ? new Dictionary<string,string?> { ["workspace"] = "Test" } : new Dictionary<string,string?>(), limits), host);
+        new ChatGptAccountSettings { Workspace = host.Workspace ? "Test" : null, TemporaryChat = host.TemporaryChat }, limits), host);
 
 static ChatContext Chat(Action<IntegrationActivity>? report = null, bool continuation = false, string id = "chat") =>
     new(id, "account", continuation ? "conv-1" : null,
@@ -649,7 +696,7 @@ sealed class FakeHost : IBrowserIntegrationHost
     public string AccountMarker = "test-account";
     public string StreamConversationId = "conv-1";
     public bool StreamReply, StreamAnalysis, HideStreamReplyViaPatch, IncompleteStream, HideStreamReply, IncompleteRecovery, RateLimitedRecovery;
-    public bool Workspace, UnsupportedContentDelta, NestedUnsupportedDelta, StreamTool, UnrelatedReply, ReuseReplyChannel, UnrelatedMetadata;
+    public bool Workspace, TemporaryChat, UnsupportedContentDelta, NestedUnsupportedDelta, StreamTool, UnrelatedReply, ReuseReplyChannel, UnrelatedMetadata;
     public string? StreamProjectId;
     public Func<HttpTransportRequest, CancellationToken, Task>? BeforeStream;
     public int Posts;
@@ -727,6 +774,12 @@ sealed class FakeTransport(FakeHost host) : IChatBrowserTransport
             .GetProperty("id").GetString(), "stream Stop message id differs from payload id");
         using var native = JsonDocument.Parse(JsonSerializer.Serialize(req.NativeArgs, Json));
         var prepared = native.RootElement.GetProperty("prepare");
+        if (!host.TemporaryChat)
+        {
+            Verify(!native.RootElement.GetProperty("temporaryChat").GetBoolean(), "Regular native URL hook changed");
+            foreach (var payload in new[] { prepared, parsed.RootElement })
+                Verify(!payload.TryGetProperty("history_and_training_disabled", out _) && !payload.TryGetProperty("is_do_not_remember", out _) && !payload.TryGetProperty("temporary_chat_requests_personalization", out _), "Regular request unexpectedly used temporary flags");
+        }
         Verify(prepared.GetProperty("model").GetString() == parsed.RootElement.GetProperty("model").GetString(),
             "prepare model differs from submitted model");
         Verify((prepared.TryGetProperty("thinking_effort", out var preparedEffort) ? preparedEffort.GetString() : null) ==

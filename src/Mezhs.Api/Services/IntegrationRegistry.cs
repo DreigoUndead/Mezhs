@@ -47,8 +47,8 @@ public sealed class IntegrationRegistry : IAsyncDisposable
         integration = integration.Connection.Type,
         requiresLogin = HasDirectOverride(integration, nameof(IntegrationBase.LoginAsync)),
         supportsDiagnostics = HasDirectOverride(integration, nameof(IntegrationBase.DiagnoseAsync)),
-        defaultModel = integration.Connection.GetSetting("defaultModel"),
-        workspace = integration.Connection.GetSetting("workspace"),
+        defaultModel = integration.Connection.Settings.DefaultModel,
+        workspace = integration.Connection.Settings.GetType().GetProperty("Workspace")?.GetValue(integration.Connection.Settings) as string,
         allowFiles = integration.AllowFiles
     }).Cast<object>().ToArray();
 
@@ -72,27 +72,21 @@ public sealed class IntegrationRegistry : IAsyncDisposable
     private static IntegrationBase Create(
         ConnectionOptions configured,
         IIntegrationHost host,
-        IReadOnlyDictionary<string, Type> registrations)
+        IReadOnlyDictionary<string, (Type IntegrationType, Type SettingsType)> registrations)
     {
-        var settings = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        if (!string.IsNullOrWhiteSpace(configured.Workspace))
-            settings["workspace"] = configured.Workspace;
-        if (!string.IsNullOrWhiteSpace(configured.DefaultModel))
-            settings["defaultModel"] = configured.DefaultModel;
+        if (!registrations.TryGetValue(configured.Integration, out var registration))
+            throw new InvalidOperationException($"Unsupported integration '{configured.Integration}' on connection '{configured.Id}'.");
+
         var connection = new IntegrationConnection(
             configured.Id,
             configured.Name,
             configured.Integration,
-            settings,
+            configured.BindSettings(registration.SettingsType),
             new IntegrationLimits { MaxParallel = configured.Limits.MaxParallel, MinInterval = configured.Limits.MinInterval });
-
-        if (!registrations.TryGetValue(connection.Type, out var integrationType))
-            throw new InvalidOperationException(
-                $"Unsupported integration '{connection.Type}' on connection '{connection.Id}'.");
 
         try
         {
-            var integration = Activator.CreateInstance(integrationType, connection, host) as IntegrationBase
+            var integration = Activator.CreateInstance(registration.IntegrationType, connection, host) as IntegrationBase
                 ?? throw new InvalidOperationException(
                     $"Integration '{connection.Type}' could not be constructed.");
             return integration;
@@ -105,9 +99,9 @@ public sealed class IntegrationRegistry : IAsyncDisposable
         }
     }
 
-    private static IReadOnlyDictionary<string, Type> DiscoverRegistrations()
+    private static IReadOnlyDictionary<string, (Type IntegrationType, Type SettingsType)> DiscoverRegistrations()
     {
-        var result = new Dictionary<string, Type>(StringComparer.OrdinalIgnoreCase);
+        var result = new Dictionary<string, (Type IntegrationType, Type SettingsType)>(StringComparer.OrdinalIgnoreCase);
         foreach (var assembly in DiscoverIntegrationAssemblies())
         {
             foreach (var type in GetLoadableTypes(assembly)
@@ -115,7 +109,11 @@ public sealed class IntegrationRegistry : IAsyncDisposable
             {
                 foreach (var registration in type.GetCustomAttributes<IntegrationAttribute>())
                 {
-                    if (!result.TryAdd(registration.Type, type))
+                    var settingsType = registration.SettingsType;
+                    if (settingsType is null || settingsType.IsAbstract || settingsType.ContainsGenericParameters ||
+                        !typeof(ConnectionSettings).IsAssignableFrom(settingsType) || settingsType.GetConstructor(Type.EmptyTypes) is null)
+                        throw new InvalidOperationException($"Invalid settings type for integration '{registration.Type}'.");
+                    if (!result.TryAdd(registration.Type, (type, settingsType)))
                         throw new InvalidOperationException(
                             $"Multiple integrations registered type '{registration.Type}'.");
                 }

@@ -50,7 +50,7 @@ static IntegrationConnection Connection() => new(
     "grok-account",
     "Grok Account",
     "grok-web-account",
-    new Dictionary<string, string?>());
+    new ConnectionSettings());
 
 // Always exercise the new typed PromptAsync API. The actual provider determines
 // the current/selected model when its browser reply lacks executed-model metadata.

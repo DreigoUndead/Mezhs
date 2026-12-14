@@ -44,7 +44,7 @@ if (requested.Count != 2)
     throw new Exception("History source was invoked after invalid/cancelled request.");
 
 var integration = new Fixture(new IntegrationConnection(
-    "fixture", "Fixture", "fixture", new Dictionary<string, string?>()), new ProbeHost());
+    "fixture", "Fixture", "fixture", new ConnectionSettings()), new ProbeHost());
 if (!integration.GetModelsAsync().Result.Any(model => model.Id == "default") ||
     !integration.CreateMessageId().StartsWith("msg_", StringComparison.Ordinal) ||
     integration.AllowFiles)
@@ -60,7 +60,7 @@ if (result.MessageId == result.Model || result.Text != "hello")
 Console.WriteLine("PASS: typed chat history pagination, multi-provider source, cancellation, model/default, IDs.");
 
 var mock = new MockIntegration(new IntegrationConnection(
-    "mock", "Mock", "mock", new Dictionary<string, string?>()), new ProbeHost());
+    "mock", "Mock", "mock", new ConnectionSettings()), new ProbeHost());
 await ExpectFailureAsync<NotSupportedException>(() => mock.PromptAsync(
     context, new PromptRequest("u", "hello", "unsupported-model", [])));
 var validMock = await mock.PromptAsync(context,

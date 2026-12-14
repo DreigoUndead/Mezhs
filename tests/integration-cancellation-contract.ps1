@@ -60,7 +60,7 @@ var registrations = integrationAssemblies
     .SelectMany(GetLoadableTypes)
     .Where(type => !type.IsAbstract && typeof(IntegrationBase).IsAssignableFrom(type))
     .SelectMany(type => type.GetCustomAttributes<IntegrationAttribute>()
-        .Select(attribute => new Registration(attribute.Type, type)))
+        .Select(attribute => new Registration(attribute.Type, type, attribute.SettingsType)))
     .OrderBy(registration => registration.Name, StringComparer.Ordinal)
     .ToArray();
 
@@ -215,7 +215,7 @@ static Fixture CreateFixture(Registration registration, string tempRoot, string 
         registration.Name,
         registration.Name,
         registration.Name,
-        new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase),
+        (ConnectionSettings)Activator.CreateInstance(registration.SettingsType)!,
         limits ?? new IntegrationLimits { MaxParallel = 2 });
     var integration = Activator.CreateInstance(registration.Type, connection, host) as IntegrationBase
         ?? throw new InvalidOperationException(
@@ -282,7 +282,7 @@ static string Sanitize(string value)
     return value;
 }
 
-sealed record Registration(string Name, Type Type);
+sealed record Registration(string Name, Type Type, Type SettingsType);
 
 sealed class Fixture(IntegrationBase integration, ProbeHost host) : IAsyncDisposable
 {

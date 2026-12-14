@@ -14,7 +14,9 @@ public sealed class Configuration
     public Configuration(string yaml) : this(Parse(yaml)) { }
     private Configuration(YamlMappingNode root) => Root = root;
 
-    public T? GetValue<T>(params string[] keys)
+    public T? GetValue<T>(params string[] keys) => GetValue(typeof(T), keys) is { } value ? (T)value : default;
+
+    private object? GetValue(Type type, params string[] keys)
     {
         var node = FindNode(keys);
         if (node is null)
@@ -28,16 +30,31 @@ public sealed class Configuration
             if (value is null)
                 return default;
 
-            var targetType = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
+            var targetType = Nullable.GetUnderlyingType(type) ?? type;
             if (targetType == typeof(string))
-                return (T?)(object?)scalar.Value;
+                return scalar.Value;
             if (targetType == typeof(object) || targetType.IsInstanceOfType(value))
-                return (T?)value;
+                return value;
             if (!targetType.IsEnum && typeof(IConvertible).IsAssignableFrom(targetType))
-                return (T?)Convert.ChangeType(scalar.Value, targetType, CultureInfo.InvariantCulture);
+                return Convert.ChangeType(scalar.Value, targetType, CultureInfo.InvariantCulture);
         }
 
-        return deserializer.Deserialize<T>(yaml);
+        return deserializer.Deserialize(yaml, type);
+    }
+
+    public object Bind(Type type, params string[] excludedKeys)
+    {
+        var instance = Activator.CreateInstance(type) ?? throw new InvalidOperationException($"Cannot construct configuration type {type.Name}.");
+        foreach (var property in type.GetProperties().Where(p => p.SetMethod is { IsPublic: true, IsStatic: false } && p.GetIndexParameters().Length == 0))
+        {
+            var key = MemberKey(property.Name);
+            if (excludedKeys.Contains(key, StringComparer.Ordinal) || !Contains(key)) continue;
+            var value = GetValue(property.PropertyType, key);
+            if (value is null) continue;
+            if (value is string raw) value = raw.Trim();
+            property.SetValue(instance, value is string text && text.Length == 0 ? null : value);
+        }
+        return instance;
     }
 
     public static string MemberKey(string name) =>

@@ -36,6 +36,8 @@ try {
 using Mezhs.Agent.Commands;
 using Mezhs.Agent.Configuration;
 using Mezhs.Configuration;
+using Mezhs.Integrations;
+using Mezhs.Integrations.ChatGpt;
 using Mezhs.Agent.Models;
 using Mezhs.Agent.Persistence;
 using Mezhs.Agent.Policy;
@@ -64,7 +66,7 @@ IReadOnlyDictionary<string, PolicyContext> ReadAgent(ConfigSource source)
 
 MezhsOptions.Initialize(new ConfigSource(args[1]));
 var options = ReadAgent(new ConfigSource(args[0]));
-Assert(MezhsOptions.Connections.Single(connection => connection.Id == "test").DefaultModel == "mock-fast",
+Assert(MezhsOptions.Connections.Single(connection => connection.Id == "test").BindSettings(typeof(ConnectionSettings)).DefaultModel == "mock-fast",
     "Core connection default model was not loaded from independent Core YAML.");
 var minimal = new PolicySettings(new Configuration("connectionId: test"), "minimal");
 Assert(minimal.Commands.Allow.Count == 0 && minimal.Commands.Deny.Count == 0 &&
@@ -220,6 +222,7 @@ try
         connections:
           - id: chatgpt-sub
             name: ChatGPT Account ONE
+            temporaryChat: true
             limits:
               maxParallel: 3
               minInterval: 15000
@@ -237,11 +240,12 @@ try
     var addedConnection = MezhsOptions.Connections.Single(item => item.Id == "chatgpt-sub2");
     Assert(existingConnection.Name == "ChatGPT Account ONE" &&
            existingConnection.Integration == "chatgpt-web-account" &&
+           ((ChatGptAccountSettings)existingConnection.BindSettings(typeof(ChatGptAccountSettings))).TemporaryChat &&
            existingConnection.Limits.MaxParallel == 3 &&
            existingConnection.Limits.MinInterval == 15000,
         "Core override did not recursively merge an existing connection by ID.");
     Assert(addedConnection.Name == "ChatGPT Account TWO" &&
-           addedConnection.Workspace == "Mezhs" &&
+           ((ChatGptAccountSettings)addedConnection.BindSettings(typeof(ChatGptAccountSettings))).Workspace == "Mezhs" &&
            addedConnection.Limits.MaxParallel == 2,
         "Core override did not append a new connection.");
 
