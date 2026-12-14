@@ -1,4 +1,86 @@
-# Design: ChatGPT temporary chats without memory
+# Design
+
+## Structural changes
+
+File: src/Mezhs.Integration.Abstractions/IntegrationRuntimeModels.cs
+
+Add: enum ChatMode { Regular, Temporary } // Immutable conversation mode with a backward-compatible default.
+Mod: ChatContext(..., ChatMode mode = ChatMode.Regular) // Propagate mode for each operation.
+Mod: ChatContext.ForConversationRestore() // Preserve mode during recovery.
+
+File: src/Mezhs.Api.Contracts/ApiContracts.cs
+
+Mod: CreateChatRequest(..., ChatMode Mode = ChatMode.Regular) // Explicit creation.
+Mod: PostMessageRequest.ChatMode? Mode // Optional mode for implicit creation; reject conflicting existing mode.
+Mod: ApiChat(..., ChatMode Mode = ChatMode.Regular) // Return stored mode.
+
+File: src/Mezhs.Api/Models/ApiModels.cs
+
+Add: ChatRecord.Mode { get; init; } // Persist immutable mode in existing JSON.
+Add: ChatRecord.TemporaryConnectionId { get; init; } // Bind temporary chats to their initiating connection.
+
+File: src/Mezhs.Api/Services/ChatStore.cs
+
+Mod: CreateChat(categoryId, mode, temporaryConnectionId) // Persist mode and connection binding on creation.
+
+File: src/Mezhs.Api/Services/ChatService.cs
+
+Mod: Create(CreateChatRequest request) // Validate before persistence.
+Mod: ToApi(...) // Return mode and temporary connection binding.
+Add: Shared mode and connection validation method used by both creation paths and message execution.
+
+File: src/Mezhs.Api/Services/MessageService.cs
+
+Mod: Post(...) // Validate explicit and implicit creation and existing chat sends.
+Mod: ReplayUnderDeletionLock(...) // Preserve mode and validate compatibility.
+Mod: ChatContext construction // Propagate stored mode and enforce temporary continuation ancestry.
+
+File: src/Mezhs.Api.Client/MezhsApiClient.cs
+
+Mod: CreateChatAsync(...) and implicit-send request construction // Accept optional mode without breaking existing callers.
+
+File: src/Mezhs.Web.Lib/src/providers/contracts.ts
+
+Add: type ChatMode = Regular | Temporary // Match API wire values.
+Mod: Chat, CreateChatOptions, SendOptions // Carry mode.
+
+File: src/Mezhs.Web.Lib/src/providers/apiChatProvider.ts
+
+Mod: createChat(...) and sendMessage(...) // Serialize mode on creation only.
+
+File: src/Mezhs.Web.Lib/src/MezhsChatApp.tsx
+
+Add: New-chat mode selection state and selector.
+Mod: newChat(), changeConnection(), openChat(), sendTurn(...) // Capture mode, reset draft defaults and preserve persisted mode.
+
+File: integrations/Mezhs.Integrations.ChatGpt/ChatGptTypedHttpEndpoints.cs
+
+Mod: CreateTurnAsync(...) // Validate temporary provider invariants before submission.
+
+File: integrations/Mezhs.Integrations.ChatGpt/ChatGptAccountProtocol.cs
+
+Mod: BuildPayload(...) and BuildPreparePayload(...) // Apply verified temporary flags according to request stage.
+Mod: IsUnavailable(...) and response mapping as needed // Reject unsafe temporary continuation recovery and mismatched identity.
+
+File: src/Mezhs.Integration.Abstractions/IntegrationRuntimeModels.cs
+
+Mod: IntegrationBase.PromptWithRecoveryAsync(...) // Prevent automatic recreation of an established temporary conversation.
+
+Test files: tests/Mezhs.ChatStore.TestApp/Program.cs, tests/chatgpt-account-protocol-flow.ps1 and relevant API, shared Web and Electron account tests.
+
+## Logical flow
+
+~~~text
+New chat selection -> API creation request -> Core compatibility validation
+  -> ChatStore (immutable mode and temporary connection binding)
+  -> MessageService -> ChatContext -> ChatGPT typed endpoints
+  -> prepare and send mapping -> existing authenticated Electron transport
+  -> provider response and ancestry validation -> existing Core remote state
+Existing chat -> stored mode + remote ancestry -> same temporary conversation
+Unavailable temporary continuation -> explicit failure; no regular fallback
+~~~
+
+The following sections define the detailed behavior and verification constraints.
 
 ## Core contract and persistence
 
@@ -28,7 +110,7 @@ Owner-supplied Firefox HAR, 2026-12-14, entry URL https://chatgpt.com/?temporary
 - Initial request uses client-created-root and no conversation_id; continuation prepare includes conversation_id and a non-root parent. The captured initial send response sets conversation-scoped history_off and conv_key cookies; continuation prepare carries additional cookies of both kinds. Cookie names are evidence of provider session behavior, not proof of their exact necessity. Never store their values in Core, diagnostics or documentation.
 - In ChatGptAccountProtocol.BuildPayload and BuildPreparePayload, map the observed flags explicitly for Temporary. Initial prepare and send use all three observed booleans. Continuation prepare uses the observed first two and omits the personalization flag. Continuation send mapping is not established by this capture: obtain a sanitized native continuation send capture before finalizing that mapping or enabling the feature. Do not infer the meaning of is_do_not_remember from its name.
 - Native captured initial requests omit conversation_mode. Preserve the existing Regular mapping byte-for-byte; reproduce the observed absence of conversation_mode for Temporary prepare/send, subject to the live compatibility check. Do not copy unrelated native fields merely because the HAR contains them.
-- ChatGptTypedHttpEndpoints.CreateTurnAsync and ChatGptAccountIntegration enforce support and reject unsupported project/workspace before upload or submission. Preserve current typed HTTP flow through HttpAccountIntegrationBase, BrowserHttpExecutor and Electron nativeAccountTurnHeaders. Prepare and send derive from one immutable chat mode; preserve it through native preparation and any existing client_prepare_state adjustment.
+- Core owns chat mode and connection compatibility validation through one shared validation path. ChatGptTypedHttpEndpoints.CreateTurnAsync enforces provider-specific protocol invariants before upload or submission. ChatGptAccountIntegration requires no additional validation logic. Preserve current typed HTTP flow through HttpAccountIntegrationBase, BrowserHttpExecutor and Electron nativeAccountTurnHeaders. Prepare and send derive from one immutable chat mode; preserve it through native preparation and any existing client_prepare_state adjustment.
 - Keep the existing authenticated Electron session and native requirements flow. The observed browser URL is the native UI entry point, not yet a demonstrated requirement of semantic HTTP transport. Do not change global account settings, navigate the shared account window per turn or synthesize cookies/security headers. Verify existing session.fetch credential handling retains provider-issued conversation cookies across turns and application restart.
 
 ## Continuation and failure
@@ -51,3 +133,10 @@ Owner-supplied Firefox HAR, 2026-12-14, entry URL https://chatgpt.com/?temporary
 ## Scope
 
 Preserve accepted specification, existing regular and unrelated provider behavior, and local chat persistence. No generic feature matrix, new session owner, global setting, credential import, raw network capture facility or independent merge is introduced.
+
+## Change summary
+
+- Affected files: Core API contracts, chat persistence and services, integration runtime models, shared Web provider and application, typed ChatGPT Account protocol and focused tests listed above.
+- Added elements: immutable chat mode, temporary connection binding, shared Core validation, new-chat selector and regression cases.
+- Modified elements: creation and send contracts, chat projection, context propagation, provider payload mapping, continuation and recovery behavior.
+- Removed elements: none. Existing Regular behavior and transport ownership remain unchanged.
