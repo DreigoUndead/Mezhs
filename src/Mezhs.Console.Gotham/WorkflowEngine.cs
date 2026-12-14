@@ -335,6 +335,9 @@ internal sealed class WorkflowEngine(WorkflowState state,
             Print($"Default: {pending.Default}");
         for (var i = 0; i < pending.Options.Length; i++)
             Print($"{i + 1} - {pending.Options[i]}");
+
+        if (pending.RequiresResult)
+            Print("Respond using: Response <number> \"<result description>\"");
     }
 
     private void Return(bool hasValue, string[]? value, Instruction? instruction = null)
