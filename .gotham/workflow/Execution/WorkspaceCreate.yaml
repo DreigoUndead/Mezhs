@@ -1,14 +1,12 @@
 - Execute: "[workflowPath]/Execution/WorkspaceCreate.yaml"
 
-- If: "Exists([workspace]/chatgpt-auth.json)"
+- If: "Exists([workspace]/data/.credentials-provisioned)"
   Yes:
     - Return
 
-- If: "Exists([projectPath]/chatgpt-auth.json)"
-  Yes:
-    - Do: |
-        Create a native file symbolic link
-        [workspace]/chatgpt-auth.json
-        to [projectPath]/chatgpt-auth.json.
-        Verify that the link is ignored, untracked
-        and points to the intended source.
+- Read: "[workspace]/.gotham/docs/routine/Credentials.md"
+
+- Do: |
+    Provision authentication in [workspace].
+    Create [workspace]/data/.credentials-provisioned
+    after successful provisioning.
