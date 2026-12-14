@@ -6,51 +6,9 @@ Define how to find and share authorized credential sources across worktrees.
 Keep credential values outside tracked files. Use this file when a task
 needs authenticated access, not only during Testing.
 
-## Set up a new worktree
-
-Gotham workspace creation links the documented, ignored `chatgpt-auth.json` when present at the project root. The MEŽS WorkspaceCreate override requests a native file symbolic link and checks its target; it never copies credentials. WorkspaceRemove retains an explicit unlink safeguard until native Windows Git worktree removal of ignored file symlinks has been verified. Windows must permit native symbolic link creation. This does not establish authentication or share active browser profiles. The following manual procedure remains applicable to separately created runtime worktrees and other authorized credential sources.
-
-1. Identify the main checkout with `git worktree list` and the credential
-   source documented below or explicitly approved by the owner. Git does
-   not copy ignored credential files into a new worktree.
-2. Check that the source exists and is authorized for the task. Check
-   expiration metadata when available. Do not display credential values.
-   Reuse an already approved, usable source without requesting it again.
-3. Prefer a configuration setting that references the original approved
-   credential file. If the application requires a local file, use a
-   git-ignored link to that file. Keep the source read-only for the task
-   unless the owner has authorized updates. Do not link the entire main
-   checkout, its configuration, or its application data directory.
-4. Check the destination with `git check-ignore -- <relative-path>` before
-   creating the link. Verify the target and that the link is not tracked.
-   On Windows, use a file symbolic link (`mklink`) for a credential file,
-   if supported. Do not change system permissions to enable links. Use the
-   configured source path instead when possible.
-5. For a browser session, use the dedicated inactive test-profile procedure
-   below, not the credential-file procedure. Keep each application's
-   runtime storage separate. Verify authorization through the intended
-   operation; file presence alone does not establish authorization.
-6. Remove task-local links after stopping the test processes. Do not delete
-   the original credential source. Never commit, attach or log secrets.
-
-For example, the main checkout can hold the ignored `chatgpt-auth.json`
-file. A new worktree can reference the approved source without copying
-its contents. A file link, if needed and supported, can be created from
-that worktree with:
-
-```cmd
-mklink chatgpt-auth.json D:\Projects\Mezhs\chatgpt-auth.json
-```
-
-This example does not import the export into Chromium or make an expired
-session usable. Use a provider-supported authentication method. If no
-usable authorized source exists, follow the provider credential procedure
-below and report any verification blocker.
-
 ## Credential access for isolated live testing
 
-- Before requesting a credential path, inspect the git-ignored `chatgpt-auth.json` at the main MEZS checkout root (default Windows checkout: `D:/Projects/Mezhs/chatgpt-auth.json`). It is a saved account-session export, not an inactive Chromium profile. Check its recorded expiration metadata without displaying tokens or cookies; the presence of an export does not prove current authorization.
-- If no valid dedicated inactive test profile or usable credential export is available, request separate interactive authentication from the owner; never ask for passwords in agent transcripts.
+- If no valid dedicated inactive test profile is available, request separate interactive authentication from the owner; never ask for passwords in agent transcripts.
 - Create a git-ignored local shortcut in the task worktree (for example under `profiles/`) to the owner-provided credential source. A shortcut does not grant permission to open an active browser profile. Never log, commit, or attach credentials or cookies. Only the explicitly owner-authorized one-use snapshot procedure below permits cloning an active profile.
 - Sign in through the separate test browser. Request owner interaction only for actions that cannot be performed safely by the agent, such as entering credentials or completing MFA. Verify real provider message delivery after signing in.
 - An active owner Chromium profile is not a reusable test profile, even if its path is known. Do not point the isolated test instance at it.
