@@ -19,7 +19,7 @@ File: `src/Mezhs.Http.Electron.Service/` (`package.json`, `main.js`, `api-server
 - Add: Chromium `session.webRequest` observer correlated with explicit `session.fetch` requests so each request produces one SQLite row without duplication and gaps on browser-autonomous body capture are explicitly recorded.
 
 File: `src/Mezhs.Http.Electron/Mezhs.Http.Electron.csproj` and C# sources
-- Add: `ElectronServiceManager` // Named OS mutex / lockfile-synchronized discovery, readiness wait, and on-demand Electron launch without duplicate hosts or leaked handles.
+- Add: `ElectronServiceManager` // `SemaphoreSlim` + `startup.lock` lockfile-synchronized discovery, readiness wait, and detached (`bInheritHandles = false` on Windows) on-demand Electron launch without duplicate hosts or leaked handles.
 - Add: `ElectronHttpClient` // Non-owning local API client for service/session CRUD, navigation, JS, input, screenshots, cookies, window state, and streaming HTTP.
 - Add: `ElectronHttp : DirectHttp` // Owning session wrapper creating a remote session in constructor, overriding `SendAsync` to route exclusively via `ElectronHttpClient` (`/sessions/{id}/http`), exposing browser/cookie/window methods, and explicitly closing its remote session in `Dispose()`.
 

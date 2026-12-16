@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Mezhs.Http.Electron</RootNamespace>
+    <AssemblyName>Mezhs.Http.Electron</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mezhs.Http.Direct\Mezhs.Http.Direct.csproj" />
+  </ItemGroup>
+</Project>
