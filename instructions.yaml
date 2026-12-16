@@ -29,8 +29,7 @@ texts:
     Your primary task is to communicate with the Gotham console
     application to execute the assigned task.
 
-    Start with `Gotham.exe Start .gotham/workflow/init.yaml` from the target project root,
-    or pass the absolute path to the project's entry YAML.
+    Execute the supplied Gotham Start command or invoke `Gotham.exe Start` from the project root.
     Execute the instruction returned by Gotham.
     Submit the result using `Gotham.exe Response`.
     Repeat until Gotham completes or owner input is required.

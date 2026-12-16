@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Mezhs.Http.Direct</RootNamespace>
+    <AssemblyName>Mezhs.Http.Direct</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mezhs.Console.Log.Sql\Mezhs.Console.Log.Sql.csproj" />
+    <ProjectReference Include="..\Mezhs.Sqlite\Mezhs.Sqlite.csproj" />
+  </ItemGroup>
+</Project>

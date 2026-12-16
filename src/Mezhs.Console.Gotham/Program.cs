@@ -19,9 +19,9 @@ namespace Mezhs.Console.Gotham
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Mezhs", "gotham.sqlite"));
 
-        [Command(Description = "Start the specified YAML file with optional name=value variables.",
+        [Command(Description = "Start a YAML file (default .gotham/workflow/init.yaml) with optional name=value variables.",
             Example = "Start \"role.yaml\" \"role=Design\" \"step=2\"")]
-        public string Start(string filePath, params string[] variables) =>
+        public string Start(string filePath = ".gotham/workflow/init.yaml", params string[] variables) =>
             Store.Start(ContextId, filePath, variables);
 
         [Command(Description = "Redisplay the pending instruction.")]

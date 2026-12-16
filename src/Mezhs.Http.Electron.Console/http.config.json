@@ -1,0 +1,11 @@
+{
+  "networkLogDatabasePath": "http-network.sqlite",
+  "discoveryDirectory": "data/electron-http",
+  "maxCapturedRequestBodyBytes": 262144,
+  "maxCapturedResponseBodyBytes": 1048576,
+  "defaultInactivityTimeoutSeconds": 1800,
+  "defaultOperationTimeoutSeconds": 120,
+  "defaultRequestTimeoutSeconds": 300,
+  "maxHeaderMetadataBytes": 65536,
+  "maxExecuteResultBytes": 1048576
+}

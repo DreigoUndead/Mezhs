@@ -2,13 +2,14 @@
 
 Generic YAML workflow interpreter. Start with any syntactically valid YAML instruction list.
 
-    Gotham Start .gotham/workflow/init.yaml
+    Gotham Start
     Gotham Resume
     Gotham Response "1"
     Gotham Response "1" "Result description."
     Gotham StepBack 1
     Gotham Execute other.yaml
 
+Start defaults to .gotham/workflow/init.yaml; an explicit file path overrides it.
 No arguments opens interactive mode and asks for the initial YAML file. Command mode
 uses the MEŽS execution context when available, otherwise the current directory identifies
 the session. Start on an existing session requests restart confirmation.

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>ElectronHttp</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Mezhs.Http.Electron.Console</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mezhs.Console\Mezhs.Console.csproj" />
+    <ProjectReference Include="..\Mezhs.Http.Direct\Mezhs.Http.Direct.csproj" />
+    <ProjectReference Include="..\Mezhs.Http.Electron\Mezhs.Http.Electron.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="http.config.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+</Project>
