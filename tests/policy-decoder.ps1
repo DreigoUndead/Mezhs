@@ -167,13 +167,24 @@ var expectedBootstrap = "Policy instructions:\n" + genericPolicy.ModelInstructio
 Assert(NormalizeNewlines(initialPrompt) == NormalizeNewlines(expectedPrefix + expectedBootstrap + expectedTask), "Initial prompt differs from original composition.");
 Assert(NormalizeNewlines(productionPrompts.BuildInitial(exampleExecution, genericPolicy, false).Content) == expectedPrefix + expectedTask,
     "Initial prompt without bootstrap differs from original composition.");
-var resultText = productionPrompts.BuildCommandResults([new Result("SH", "1", true, 0, new string('x', 16001), null)], genericPolicy).Content;
-Assert(resultText.Contains(new string('x', 16000) + "\\n[command result truncated in prompt; full result remains in execution history]") && !resultText.Contains(new string('x', 16001)), "Command output truncation changed.");
+Assert(genericPolicy.Settings.Limits.CommandOutputLimit == 1000 &&
+       gothamPolicy.Settings.Limits.CommandOutputLimit == 150 &&
+       gothamPolicy.Settings.Limits.CommandOutputLimitStart == 10 &&
+       gothamPolicy.Settings.Limits.CommandOutputLimitEnd == 30,
+    "Shipped SH preview limits changed.");
+var longOutput = new string('x', 20_000) + "FINAL_DIAGNOSTIC";
+foreach (var outputPolicy in new[] { genericPolicy, gothamPolicy })
+{
+    var longPrompt = productionPrompts.BuildCommandResults(
+        [new Result("SH", "1", true, 0, longOutput, null)], outputPolicy);
+    Assert(longPrompt.Content.Contains(longOutput, StringComparison.Ordinal),
+        "The prompt must retain the complete selected output, including the final diagnostic.");
+}
 var snapshot = new Mezhs.Configuration.Configuration(genericPolicy.Snapshot);
 var snapshotKeys = new[] { "name", "connectionId", "defaultModel", "instructions", "commands", "environment", "completion", "limits", "messages" };
 Assert(snapshot.GetValue<Dictionary<string, object?>>()!.Keys.ToHashSet().SetEquals(snapshotKeys),
     "Effective policy snapshot field set changed.");
-var messageKeys = new[] { "continue", "policyCorrection", "commandCorrection", "commandResults", "protocolIntro", "shellContext", "initial", "policyInstructions", "truncationNotice", "completionGuidance" };
+var messageKeys = new[] { "continue", "policyCorrection", "commandCorrection", "commandResults", "protocolIntro", "shellContext", "initial", "policyInstructions", "completionGuidance" };
 Assert(snapshot.GetValue<Dictionary<string, object?>>("messages")!.Keys.ToHashSet().SetEquals(messageKeys),
     "Effective snapshot message field set changed.");
 
@@ -271,7 +282,6 @@ try
               shellContext: "Local shell {shell} timeout {timeout}"
               initial: "Local initial {task}"
               policyInstructions: "Local instructions {instructions}"
-              truncationNotice: Local truncation
               completionGuidance: "Local completion {done}"
         """);
     var messageOptions = ReadAgent(agentSource);
@@ -285,7 +295,6 @@ try
            localPrompts.BuildCommandResults([], localPolicy).Content == "Local results []" &&
            localPrompts.BuildInitial(exampleExecution, localPolicy, true).Content == expectedPrefix + "Local initial Test instructions" &&
            localPolicy.Settings.Messages.PolicyInstructions == "Local instructions {instructions}" &&
-           localPolicy.Settings.Messages.TruncationNotice == "Local truncation" &&
            localPolicy.Settings.Messages.CompletionGuidance == "Local completion {done}" &&
            fallbackPolicy.Settings.Messages.PolicyCorrection == options["low"].Settings.Messages.PolicyCorrection,
         "Message overrides were not resolved consistently or leaked into another policy.");

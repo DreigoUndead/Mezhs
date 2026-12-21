@@ -86,7 +86,6 @@ File: src/Mezhs.Agent.Api/Configuration/AgentOptions.cs
 - Mod: public virtual string ShellContext { get; }
 - Add: public virtual string Initial { get; }
 - Add: public virtual string PolicyInstructions { get; }
-- Add: public virtual string TruncationNotice { get; }
 - Add: public virtual string CompletionGuidance { get; }
 
 File: src/Mezhs.Agent.Api/Configuration/AgentConfigLoader.cs
@@ -205,7 +204,6 @@ File: src/Mezhs.Agent.Api/Services/AgentPromptBuilder.cs
 - Mod: public AgentPrompt BuildCommandResults(IReadOnlyList<Result> results, PolicyContext policy)
 - Mod: private string BuildBootstrap(PolicyContext policy)
 - Mod: private static string WithCompletionGuidance(string message, PolicyContext policy)
-- Mod: private static string Truncate(string value, string notice)
 - Mod: private static string Format(string template, params (string Name,string Value)[] values)
 
 File: src/Mezhs.Agent.Api/Services/AgentWorker.cs
@@ -216,7 +214,6 @@ File: agent.yaml
 
 - Add: messages.initial
 - Add: messages.policyInstructions
-- Add: messages.truncationNotice
 - Add: messages.completionGuidance
 
 ## Logical flow
@@ -231,9 +228,9 @@ Ignore unused mapping keys. Do not maintain a second schema or implement reflect
 
 Core connection normalization belongs to ConnectionOptions. Typed connection properties validate values on access. IntegrationRegistry owns connection registration and duplicate-ID failure. Construct independent IntegrationLimits at the integration boundary.
 
-AgentOptions constructs typed policy instances over immutable effective mappings. PolicyDecoder expands instruction references through WithInstructions and compiles policy enforcement. Serialize existing effective policy fields and four new message fields only. Exclude container internals and configuration metadata. Existing compiled policies retain independent immutable settings when a root is initialized again. Restart recovery semantics remain unchanged.
+AgentOptions constructs typed policy instances over immutable effective mappings. PolicyDecoder expands instruction references through WithInstructions and compiles policy enforcement. Serialize existing effective policy fields and the new message fields only. Exclude container internals and configuration metadata. Existing compiled policies retain independent immutable settings when a root is initialized again. Restart recovery semantics remain unchanged.
 
-Prompt composition uses nonrecursive substitution over the original template. The execution envelope is fixed runtime metadata. BuildInitial prepends it in code; messages.initial contains only configurable prompt text. Preserve bootstrap conditions, shell context, truncation limit, prompt origins and DONE guidance. Four message keys replace the previous five-key proposal. Reject missing errors on rejected completion. Preserve null and blank result normalization. PolicyDecoder and other AgentWorker prose remain outside scope.
+Prompt composition uses nonrecursive substitution over the original template. The execution envelope is fixed runtime metadata. BuildInitial prepends it in code; messages.initial contains only configurable prompt text. Preserve bootstrap conditions, shell context, prompt origins and DONE guidance. Reject missing errors on rejected completion. Preserve null and blank result normalization. PolicyDecoder and other AgentWorker prose remain outside scope.
 
 ## PlanReview clarifications
 
@@ -243,7 +240,7 @@ Prompt composition uses nonrecursive substitution over the original template. Th
 
 ## Owner decisions
 
-The owner accepted the static-root and content-based configuration container direction. Ordinary connection and policy classes use composition. The owner approved immutable containers, startup initialization, explicit service dependencies, the revised structural inventory, the four message keys and removal of the missing-error fallback after independent PlanReview on 2026-12-04. Development is authorized.
+The owner accepted the static-root and content-based configuration container direction. Ordinary connection and policy classes use composition. The owner approved immutable containers, startup initialization, explicit service dependencies, the revised structural inventory, the message keys and removal of the missing-error fallback after independent PlanReview on 2026-12-04. Development is authorized.
 
 ## Verification and documentation
 
@@ -253,7 +250,7 @@ File: tests/policy-decoder.ps1
 
 File: tests/mezhs.agent.test.yaml
 
-- Add: four required message keys.
+- Add: required message keys.
 
 File: tests/agent-cancel-recovery.ps1, tests/agent-attachment-staging.ps1, tests/agent-store-migration.ps1, tests/Mezhs.ChatStore.TestApp/Program.cs
 
@@ -271,7 +268,7 @@ File: .gotham/docs/architecture/core.md, .gotham/docs/architecture/agent.md, .go
 
 - Mod: configuration and prompt contracts.
 
-Run Release build, architecture probes, policy decoder, browser limits, store, attachment, recovery and Agent API tests. Verify standalone migration, base and override merge, required values and ignored unused keys, optional sidecar, memory-only access, independent policies and effective snapshots. Include incomplete global message defaults completed by policy overrides, invalid effective messages, mutation attempts against exposed collections, and snapshot field-set comparison. Verify invalid policies fail before host startup. Test repeated initialization, failures on access, and retention of existing service and policy settings. Verify prompt parity, raw task and JSON, literal placeholders and truncation boundary. Run isolated live Agent verification per project Testing override.
+Run Release build, architecture probes, policy decoder, browser limits, store, attachment, recovery and Agent API tests. Verify standalone migration, base and override merge, required values and ignored unused keys, optional sidecar, memory-only access, independent policies and effective snapshots. Include incomplete global message defaults completed by policy overrides, invalid effective messages, mutation attempts against exposed collections, and snapshot field-set comparison. Verify invalid policies fail before host startup. Test repeated initialization, failures on access, and retention of existing service and policy settings. Verify prompt parity, raw task and JSON, literal placeholders and complete command output. Run isolated live Agent verification per project Testing override.
 
 ## Change summary
 
@@ -281,7 +278,7 @@ Run Release build, architecture probes, policy decoder, browser limits, store, a
 - Convert MezhsOptions and AgentOptions to static roots.
 - Preserve independent typed connection and policy instances.
 - Replace whole-configuration service dependencies with required constructor values.
-- Add four prompt message properties and YAML keys.
+- Add prompt message properties and YAML keys.
 - Verification files: 10 modified. Documentation files: 3 modified.
 - No new package, inheritance hierarchy, live reload service or separate template engine.
 - Independent PlanReview and owner approval required before Development.

@@ -23,7 +23,7 @@ Each configuration file must have one root class that defines its contents. Repe
 - Use one typed policy hierarchy for configured and effective policy data. Effective execution policies refer to detached, read-only trees.
 - Preserve the existing command registry, command behavior and action decision enums, YAML policy structure, policy enforcement, command permissions, completion evidence, and snapshot contents. Restart recovery semantics remain unchanged.
 - Do not introduce a live reload service, watchers, a template engine, or parallel configuration mechanisms.
-- Extract the initial message, policy instruction heading, truncation notice and completion guidance from AgentPromptBuilder into YAML. Reject an invalid null completion error instead of masking it.
+- Extract the initial message, policy instruction heading and completion guidance from AgentPromptBuilder into YAML. Reject an invalid null completion error instead of masking it.
 - Preserve command-result trust guidance, task and result data, nonrecursive replacement, prompt origins and custom DONE-required policy behavior.
 - Preserve existing default prompt text for valid execution states.
 - Standalone Agent configurations must add the new message keys. This migration was previously accepted by the owner.

@@ -51,7 +51,7 @@ Mod: CompileModelInstructions // Describe SH parameters, precedence, current def
 
 File: src/Mezhs.Agent.Api/Services/AgentPromptBuilder.cs
 
-Mod: BuildCommandResults // Include optional selection information and full-record retrieval guidance outside the output field. Resolve the deployed Executor assembly path with typeof(ExecutorApplication).Assembly.Location and quote it for the host shell. Preserve existing result fields and the independent 16,000-character output truncation.
+Mod: BuildCommandResults // Include optional selection information and full-record retrieval guidance outside the output field. Resolve the deployed Executor assembly path with typeof(ExecutorApplication).Assembly.Location and quote it for the host shell. Preserve existing result fields.
 
 File: src/Mezhs.Agent.Api/Services/AgentAttachmentStaging.cs
 
@@ -60,7 +60,7 @@ Mod: StageAsync // Accept the generic parameter dictionary and ignore it. Do not
 File: agent.yaml
 
 Mod: messages.shellContext // Describe the configured timeout as a default. Keep the shipped generic and gotham policy timeout values of 120 and their current completion settings.
-Mod: messages.commandResults or authoritative protocol guidance // Describe selection information, durable output and the independent prompt truncation safeguard.
+Mod: messages.commandResults or authoritative protocol guidance // Describe selection information and durable output.
 
 File: instructions.yaml
 
@@ -251,11 +251,10 @@ to each child process. Do not set it again in Agent code. Get is an
 ordinary authorized SH action. It may create its own execution record
 but must not rerun or restart the original command.
 
-The zero limit and empty regex disable inherited selection. The
-existing independent model-prompt character safeguard still applies,
-including during Get. For larger records, use existing shell tools to
-inspect relevant portions of the retrieved record. Supply retrieval
-guidance and selection counts outside the truncated output field.
+The zero limit and empty regex disable inherited selection. For larger
+records, use existing shell tools to inspect relevant portions of the
+retrieved record. Supply retrieval guidance and selection counts
+outside the output field.
 
 ### Verification
 
@@ -272,11 +271,11 @@ guidance and selection counts outside the truncated output field.
   indices, no invalid-command Executor row, no replay and DONE behavior.
 - Verify missing timeout default 60, configured 120 or another value,
   shorter and longer explicit timeouts, regex bounds, no matches,
-  line endings, empty output, failure evidence and prompt truncation.
+  line endings, empty output, failure evidence and complete long output.
 - Verify actual Get in a separately configured isolated instance with
   filtering and abbreviation enabled; verify that retrieval guidance
   uses the deployed assembly path and shell-appropriate quoting. Explicit
-  overrides return the full existing record before prompt truncation.
+  overrides return the full existing record.
   Verify durable output,
   error, status, exit code and original execution count.
 - Verify cancellation, recovery after durable launch and output parity.
