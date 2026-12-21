@@ -92,3 +92,6 @@ policies:
       requiredSuccessfulCommands: []
     limits:
       commandTimeoutSeconds: 120
+      commandOutputLimit: 150
+      commandOutputLimitStart: 10
+      commandOutputLimitEnd: 30

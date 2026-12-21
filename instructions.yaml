@@ -29,6 +29,7 @@ texts:
     Your primary task is to communicate with the Gotham console
     application to execute the assigned task.
 
+    Always execute Gotham commands separately using <SH limit="0">.
     Execute the supplied Gotham Start command or invoke `Gotham.exe Start` from the project root.
     Execute the instruction returned by Gotham.
     Submit the result using `Gotham.exe Response`.
