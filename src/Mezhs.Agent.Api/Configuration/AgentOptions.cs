@@ -62,7 +62,6 @@ public class AgentRuntimeMessages(Config config)
     public virtual string ShellContext => Required();
     public virtual string Initial => Required();
     public virtual string PolicyInstructions => Required();
-    public virtual string TruncationNotice => Required();
     public virtual string CompletionGuidance => Required();
 
     private string Required([CallerMemberName] string name = "") =>

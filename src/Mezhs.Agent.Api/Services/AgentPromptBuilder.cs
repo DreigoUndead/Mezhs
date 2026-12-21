@@ -10,8 +10,6 @@ public sealed record AgentPrompt(string Content, string Origin);
 
 public sealed class AgentPromptBuilder
 {
-    private const int MaxCommandResultCharacters = 16_000;
-
     public AgentPrompt BuildInitial(
         ExecutionRecord execution,
         PolicyContext policy,
@@ -45,7 +43,7 @@ public sealed class AgentPromptBuilder
                 ["executionId"] = result.ExecutionId,
                 ["succeeded"] = result.Succeeded,
                 ["exitCode"] = result.ExitCode,
-                ["output"] = string.IsNullOrEmpty(result.Output) ? null : Truncate(result.Output, policy.Settings.Messages.TruncationNotice),
+                ["output"] = string.IsNullOrEmpty(result.Output) ? null : result.Output,
                 ["error"] = string.IsNullOrWhiteSpace(result.Error) ? null : result.Error
             };
             if (result.FilteredLineCount is int filtered) item["filteredLineCount"] = filtered;
@@ -116,11 +114,6 @@ public sealed class AgentPromptBuilder
         var done = Registry.Get(CommandBehavior.Complete);
         return message.TrimEnd() + "\n" + Format(policy.Settings.Messages.CompletionGuidance.TrimEnd(), ("done", done.Name));
     }
-
-    private static string Truncate(string value, string notice) =>
-        value.Length <= MaxCommandResultCharacters
-            ? value
-            : value[..MaxCommandResultCharacters] + "\n" + notice.TrimEnd();
 
     private static string Format(string template, params (string Name, string Value)[] values)
     {

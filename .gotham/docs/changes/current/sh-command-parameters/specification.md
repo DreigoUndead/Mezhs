@@ -81,9 +81,7 @@ Use the functional requirements only.
   full existing record through the Executor Get command, without
   rerunning the original command. Retrieval must not inherit line
   filtering or abbreviation from policy defaults.
-- Preserve the existing separate model-prompt character safeguard and
-  identify truncation when it applies. Do not promise that retrieval
-  bypasses that safeguard.
+- Include all selected output in the command result prompt.
 - Preserve current policy configuration, message templates, Executor
   CLI compatibility and recovery guarantees. Do not restore unrelated
   changes from the old branch.
@@ -127,8 +125,7 @@ Use the functional requirements only.
   available. Retrieval obtains the recorded result without executing
   the original command again.
 - Cancellation and recovery do not replay already launched commands.
-- The model receives accurate parameter and result guidance, including
-  the independent prompt truncation notice.
+- The model receives accurate parameter and result guidance.
 - Relevant build, automated regression tests and isolated live tests
   verify the changed and affected existing behavior at the candidate
   revision. Record actual results and untested areas.

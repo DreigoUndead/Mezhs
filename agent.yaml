@@ -14,8 +14,6 @@ messages:
     Policy instructions:
     {instructions}
 
-  truncationNotice: |-
-    [command result truncated in prompt; full result remains in execution history]
   completionGuidance: |-
     If all required actions are complete or further progress requires user input, report any remaining blockers or required owner decisions, then return <{done}> exactly once on a line by itself as your final Agent command. This signals completion of the current execution, not task success. Otherwise, continue execution.
   continue: |
@@ -66,6 +64,7 @@ policies:
       requiredSuccessfulCommands: []
     limits:
       commandTimeoutSeconds: 120
+      commandOutputLimit: 1000
 
   gotham:
     name: Gotham
@@ -89,3 +88,6 @@ policies:
       requiredSuccessfulCommands: []
     limits:
       commandTimeoutSeconds: 120
+      commandOutputLimit: 150
+      commandOutputLimitStart: 10
+      commandOutputLimitEnd: 30

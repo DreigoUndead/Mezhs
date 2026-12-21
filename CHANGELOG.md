@@ -103,7 +103,7 @@ This changelog records project releases. One explicitly approved release creates
 - Earlier candidate checks included Core and Agent HTTP smoke and partial isolated live Gemini verification.
 
 ### Known limitations
-- Standalone Agent configurations must provide initial, policyInstructions, truncationNotice and completionGuidance templates.
+- This release required standalone Agent configurations to supply all four new message templates.
 - Remaining live command execution and continuation checks were waived by the owner after partial verification. No new authenticated provider, remote listener or personal deployment override verification was performed.
 - The earlier unrelated diagnostics assertion failure remains outside this task.
 
